@@ -1490,6 +1490,14 @@ Umieść tam notatki, aby używać ich jako szablonów, albo wybierz inny folder
             <numerusform>%n znaków</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Move to Pan&amp;e</source>
+        <translation>Przenieś do inne&amp;go panelu</translation>
+    </message>
+    <message>
+        <source>Pane &amp;%1 (%2)</source>
+        <translation>Panel &amp;%1 (%2)</translation>
+    </message>
     <message numerus="yes">
         <source>Update the links in %n note(s) to match?</source>
         <translation>

@@ -324,35 +324,67 @@ void EditorTab::setCrlf(bool crlf)
     shareFileState();
 }
 
-void EditorTab::openTwin(EditorTab *twin)
+void EditorTab::openTwin(EditorTab *copy)
 {
-    unlinkTwin();
-    twin->unlinkTwin();
-    twin->m_document = m_document;
-    twin->m_editor->setDocumentPath(filePath());
-    twin->m_editor->setMarkdownMode(m_editor->markdownMode());
-    twin->m_editor->setMarkdown(m_editor->markdown());
-    twin->m_editor->document()->setModified(isModified());
-    m_twin = twin;
-    twin->m_twin = this;
-    emit twin->stateChanged();
+    if (copy == this)
+        return;
+    copy->unlinkTwin();
+    copy->m_document = m_document;
+    copy->m_editor->setDocumentPath(filePath());
+    copy->m_editor->setMarkdownMode(m_editor->markdownMode());
+    copy->m_editor->setMarkdown(m_editor->markdown());
+    copy->m_editor->document()->setModified(isModified());
+    if (!m_group)
+        m_group = std::make_shared<QList<QPointer<EditorTab>>>(QList<QPointer<EditorTab>>{this});
+    m_group->append(copy);
+    copy->m_group = m_group;
+    emit copy->stateChanged();
+}
+
+QList<EditorTab *> EditorTab::twins() const
+{
+    QList<EditorTab *> result;
+    if (m_group) {
+        for (const QPointer<EditorTab> &tab : std::as_const(*m_group)) {
+            if (tab && tab != this)
+                result << tab;
+        }
+    }
+    return result;
+}
+
+EditorTab *EditorTab::twin() const
+{
+    const QList<EditorTab *> others = twins();
+    return others.isEmpty() ? nullptr : others.front();
 }
 
 void EditorTab::unlinkTwin()
 {
-    if (m_twin)
-        m_twin->m_twin = nullptr;
-    m_twin = nullptr;
+    if (!m_group)
+        return;
+    const std::shared_ptr<QList<QPointer<EditorTab>>> group = std::exchange(m_group, nullptr);
+    group->removeIf([this](const QPointer<EditorTab> &tab) { return !tab || tab == this; });
+    if (group->size() == 1)
+        group->front()->m_group.reset(); // alone again
 }
 
 // Applies an edit of this tab's text to the twin's. Highlighters change formats only, which emits the same
 // signal with unchanged text: those are skipped by comparing.
 void EditorTab::mirror(int position, int removed, int added)
 {
-    if (!m_twin || m_mirroring || m_twin->m_mirroring)
+    if (m_mirroring) // this edit came from another view
         return;
+    for (EditorTab *other : twins()) {
+        if (!other->m_mirroring)
+            mirrorTo(other, position, removed, added);
+    }
+}
+
+void EditorTab::mirrorTo(EditorTab *other, int position, int removed, int added)
+{
     QTextDocument *from = m_editor->document();
-    QTextDocument *to = m_twin->m_editor->document();
+    QTextDocument *to = other->m_editor->document();
     // At the end of the document Qt counts the final paragraph separator too: clamp to the real text.
     const int fromEnd = from->characterCount() - 1;
     const int toEnd = to->characterCount() - 1;
@@ -369,26 +401,26 @@ void EditorTab::mirror(int position, int removed, int added)
     current.replace(QChar::ParagraphSeparator, u'\n');
     if (current == text)
         return;
-    m_twin->m_mirroring = true;
+    other->m_mirroring = true;
     target.insertText(text);
-    m_twin->m_mirroring = false;
-    // Edits can be anywhere: if both documents ever differ in length, start the twin over from this text.
+    other->m_mirroring = false;
+    // Edits can be anywhere: if both documents ever differ in length, start the copy over from this text.
     if (to->characterCount() != from->characterCount()) {
-        m_twin->m_mirroring = true;
-        m_twin->m_editor->replaceAll(m_editor->markdown());
-        m_twin->m_mirroring = false;
+        other->m_mirroring = true;
+        other->m_editor->replaceAll(m_editor->markdown());
+        other->m_mirroring = false;
     }
 }
 
 void EditorTab::shareFileState()
 {
-    if (!m_twin)
-        return;
-    m_twin->m_document = m_document;
-    m_twin->m_editor->setDocumentPath(filePath());
-    m_twin->m_editor->document()->setModified(isModified());
-    m_twin->m_changeBar->hide();
-    emit m_twin->stateChanged();
+    for (EditorTab *other : twins()) {
+        other->m_document = m_document;
+        other->m_editor->setDocumentPath(filePath());
+        other->m_editor->document()->setModified(isModified());
+        other->m_changeBar->hide();
+        emit other->stateChanged();
+    }
 }
 
 void EditorTab::checkDisk()

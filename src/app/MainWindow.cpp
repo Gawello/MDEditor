@@ -1001,71 +1001,77 @@ void MainWindow::restoreSession(const QStringList &files)
         return;
     }
 
-    Layout layout;
-    layout.files = settings.value("session/files").toStringList();
-    layout.files2 = settings.value("session/files2").toStringList();
-    layout.pinned = settings.value("session/pinned").toStringList();
-    layout.pinned2 = settings.value("session/pinned2").toStringList();
-    layout.vertical = settings.value("session/splitVertical").toBool();
-    layout.paneSplitter = settings.value("session/paneSplitter").toByteArray();
-    layout.current = settings.value("session/current").toString();
-    openTabs(layout);
+    QVariantMap map;
+    for (const QString &key : settings.allKeys()) {
+        if (key.startsWith(QLatin1String("session/")))
+            map.insert(key.mid(8), settings.value(key));
+    }
+    openTabs(Layout::fromMap(map));
     m_cloudDrive->start();
 }
 
 void MainWindow::openTabs(const Layout &layout)
 {
-    const QStringList &previous = layout.files;
-    const QString &current = layout.current;
-    // Items on Google Drive wait for the mount unless it's up already.
+    // The panes first, arranged as they were; each starts with an empty tab that its first file reuses.
+    QList<QTabWidget *> panes{m_panes.front()};
+    while (panes.size() < layout.panes.size()) {
+        QTabWidget *pane = createPane();
+        addTab(pane);
+        panes << pane;
+    }
+    if (panes.size() > 1) {
+        arrangePanes(layout.tree, m_paneSplitter, panes);
+        m_panes = panes;
+    }
+
+    // Items on Google Drive wait for the mount unless it's up already (the first pane's only, as before).
     const bool driveUp = m_cloudDrive->state() == CloudDrive::State::Connected;
-    for (const QString &path : previous) {
-        if (!driveUp && m_cloudDrive->contains(path))
-            m_pendingFiles << path;
-        else if (QFileInfo::exists(path))
-            openFile(path);
-    }
-    // A second pane: its files, opened there (as twins where the first pane has them too).
-    const QStringList &second = layout.files2;
-    if (!second.isEmpty()) {
-        const auto orientation = layout.vertical ? Qt::Vertical : Qt::Horizontal;
-        QTabWidget *first = m_tabs;
-        for (const QString &path : second) {
-            if ((!driveUp && m_cloudDrive->contains(path)) || !QFileInfo::exists(path))
-                continue;
-            setCurrentPane(first);
-            if (!openFile(path))
-                continue;
-            EditorTab *opened = findTab(path);
-            if (m_panes.size() == 1)
-                splitTab(opened, orientation);
-            else if (opened && paneOf(opened) == first)
-                splitTab(opened, orientation);
-        }
-        // Files only meant for the second pane were opened in the first one to load them: move them over.
-        if (m_panes.size() == 2) {
-            for (EditorTab *tab : allTabs()) {
-                if (paneOf(tab) == first && !tab->twin() && !previous.contains(tab->filePath())
-                    && second.contains(tab->filePath()))
-                    moveToOtherPane(tab);
+    for (qsizetype i = 0; i < panes.size(); ++i) {
+        for (const QString &path : layout.panes.value(i)) {
+            if (!driveUp && m_cloudDrive->contains(path)) {
+                if (i == 0)
+                    m_pendingFiles << path;
+            } else if (QFileInfo::exists(path)) {
+                if (EditorTab *tab = openInPane(path, panes[i]); tab && layout.pinned.value(i).contains(path))
+                    setPinned(tab, true);
             }
-            m_paneSplitter->restoreState(layout.paneSplitter);
-        }
-        setCurrentPane(first);
-    }
-    for (int i = 0; i < m_panes.size() && i < 2; ++i) {
-        const QStringList &pinned = i == 0 ? layout.pinned : layout.pinned2;
-        QTabWidget *pane = m_panes[i];
-        for (int t = 0; t < pane->count(); ++t) {
-            auto *tab = qobject_cast<EditorTab *>(pane->widget(t));
-            if (tab && pinned.contains(tab->filePath()))
-                setPinned(tab, true);
         }
     }
-    m_pendingCurrent = current;
-    if (EditorTab *tab = findTab(current))
+    // A pane none of whose files is left goes (the first one stays).
+    for (qsizetype i = panes.size() - 1; i > 0; --i) {
+        auto *only = qobject_cast<EditorTab *>(panes[i]->widget(0));
+        if (panes[i]->count() == 1 && only && only->isPristine())
+            discardTab(only);
+    }
+
+    m_pendingCurrent = layout.current;
+    QTabWidget *currentPane = panes.value(layout.currentPane);
+    if (currentPane && m_panes.contains(currentPane))
+        setCurrentPane(currentPane);
+    else
+        setCurrentPane(m_panes.front());
+    if (EditorTab *tab = findTab(layout.current))
         activate(tab);
 }
+
+// Opens `path` in `pane`: a copy of its tab in another pane if it's open there, else read from disk.
+EditorTab *MainWindow::openInPane(const QString &path, QTabWidget *pane)
+{
+    setCurrentPane(pane);
+    for (EditorTab *tab : allTabs()) {
+        if (!RecentFiles::samePath(tab->filePath(), path))
+            continue;
+        if (paneOf(tab) == pane)
+            return tab;
+        auto *current = qobject_cast<EditorTab *>(pane->currentWidget());
+        EditorTab *copy = current && current->isPristine() ? current : addTab(pane);
+        tab->openTwin(copy);
+        updateTabTitle(copy);
+        return copy;
+    }
+    return openFile(path) ? findTab(path) : nullptr;
+}
+
 void MainWindow::openPendingDriveItems()
 {
     if (!m_pendingFolder.isEmpty())
@@ -1131,7 +1137,7 @@ void MainWindow::closeEvent(QCloseEvent *event)
 {
     QList<EditorTab *> asked;
     for (EditorTab *tab : allTabs()) {
-        if (asked.contains(tab->twin()))
+        if (std::any_of(asked.cbegin(), asked.cend(), [tab](EditorTab *seen) { return seen->twins().contains(tab); }))
             continue; // the same file, already saved or discarded
         asked << tab;
         if (!maybeSave(tab)) {
@@ -1147,14 +1153,12 @@ void MainWindow::closeEvent(QCloseEvent *event)
     settings.setValue("window/folderPanel", layout.folderPanel);
     settings.setValue("window/sideBar", layout.sideBar);
     settings.setValue("window/sidePage", layout.sidePage);
-    settings.setValue("session/files", layout.files);
-    settings.setValue("session/files2", layout.files2);
-    settings.setValue("session/pinned", layout.pinned);
-    settings.setValue("session/pinned2", layout.pinned2);
-    settings.setValue("session/splitVertical", layout.vertical);
-    settings.setValue("session/paneSplitter", layout.paneSplitter);
-    settings.setValue("session/current", layout.current);
-    settings.setValue("session/folder", layout.folder);
+    settings.remove(QStringLiteral("session"));
+    const QVariantMap session = layout.toMap();
+    for (auto it = session.cbegin(); it != session.cend(); ++it) {
+        if (it.key() != u"folderPanel" && it.key() != u"sideBar" && it.key() != u"sidePage" && it.key() != u"splitter")
+            settings.setValue(QStringLiteral("session/") + it.key(), it.value()); // those four are window/ keys
+    }
     event->accept();
 }
 
@@ -1170,15 +1174,14 @@ MainWindow::Layout MainWindow::captureLayout() const
         return files;
     };
     Layout layout;
-    layout.files = filesOf(m_panes.front(), false) + m_pendingFiles; // the drive didn't connect: keep them
-    layout.pinned = filesOf(m_panes.front(), true);
-    if (m_panes.size() > 1) {
-        layout.files2 = filesOf(m_panes[1], false);
-        layout.pinned2 = filesOf(m_panes[1], true);
+    for (QTabWidget *pane : m_panes) {
+        layout.panes << filesOf(pane, false);
+        layout.pinned << filesOf(pane, true);
     }
-    layout.vertical = m_paneSplitter->orientation() == Qt::Vertical;
-    layout.paneSplitter = m_paneSplitter->saveState();
+    layout.panes.front() << m_pendingFiles; // the drive didn't connect: keep them for the next time
+    layout.tree = paneTree(m_paneSplitter);
     layout.current = currentTab()->filePath();
+    layout.currentPane = int(m_panes.indexOf(m_tabs));
     layout.folder = m_pendingFolder.isEmpty() ? m_folderPanel->rootPath() : m_pendingFolder;
     layout.splitter = m_splitter->saveState();
     layout.folderPanel = m_folderPanel->isVisible();
@@ -1191,23 +1194,42 @@ MainWindow::Layout MainWindow::captureLayout() const
 
 QVariantMap MainWindow::Layout::toMap() const
 {
-    return {{QStringLiteral("files"), files},           {QStringLiteral("files2"), files2},
-            {QStringLiteral("pinned"), pinned},         {QStringLiteral("pinned2"), pinned2},
-            {QStringLiteral("vertical"), vertical},     {QStringLiteral("paneSplitter"), paneSplitter},
-            {QStringLiteral("current"), current},       {QStringLiteral("folder"), folder},
-            {QStringLiteral("splitter"), splitter},     {QStringLiteral("folderPanel"), folderPanel},
-            {QStringLiteral("sideBar"), sideBar},       {QStringLiteral("sidePage"), sidePage}};
+    QVariantList paneList, pinnedList;
+    for (const QStringList &files : panes)
+        paneList << files;
+    for (const QStringList &files : pinned)
+        pinnedList << files;
+    return {{QStringLiteral("panes"), paneList},           {QStringLiteral("pinnedPanes"), pinnedList},
+            {QStringLiteral("paneTree"), tree},            {QStringLiteral("currentPane"), currentPane},
+            {QStringLiteral("files"), panes.value(0)}, // read by older versions
+            {QStringLiteral("current"), current},          {QStringLiteral("folder"), folder},
+            {QStringLiteral("splitter"), splitter},        {QStringLiteral("folderPanel"), folderPanel},
+            {QStringLiteral("sideBar"), sideBar},          {QStringLiteral("sidePage"), sidePage}};
 }
 
 MainWindow::Layout MainWindow::Layout::fromMap(const QVariantMap &map)
 {
     Layout layout;
-    layout.files = map.value(QStringLiteral("files")).toStringList();
-    layout.files2 = map.value(QStringLiteral("files2")).toStringList();
-    layout.pinned = map.value(QStringLiteral("pinned")).toStringList();
-    layout.pinned2 = map.value(QStringLiteral("pinned2")).toStringList();
-    layout.vertical = map.value(QStringLiteral("vertical")).toBool();
-    layout.paneSplitter = map.value(QStringLiteral("paneSplitter")).toByteArray();
+    if (map.contains(QStringLiteral("panes"))) {
+        for (const QVariant &files : map.value(QStringLiteral("panes")).toList())
+            layout.panes << files.toStringList();
+        for (const QVariant &files : map.value(QStringLiteral("pinnedPanes")).toList())
+            layout.pinned << files.toStringList();
+        layout.tree = map.value(QStringLiteral("paneTree")).toMap();
+        layout.currentPane = map.value(QStringLiteral("currentPane")).toInt();
+    } else { // saved by a version with at most two panes
+        layout.panes << map.value(QStringLiteral("files")).toStringList();
+        layout.pinned << map.value(QStringLiteral("pinned")).toStringList();
+        const QStringList second = map.value(QStringLiteral("files2")).toStringList();
+        if (!second.isEmpty()) {
+            layout.panes << second;
+            layout.pinned << map.value(QStringLiteral("pinned2")).toStringList();
+            layout.tree = {{QStringLiteral("vertical"), map.value(QStringLiteral("splitVertical")).toBool()},
+                           {QStringLiteral("items"), QVariantList{0, 1}}};
+        }
+    }
+    if (layout.panes.isEmpty())
+        layout.panes << QStringList();
     layout.current = map.value(QStringLiteral("current")).toString();
     layout.folder = map.value(QStringLiteral("folder")).toString();
     layout.splitter = map.value(QStringLiteral("splitter")).toByteArray();
@@ -1254,7 +1276,7 @@ bool MainWindow::loadWorkspace(const QString &name)
     // The open tabs go first, asking about unsaved changes like closing the window does.
     QList<EditorTab *> asked;
     for (EditorTab *tab : allTabs()) {
-        if (asked.contains(tab->twin()))
+        if (std::any_of(asked.cbegin(), asked.cend(), [tab](EditorTab *seen) { return seen->twins().contains(tab); }))
             continue;
         asked << tab;
         if (!maybeSave(tab))
@@ -1401,9 +1423,63 @@ void MainWindow::activate(EditorTab *tab)
     tab->setFocus();
 }
 
+QSplitter *MainWindow::createSplitter(Qt::Orientation orientation)
+{
+    auto *splitter = new QSplitter(orientation);
+    splitter->setChildrenCollapsible(false);
+    return splitter;
+}
+
+// {"vertical": bool, "sizes": [int], "items": [pane index (int) or a nested map]}
+QVariantMap MainWindow::paneTree(QSplitter *splitter) const
+{
+    QVariantList items, sizes;
+    for (int i = 0; i < splitter->count(); ++i) {
+        QWidget *child = splitter->widget(i);
+        if (auto *nested = qobject_cast<QSplitter *>(child))
+            items << paneTree(nested);
+        else if (auto *pane = qobject_cast<QTabWidget *>(child); pane && m_panes.contains(pane))
+            items << int(m_panes.indexOf(pane));
+    }
+    for (const int size : splitter->sizes())
+        sizes << size;
+    return {{QStringLiteral("vertical"), splitter->orientation() == Qt::Vertical},
+            {QStringLiteral("sizes"), sizes},
+            {QStringLiteral("items"), items}};
+}
+
+// Puts `panes` into `splitter` as `tree` says; panes the tree doesn't place go at the end (a damaged setting).
+void MainWindow::arrangePanes(const QVariantMap &tree, QSplitter *splitter, const QList<QTabWidget *> &panes)
+{
+    QList<QTabWidget *> placed;
+    std::function<void(const QVariantMap &, QSplitter *)> place = [&](const QVariantMap &node, QSplitter *into) {
+        into->setOrientation(node.value(QStringLiteral("vertical")).toBool() ? Qt::Vertical : Qt::Horizontal);
+        for (const QVariant &item : node.value(QStringLiteral("items")).toList()) {
+            if (item.typeId() == QMetaType::QVariantMap) {
+                QSplitter *nested = createSplitter(Qt::Horizontal);
+                into->addWidget(nested);
+                place(item.toMap(), nested);
+            } else if (QTabWidget *pane = panes.value(item.toInt()); pane && !placed.contains(pane)) {
+                into->addWidget(pane); // moves it if it's in the splitter already
+                placed << pane;
+            }
+        }
+        QList<int> sizes;
+        for (const QVariant &size : node.value(QStringLiteral("sizes")).toList())
+            sizes << size.toInt();
+        if (sizes.size() == into->count())
+            into->setSizes(sizes);
+    };
+    place(tree, splitter);
+    for (QTabWidget *pane : panes) {
+        if (!placed.contains(pane))
+            splitter->addWidget(pane);
+    }
+}
+
 QTabWidget *MainWindow::createPane()
 {
-    auto *pane = new QTabWidget(m_paneSplitter);
+    auto *pane = new QTabWidget; // put in its splitter by the caller (insertPane, arrangePanes)
     pane->setDocumentMode(true);
     pane->setMovable(true);
     pane->tabBar()->setElideMode(Qt::ElideMiddle);
@@ -1432,10 +1508,39 @@ QTabWidget *MainWindow::createPane()
         }
         noteShown();
     });
-    m_paneSplitter->addWidget(pane);
-    m_panes << pane;
-    pane->setStyleSheet(m_panes.front()->styleSheet()); // the second pane: styled like the first
+    if (m_panes.isEmpty())
+        m_paneSplitter->addWidget(pane);
+    m_panes << pane; // the caller puts it in place (insertPane)
+    pane->setStyleSheet(m_panes.front()->styleSheet()); // styled like the first
     return pane;
+}
+
+// Puts `pane` beside `next`: in its splitter when that runs the same way, else in a new one in its place.
+void MainWindow::insertPane(QTabWidget *pane, QTabWidget *next, Qt::Orientation orientation)
+{
+    auto *parent = qobject_cast<QSplitter *>(next->parentWidget());
+    const int index = parent->indexOf(next);
+    QList<int> sizes = parent->sizes();
+    const int size = sizes.value(index, orientation == Qt::Horizontal ? next->width() : next->height());
+    m_panes.removeOne(pane);
+    m_panes.insert(m_panes.indexOf(next) + 1, pane);
+    if (parent->count() == 1 || parent->orientation() == orientation) {
+        parent->setOrientation(orientation);
+        parent->insertWidget(index + 1, pane);
+        if (sizes.size() == parent->count() - 1) {
+            sizes[index] = size - size / 2;
+            sizes.insert(index + 1, size / 2);
+            parent->setSizes(sizes);
+        }
+        return;
+    }
+    QSplitter *split = createSplitter(orientation);
+    parent->replaceWidget(index, split);
+    split->addWidget(next);
+    split->addWidget(pane);
+    parent->setSizes(sizes);
+    const int across = orientation == Qt::Horizontal ? next->width() : next->height();
+    split->setSizes({across - across / 2, across / 2});
 }
 
 void MainWindow::splitTab(EditorTab *tab, Qt::Orientation orientation)
@@ -1443,19 +1548,11 @@ void MainWindow::splitTab(EditorTab *tab, Qt::Orientation orientation)
     if (!tab)
         return;
     QTabWidget *source = paneOf(tab);
-    QTabWidget *target = nullptr;
-    if (m_panes.size() == 1) {
-        m_paneSplitter->setOrientation(orientation);
-        target = createPane();
-        const int half = (orientation == Qt::Horizontal ? m_paneSplitter->width() : m_paneSplitter->height()) / 2;
-        m_paneSplitter->setSizes({half, half});
-    } else {
-        target = m_panes[0] == source ? m_panes[1] : m_panes[0];
-    }
-    if (tab->twin() && paneOf(tab->twin()) == target) {
-        activate(tab->twin());
+    if (!source)
         return;
-    }
+    // Like Obsidian: every split makes a new pane next to this one, in this pane's direction or across it.
+    QTabWidget *target = createPane();
+    insertPane(target, source, orientation);
     EditorTab *copy = addTab(target);
     tab->openTwin(copy);
     activate(copy);
@@ -1466,13 +1563,22 @@ void MainWindow::moveToOtherPane(EditorTab *tab)
     QTabWidget *source = paneOf(tab);
     if (!source || m_panes.size() < 2)
         return;
-    QTabWidget *target = m_panes[0] == source ? m_panes[1] : m_panes[0];
-    if (tab->twin() && paneOf(tab->twin()) == target) { // already there: this copy goes
-        EditorTab *twin = tab->twin();
-        tab->unlinkTwin();
-        discardTab(tab);
-        activate(twin);
+    // The next pane, as the panes are ordered (left to right, top to bottom as they were made).
+    moveToPane(tab, m_panes.at((m_panes.indexOf(source) + 1) % m_panes.size()));
+}
+
+void MainWindow::moveToPane(EditorTab *tab, QTabWidget *target)
+{
+    QTabWidget *source = paneOf(tab);
+    if (!source || !target || source == target)
         return;
+    for (EditorTab *twin : tab->twins()) {
+        if (paneOf(twin) == target) { // already there: this copy goes
+            tab->unlinkTwin();
+            discardTab(tab);
+            activate(twin);
+            return;
+        }
     }
     // Reparenting keeps the editor, its undo history and cursor.
     TabCloseButton *button = qobject_cast<TabCloseButton *>(source->tabBar()->tabButton(source->indexOf(tab), QTabBar::RightSide));
@@ -1495,17 +1601,43 @@ void MainWindow::removePaneIfEmpty(QTabWidget *pane)
         addTab(pane);
         return;
     }
+    const qsizetype index = m_panes.indexOf(pane);
     m_panes.removeOne(pane);
     if (m_tabs == pane)
         m_tabs = nullptr;
-    setCurrentPane(m_panes.front());
+    setCurrentPane(m_panes.value(std::max<qsizetype>(0, index - 1)));
     if (QWidget *corner = pane->cornerWidget(Qt::TopRightCorner)) {
         // The table and symbol buttons live in the first pane; keep them when it closes.
         corner->setParent(m_panes.front());
         m_panes.front()->setCornerWidget(corner, Qt::TopRightCorner);
         corner->show();
     }
+    // Out of its splitter now; a splitter left with one child gives its place to that child.
+    auto *parent = qobject_cast<QSplitter *>(pane->parentWidget());
+    pane->hide();
+    pane->setParent(nullptr);
     pane->deleteLater();
+    while (parent && parent != m_paneSplitter && parent->count() == 1) {
+        auto *grand = qobject_cast<QSplitter *>(parent->parentWidget());
+        grand->replaceWidget(grand->indexOf(parent), parent->widget(0));
+        parent->hide();
+        parent->setParent(nullptr);
+        parent->deleteLater();
+        parent = grand;
+    }
+    // The root keeps a single nested splitter's children itself.
+    if (m_paneSplitter->count() == 1) {
+        if (auto *nested = qobject_cast<QSplitter *>(m_paneSplitter->widget(0))) {
+            m_paneSplitter->setOrientation(nested->orientation());
+            const QList<int> sizes = nested->sizes();
+            while (nested->count() > 0)
+                m_paneSplitter->addWidget(nested->widget(0));
+            m_paneSplitter->setSizes(sizes);
+            nested->hide();
+            nested->setParent(nullptr);
+            nested->deleteLater();
+        }
+    }
     if (EditorTab *tab = currentTab())
         tab->setFocus();
 }
@@ -2150,20 +2282,21 @@ void MainWindow::openToTheRight(EditorTab *from, const QString &path)
             return;
         }
     }
-    if (EditorTab *here = findTab(path)) {
-        splitTab(here, Qt::Horizontal);
-        return;
+    // The pane after this one, or a new one to its right.
+    if (!sourcePane)
+        sourcePane = m_tabs;
+    const qsizetype index = m_panes.indexOf(sourcePane);
+    QTabWidget *target = index + 1 < m_panes.size() ? m_panes.at(index + 1) : nullptr;
+    if (!target) {
+        target = createPane();
+        addTab(target);
+        insertPane(target, sourcePane, Qt::Horizontal);
     }
-    if (m_panes.size() == 1) {
-        // A new pane gets a copy of the source to start with; the link's file replaces it.
-        splitTab(from, Qt::Horizontal);
-        QPointer<EditorTab> placeholder = currentTab();
-        if (openFile(path) && placeholder && placeholder != currentTab())
-            closeTab(placeholder);
-        return;
+    if (!openInPane(path, target)) { // a new pane that got nothing goes again
+        auto *only = qobject_cast<EditorTab *>(target->widget(0));
+        if (target->count() == 1 && only && only->isPristine() && m_panes.size() > 1)
+            discardTab(only);
     }
-    setCurrentPane(m_panes[0] == sourcePane ? m_panes[1] : m_panes[0]);
-    openFile(path);
 }
 
 QStringList MainWindow::changeNotes(
@@ -2681,11 +2814,23 @@ void MainWindow::showTabMenu(QTabWidget *pane, const QPoint &pos)
         if (guard)
             splitTab(guard, Qt::Vertical);
     });
-    if (m_panes.size() > 1) {
+    if (m_panes.size() == 2) {
         menu.addAction(tr("Move to Other Pan&e"), this, later([this, guard] {
             if (guard)
                 moveToOtherPane(guard);
         }));
+    } else if (m_panes.size() > 2) {
+        QMenu *move = menu.addMenu(tr("Move to Pan&e"));
+        for (qsizetype i = 0; i < m_panes.size(); ++i) {
+            QPointer<QTabWidget> target = m_panes[i];
+            const auto *shown = qobject_cast<EditorTab *>(target->currentWidget());
+            QAction *entry = move->addAction(tr("Pane &%1 (%2)").arg(i + 1).arg(shown ? shown->displayName() : QString()),
+                                             this, later([this, guard, target] {
+                                                 if (guard && target)
+                                                     moveToPane(guard, target);
+                                             }));
+            entry->setEnabled(target != pane);
+        }
     }
     menu.addSeparator();
 

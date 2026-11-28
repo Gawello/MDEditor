@@ -164,7 +164,7 @@ any text file can be edited, not just Markdown.
 | Obsidian | MDEditor | Notes | Prio | Effort |
 |---|---|---|---|---|
 | Tabs, reorder, close others, restore session | ✅ | | | |
-| Split panes | 🟡 | Two panes (right or down); Obsidian allows any number | P2 | M |
+| Split panes | ✅ | Any number, right or down, nested; the same note in several panes stays in sync; Move to Pane | | |
 | Undo close tab (Ctrl+Shift+T) | ✅ | | | |
 | Go to tab 1–8 (Ctrl+1…8), last tab (Ctrl+9) | ✅ | | | |
 | Tab list drop-down (all open tabs, close all, bookmark all) | ❌ | | P3 | S |
@@ -177,7 +177,7 @@ any text file can be edited, not just Markdown.
 | Pop-out windows | ❌ | | P2 | M |
 | Left and right sidebars with tabs | ✅ | Folder panel + bookmarks left; outline, search, tags right | | |
 | Drag views between sidebars | ❌ | | P3 | M |
-| Workspaces (save and restore layouts) | ✅ | File → Workspaces: save, open, delete; tabs of both panes, pins, current tab, folder, panels | | |
+| Workspaces (save and restore layouts) | ✅ | File → Workspaces: save, open, delete; panes and their tabs, pins, current tab, folder, panels | | |
 | Tab title bar / breadcrumbs, "editing mode" in the status bar | ❌ | | P3 | S |
 | Ribbon (icon bar) | ➖ | Menus and the palette cover it | | |
 | Full screen / focus mode | ❌ | | P3 | S |

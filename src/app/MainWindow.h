@@ -63,6 +63,7 @@ public:
     void bookmarkHeading(const QString &heading); // of the current note
     // Closes the unpinned tabs of `pane` for which `which(tab)` is true, asking about unsaved changes; stops on Cancel.
     void closeTabs(QTabWidget *pane, const std::function<bool(EditorTab *)> &which);
+    void moveToPane(EditorTab *tab, QTabWidget *target);
 
 protected:
     void changeEvent(QEvent *event) override;
@@ -81,7 +82,7 @@ private:
     void setCurrentPane(QTabWidget *pane);
     // Shows `tab` in a second pane (created right of or below the first), as a twin of the same file.
     void splitTab(EditorTab *tab, Qt::Orientation orientation);
-    void moveToOtherPane(EditorTab *tab);
+    void moveToOtherPane(EditorTab *tab); // the next pane
     void removePaneIfEmpty(QTabWidget *pane);
     MarkdownEditor *currentEditor() const;
     MarkdownEditor *markdownEditor() const; // the current editor if it shows Markdown, else null
@@ -136,16 +137,22 @@ private:
     void showTablePicker(const QPoint &globalPos, bool alignRight);
     void openPendingDriveItems();
     struct Layout {
-        QStringList files, files2, pinned, pinned2; // per pane
-        bool vertical = false;
-        QByteArray paneSplitter, splitter;
+        QList<QStringList> panes, pinned; // the files of each pane, in m_panes order
+        QVariantMap tree;                 // how the panes are split: see paneTree
+        int currentPane = 0;
+        QByteArray splitter;
         QString current, folder, sidePage;
         bool folderPanel = true, sideBar = false;
         QVariantMap toMap() const;
         static Layout fromMap(const QVariantMap &map);
     };
     Layout captureLayout() const;
-    void openTabs(const Layout &layout); // the files of both panes, pins, the current tab
+    void openTabs(const Layout &layout); // the panes and their files, pins, the current tab
+    EditorTab *openInPane(const QString &path, QTabWidget *pane);
+    QSplitter *createSplitter(Qt::Orientation orientation);
+    QVariantMap paneTree(QSplitter *splitter) const;
+    void arrangePanes(const QVariantMap &tree, QSplitter *splitter, const QList<QTabWidget *> &panes);
+    void insertPane(QTabWidget *pane, QTabWidget *next, Qt::Orientation orientation);
     void populateWorkspacesMenu();
     QMenu *m_workspacesMenu = nullptr;
     QString m_workspace; // the last one saved or opened

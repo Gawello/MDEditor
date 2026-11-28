@@ -163,18 +163,24 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
 - Table and symbol pickers live in the main window: the editor asks with `insertTableRequested`/`insertSymbolRequested`.
 - Folder panel renames go through `NotesModel::setData` → `renameRequested`, never QFileSystemModel's own rename:
   `MainWindow::renamePath` renames off the GUI thread and moves open tabs (and the root folder) along.
-- Panes: `MainWindow::m_panes` holds one or two QTabWidgets in `m_paneSplitter`; `m_tabs` is the current one
-  (follows the focus and tab-bar clicks). Loop over `allTabs()`, never one pane, for anything about files. A pane
-  left empty is removed (the first pane's corner buttons move over); the last one gets a new tab instead.
-  Session keys `session/files2`, `splitVertical`, `paneSplitter`, `pinned`/`pinned2`. The session and workspaces
-  (`workspaces`: name → `Layout::toMap`) share `MainWindow::Layout`: `captureLayout` and `openTabs`.
+- Panes: `MainWindow::m_panes` holds any number of QTabWidgets, leaves of a tree of QSplitters under
+  `m_paneSplitter`; `m_tabs` is the current one (follows the focus and tab-bar clicks). Loop over `allTabs()`, never
+  one pane, for anything about files. A split always makes a new pane (`createPane` + `insertPane`: into the source's
+  splitter when it runs the same way, else a new splitter in the source's place). A pane left empty is removed and
+  splitters left with one child fold away (the first pane's corner buttons move over); the last pane gets a new tab
+  instead. `m_panes` order (creation, next to the source) is what "next pane", Move to Pane and the session use.
+  Session keys `session/panes`, `pinnedPanes`, `paneTree` (`paneTree`: orientation, sizes, items = pane index or a
+  nested map), `currentPane`; `Layout::fromMap` still reads the older `files`/`files2`/`splitVertical`. The session
+  and workspaces (`workspaces`: name → `Layout::toMap`) share `MainWindow::Layout`: `captureLayout` and `openTabs`
+  (which opens each file with `openInPane`: a copy of a tab open elsewhere, else from disk).
 - Pinned tabs (`EditorTab::isPinned`, `MainWindow::setPinned`): `closeTab` is the explicit close and closes them;
   Ctrl+W, middle click and `closeTabs` (Close Others/Right/All) skip them; `isPristine` is false, so they're never
   reused. Tab buttons come from `installTabButton` (the `TabCloseButton` paints a pin, a click unpins).
-- The same file in both panes = two `EditorTab` twins (`openTwin`): separate documents (live preview depends on
-  each view's cursor), every edit mirrored through `contentsChange` (format-only changes are skipped by comparing
-  text), and `shareFileState` copies the `Document` after save/reload/encoding changes so neither sees the other's
-  save as a change on disk. Closing one twin asks nothing; `closeEvent` asks once per file.
+- The same file in several panes = a group of `EditorTab` twins (`openTwin` adds a copy to the group, `twins()` lists
+  the others): separate documents (live preview depends on each view's cursor), every edit mirrored to each through
+  `contentsChange` (format-only changes are skipped by comparing text; `m_mirroring` marks the receiving view), and
+  `shareFileState` copies the `Document` after save/reload/encoding changes so none sees another's save as a change
+  on disk. Closing one view asks nothing while others remain; `closeEvent` asks once per file.
 - The folder tree shows `NotesModel` through `SortProxy` (folders first in both directions, natural names or
   modification time): map tree indexes with `FolderPanel::source`/`view`. Ctrl/Shift+click only selects;
   several moves go through `MainWindow::moveMany` (`relocate(..., &moved)` then one `updateLinksAfterMove`).

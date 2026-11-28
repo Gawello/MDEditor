@@ -37,7 +37,7 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
 - Spell checking (Hunspell) in several languages at once, Polish and English dictionaries included:
   suggestions, Add to Dictionary and Ignore in the right-click menu; languages in Settings → Editor
 - Links: `[text](url)`, bare URLs and `[[wiki links]]`. Ctrl+click or Alt+Enter opens them (relative links resolve next to
-  the current file), Ctrl+Alt+click or Ctrl+Alt+Enter in the other pane. `[[Note#Heading]]`, `[[Note#^block]]`,
+  the current file), Ctrl+Alt+click or Ctrl+Alt+Enter in the next pane (a new one to the right if there is none). `[[Note#Heading]]`, `[[Note#^block]]`,
   `[[#Heading]]` and `[x](Note.md#heading-slug)` scroll to the heading or block; `[[Note]]` also finds a note by
   its `aliases:`; following a link to a note that doesn't exist creates it where new notes go
 - Backlinks (View → Backlinks, or the "N backlinks" button in the status bar): the notes linking to this one with
@@ -114,11 +114,11 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
 - Optional folder panel (Ctrl+Shift+E) to browse any folder, without indexing anything. Its right-click menu
   creates notes and folders, makes a copy, moves, renames (also F2, in place), deletes to the trash (also Del),
   copies paths and shows the file in the file manager; open tabs follow renamed and deleted files
-- Tab right-click menu: close others / to the right / all, split right / down, move to the other pane, live
+- Tab right-click menu: close others / to the right / all, pin, split right / down, move to another pane, live
   preview, copy path, reveal in the folder panel, show in the file manager, open in the default app, bookmark,
   rename, move, delete
-- Split view: two panes side by side or one above the other (View → Split Right / Down); the same note can be
-  open in both, edits show in both at once; the layout is restored on the next start
+- Split view: any number of panes side by side and one above the other (View → Split Right / Down, also within a
+  split); the same note can be open in several, edits show in all at once; the layout is restored on the next start
 - Bookmarks above the folder tree (right-click → Bookmark on files, folders and tabs; drag to reorder), also for
   headings (right-click in the outline, or Go → Bookmark Heading Under Cursor) and searches (the ☆ in the search
   panel, or Go → Bookmark Current Search); drag files and folders in the tree to move them, or Move To…

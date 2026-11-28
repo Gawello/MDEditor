@@ -6,6 +6,8 @@
 #include <QPointer>
 #include <QWidget>
 
+#include <memory>
+
 class ExternalChangeBar;
 class FindBar;
 class QLineEdit;
@@ -67,11 +69,12 @@ public:
     bool isReading() const;
     QTextBrowser *reader() const { return m_reader; }
 
-    // The same file shown in another pane: `twin` starts as a copy of this tab, and from then on every edit in
-    // either is mirrored to the other, and a save or reload in one counts for both.
-    void openTwin(EditorTab *twin);
-    EditorTab *twin() const { return m_twin; }
-    void unlinkTwin();
+    // The same file shown in other panes: `copy` starts as a copy of this tab and joins its group; from then on
+    // every edit in any of them is mirrored to the others, and a save or reload in one counts for all.
+    void openTwin(EditorTab *copy);
+    QList<EditorTab *> twins() const; // the other views of this file
+    EditorTab *twin() const;          // one of them, or null
+    void unlinkTwin();                // leaves the group
 
     // Compares the file with what this tab last read or wrote, without blocking. An unmodified tab
     // reloads by itself; one with unsaved changes asks through a bar above the editor.
@@ -93,10 +96,11 @@ private:
     void updateTitle();
     void alignTitle();
     void mirror(int position, int removed, int added);
+    void mirrorTo(EditorTab *other, int position, int removed, int added);
     void shareFileState(); // after a save or reload: the twin has the same file version now
 
     MarkdownEditor *m_editor;
-    QPointer<EditorTab> m_twin;
+    std::shared_ptr<QList<QPointer<EditorTab>>> m_group; // the views of this file, this one included
     bool m_mirroring = false;
     bool m_pinned = false;
     void handleDiskCheck();

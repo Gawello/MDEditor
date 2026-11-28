@@ -7,6 +7,7 @@
 #include <QApplication>
 #include <QFile>
 #include <QSettings>
+#include <QSplitter>
 #include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTextCursor>
@@ -127,5 +128,184 @@ TEST_CASE(split_view_shows_a_file_in_two_panes)
         }
         window.close();
     }
+    QSettings().remove(QStringLiteral("session"));
+}
+
+namespace {
+
+EditorTab *shown(QTabWidget *pane)
+{
+    return qobject_cast<EditorTab *>(pane->currentWidget());
+}
+
+QSplitter *rootSplitter(MainWindow &window)
+{
+    // The splitter holding the panes: the innermost one that has every pane in it.
+    const qsizetype all = window.findChildren<QTabWidget *>().size();
+    QSplitter *found = nullptr;
+    for (QSplitter *splitter : window.findChildren<QSplitter *>()) {
+        if (splitter->findChildren<QTabWidget *>().size() == all && (!found || found->isAncestorOf(splitter)))
+            found = splitter;
+    }
+    return found;
+}
+
+} // namespace
+
+TEST_CASE(any_number_of_panes)
+{
+    QTemporaryDir dir;
+    const QString a = dir.filePath(QStringLiteral("a.md"));
+    const QString b = dir.filePath(QStringLiteral("b.md"));
+    writeFile(a, "alpha\n");
+    writeFile(b, "beta\n");
+    QSettings().remove(QStringLiteral("session"));
+    QSettings().remove(QStringLiteral("window"));
+    {
+        MainWindow window;
+        window.resize(1200, 800);
+        window.show();
+        CHECK(window.openFile(a));
+        action(window, QStringLiteral("Split Right"))->trigger();
+        action(window, QStringLiteral("Split Right"))->trigger();
+        CHECK(panes(window).size() == 3);
+
+        // Three views of one file: an edit in any shows in all; one going leaves the other two linked.
+        QList<EditorTab *> views = window.findChildren<EditorTab *>();
+        CHECK(views.size() == 3);
+        CHECK(views.size() == 3 && views[0]->twins().size() == 2);
+        type(views[2]->editor(), 0, QStringLiteral("x"));
+        for (EditorTab *view : views)
+            CHECK(view->editor()->markdown() == QStringLiteral("xalpha\n"));
+        views[1]->unlinkTwin();
+        type(views[0]->editor(), 0, QStringLiteral("y"));
+        CHECK(views[2]->editor()->markdown() == QStringLiteral("yxalpha\n"));
+        CHECK(views[1]->editor()->markdown() == QStringLiteral("xalpha\n") && !views[1]->twin());
+        views[1]->openTwin(views[1]); // a no-op
+        views[0]->openTwin(views[1]); // back in the group, with the group's text
+        CHECK(views[1]->editor()->markdown() == QStringLiteral("yxalpha\n") && views[1]->twins().size() == 2);
+
+        // Split the middle pane down: it shares a nested splitter with the new pane.
+        QList<QTabWidget *> list = panes(window);
+        QTabWidget *middle = nullptr;
+        for (QTabWidget *pane : list) {
+            if (shown(pane) == views[1])
+                middle = pane;
+        }
+        CHECK(middle != nullptr);
+        middle->setCurrentWidget(views[1]);
+        views[1]->setFocus();
+        QApplication::processEvents();
+        action(window, QStringLiteral("Split Down"))->trigger();
+        CHECK(panes(window).size() == 4);
+        auto *nested = qobject_cast<QSplitter *>(middle->parentWidget());
+        CHECK(nested && nested->orientation() == Qt::Vertical && nested->count() == 2);
+        CHECK(rootSplitter(window) && rootSplitter(window)->count() == 3);
+        CHECK(window.openFile(b)); // in the new pane
+
+        for (EditorTab *view : window.findChildren<EditorTab *>())
+            view->editor()->document()->setModified(false);
+        window.close(); // the session keeps all four panes
+    }
+    {
+        MainWindow window;
+        window.resize(1200, 800);
+        window.show();
+        window.restoreSession({});
+        CHECK(panes(window).size() == 4);
+        QSplitter *root = rootSplitter(window);
+        CHECK(root && root->count() == 3 && root->orientation() == Qt::Horizontal);
+        auto *nested = root ? qobject_cast<QSplitter *>(root->widget(1)) : nullptr;
+        CHECK(nested && nested->orientation() == Qt::Vertical && nested->count() == 2);
+        // a.md is in every pane (one group); b.md in the pane it was opened in.
+        int aViews = 0, bViews = 0;
+        for (EditorTab *view : window.findChildren<EditorTab *>()) {
+            aViews += view->filePath() == a;
+            bViews += view->filePath() == b;
+        }
+        CHECK(aViews == 4 && bViews == 1);
+        for (EditorTab *view : window.findChildren<EditorTab *>()) {
+            if (view->filePath() == a)
+                CHECK(view->twins().size() == 3);
+        }
+
+        // Closing panes folds their splitters away.
+        for (int round = 0; round < 3; ++round) {
+            QTabWidget *last = panes(window).constLast();
+            while (last->count() > 0)
+                window.closeTab(qobject_cast<EditorTab *>(last->widget(0)));
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        }
+        CHECK(panes(window).size() == 1);
+        root = rootSplitter(window);
+        CHECK(root && root->count() == 1 && !qobject_cast<QSplitter *>(root->widget(0)));
+        for (EditorTab *view : window.findChildren<EditorTab *>()) {
+            CHECK(!view->twin());
+            view->editor()->document()->setModified(false);
+        }
+        window.close();
+    }
+    QSettings().remove(QStringLiteral("session"));
+}
+
+TEST_CASE(sessions_from_two_pane_versions_still_open)
+{
+    QTemporaryDir dir;
+    const QString a = dir.filePath(QStringLiteral("a.md"));
+    const QString b = dir.filePath(QStringLiteral("b.md"));
+    writeFile(a, "alpha\n");
+    writeFile(b, "beta\n");
+    QSettings settings;
+    settings.remove(QStringLiteral("session"));
+    settings.setValue(QStringLiteral("session/files"), QStringList{a});
+    settings.setValue(QStringLiteral("session/files2"), QStringList{a, b});
+    settings.setValue(QStringLiteral("session/pinned2"), QStringList{b});
+    settings.setValue(QStringLiteral("session/splitVertical"), true);
+    settings.setValue(QStringLiteral("session/current"), b);
+    MainWindow window;
+    window.show();
+    window.restoreSession({});
+    QList<QTabWidget *> list = panes(window);
+    CHECK(list.size() == 2);
+    QSplitter *root = rootSplitter(window);
+    CHECK(root && root->orientation() == Qt::Vertical);
+    if (list.size() == 2 && root) {
+        list = {qobject_cast<QTabWidget *>(root->widget(0)), qobject_cast<QTabWidget *>(root->widget(1))};
+        CHECK(list[0]->count() == 1 && list[1]->count() == 2);
+        auto *second = qobject_cast<EditorTab *>(list[1]->widget(1));
+        CHECK(second && second->filePath() == b && second->isPinned());
+        CHECK(shown(list[1]) == second);
+        CHECK(qobject_cast<EditorTab *>(list[0]->widget(0))->twin() == qobject_cast<EditorTab *>(list[1]->widget(0)));
+    }
+    for (EditorTab *view : window.findChildren<EditorTab *>())
+        view->editor()->document()->setModified(false);
+    window.close();
+    settings.remove(QStringLiteral("session"));
+}
+
+TEST_CASE(tabs_move_between_several_panes)
+{
+    QTemporaryDir dir;
+    const QString a = dir.filePath(QStringLiteral("a.md"));
+    const QString b = dir.filePath(QStringLiteral("b.md"));
+    writeFile(a, "alpha\n");
+    writeFile(b, "[[a]]\n");
+    QSettings().remove(QStringLiteral("session"));
+    MainWindow window;
+    window.resize(1200, 800);
+    window.show();
+    CHECK(window.openFile(b));
+    action(window, QStringLiteral("Split Right"))->trigger();
+    action(window, QStringLiteral("Split Right"))->trigger();
+    QList<QTabWidget *> list = panes(window);
+    CHECK(list.size() == 3);
+    // A second view moved where the file already is: that view just goes.
+    EditorTab *first = shown(list[0]);
+    window.moveToPane(first, list[2]);
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    CHECK(panes(window).size() == 2); // the first pane was left empty
+    for (EditorTab *view : window.findChildren<EditorTab *>())
+        view->editor()->document()->setModified(false);
+    window.close();
     QSettings().remove(QStringLiteral("session"));
 }
