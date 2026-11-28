@@ -134,11 +134,14 @@ docs/                   plugins.md (plugin API), themes.md (theme JSON), obsidia
                         examples/plugins/ = sample plugins
 src/markdown/NoteScan   Qt-free: a note's headings, tags (inline + frontmatter), links, properties, ^block ids; parseBlocks,
                         foldEnd. Completion: what's being typed ([[note, [[note#heading, #tag)
+src/markdown/Frontmatter Qt-free typed properties: parse (lists, quoting, nested = `complex`), infer/convert types, and
+                        edits that rewrite one property's lines only (set, remove, rename, sort, clear, copy, paste)
 src/notes/NoteIndex     every file under the open folder + NoteScan of each note, built off the GUI thread, refreshed
                         on activation (re-reads changed files only); resolve() for [[links]]; tagCounts()
 src/notes/Templates     moment.js-style dates, {{title}}/{{date}}/{{time}} expansion, daily note paths
-src/panels/             SideBar (right: OutlinePanel, BacklinksPanel, OutgoingLinksPanel (LinksPanel), SearchPanel,
-                        TagPanel), GraphView (force layout, own window)
+src/panels/             SideBar (right: OutlinePanel, FilePropertiesPanel, BacklinksPanel, OutgoingLinksPanel (LinksPanel),
+                        SearchPanel, TagPanel, PropertiesPanel; buttons in a FlowLayout), GraphView (force layout, own window)
+src/notes/PropertyTypes property types chosen by the user (AppSettings `notes/propertyTypes`, JSON, Obsidian's type names)
 src/notes/NoteEdits     changing closed notes byte-faithfully (background); Completions: [[/# suggestions
 src/app/PaletteDialog   quick switcher / command palette / template picker: fuzzy list, frameless modal dialog
 src/spell/SpellChecker  Hunspell dictionaries (several languages at once), background loading, user words
@@ -240,6 +243,13 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
 - Folding is per view: `BlockData::folded` survives re-highlighting (the highlighter resets everything else), a
   callout's "-" is applied once (`foldSeen`). `applyFolds` (after every change, 0 ms timer) hides with
   `QTextBlock::setVisible` + `setLineCount(0)` + `markContentsDirty`; the cursor landing in hidden text unfolds it.
+- File Properties (`FilePropertiesPanel`): every change goes `md::setProperty`/... → `MarkdownEditor::applyText` (one
+  undo step) on the editor the row was built for (a `QPointer` captured then, not the current one). Rows are rebuilt,
+  queued, when a signature of the parsed properties + types changes; the focused field is found again by its
+  `propertyKey`/`role` properties. Old rows get `blockSignals` before `deleteLater`, or their `editingFinished`
+  would commit while they go. Typed values (number, checkbox, dates) are written plain, text that would read as one
+  is quoted. `applyText` refreshes the active block range: an edit away from the cursor can lengthen the front matter
+  (or a table) the cursor is in.
 - Embeds reuse the image slot: the size provider returns the rendered note's box (`QTextDocument::setMarkdown`,
   at most 420 px, faded when cut), cached by path + section + mtime + width.
 
@@ -394,6 +404,9 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
   2300 fonts). `*` and `#` hide the bug: the emoji font has them.
 - Emoji need a color emoji family in the font's list (`EditorTheme::withEmoji`). Left to fallback, Linux gives empty
   boxes or gray glyphs from a symbol font, though Qt draws the bitmap font fine once it's asked for.
+- `MainWindow`'s destructor disconnects from `qApp` first: its children are deleted before QObject drops the
+  connections, and a focus change while they go (the focus in a sidebar field) ran the `focusChanged` lambda over
+  deleted panes (ASan).
 - A `Qt::Popup` on X11 grabs the mouse and keyboard of the whole desktop (so `SymbolPicker`, which stays open, is a
   frameless `Qt::Tool` that never takes the focus, and watches the application's events to close like a drop-down): close it before doing work, and return to
   the event loop first (`TablePicker::choose` + queued `picked`), or a slow call freezes every application.

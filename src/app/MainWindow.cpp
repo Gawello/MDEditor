@@ -33,6 +33,7 @@
 #include "panels/GraphView.h"
 #include "panels/LinksPanel.h"
 #include "panels/PropertiesPanel.h"
+#include "panels/FilePropertiesPanel.h"
 #include "panels/OutlinePanel.h"
 #include "panels/SearchPanel.h"
 #include "panels/SideBar.h"
@@ -155,17 +156,22 @@ MainWindow::MainWindow(QWidget *parent)
     m_outgoing = new OutgoingLinksPanel(m_index, m_sideBar);
     m_properties = new PropertiesPanel(m_index, m_sideBar);
     m_properties->setObjectName(QStringLiteral("properties"));
+    m_fileProperties = new FilePropertiesPanel(m_index, m_sideBar);
+    m_fileProperties->setObjectName(QStringLiteral("fileProperties"));
+    connect(m_fileProperties, &FilePropertiesPanel::statusMessage, this,
+            [this](const QString &message) { statusBar()->showMessage(message, 8000); });
     m_outline->setObjectName(QStringLiteral("outline"));
     m_search->setObjectName(QStringLiteral("search"));
     m_tagPanel->setObjectName(QStringLiteral("tags"));
     m_backlinks->setObjectName(QStringLiteral("backlinks"));
     m_outgoing->setObjectName(QStringLiteral("outgoing"));
     m_sideBar->addPage(tr("Outline"), m_outline);
+    m_sideBar->addPage(tr("File Properties"), m_fileProperties);
     m_sideBar->addPage(tr("Backlinks"), m_backlinks);
     m_sideBar->addPage(tr("Outgoing"), m_outgoing);
     m_sideBar->addPage(tr("Search"), m_search);
     m_sideBar->addPage(tr("Tags"), m_tagPanel);
-    m_sideBar->addPage(tr("Properties"), m_properties);
+    m_sideBar->addPage(tr("All Properties"), m_properties);
     connect(m_properties, &PropertiesPanel::searchRequested, this, [this](const QString &query) {
         m_sideBar->showPage(m_search);
         m_search->focusSearch(query);
@@ -420,6 +426,15 @@ void MainWindow::createMenus()
         QMetaObject::invokeMethod(this, [this] { mergeInto({}); }, Qt::QueuedConnection);
     });
     edit->addSeparator();
+    // Obsidian's property commands: they open File Properties at the field.
+    QAction *addProperty = edit->addAction(tr("Add File Property"), QKeySequence(Qt::CTRL | Qt::Key_Semicolon), this,
+                                           [this] { editFileProperty({}); });
+    QAction *addAlias = edit->addAction(tr("Add Alias"), this, [this] { editFileProperty(QStringLiteral("aliases")); });
+    QAction *clearProperties = edit->addAction(tr("Clear File Properties"), this, [this] {
+        m_fileProperties->setEditor(markdownEditor());
+        m_fileProperties->clearProperties();
+    });
+    edit->addSeparator();
     edit->addAction(tr("&Find…"), QKeySequence::Find, this, [this] { currentTab()->findBar()->openFind(); });
     edit->addAction(tr("R&eplace…"), QKeySequence(Qt::CTRL | Qt::Key_H), this,
                     [this] { currentTab()->findBar()->openReplace(); });
@@ -447,7 +462,8 @@ void MainWindow::createMenus()
     QMenu *insert = format->addMenu(tr("I&nsert"));
     MarkdownEditor::addInsertActions(insert, markdown);
     m_markdownActions = format->actions();
-    m_markdownActions << checkbox << cycle << exportPdf << exportHtml << extractSelection << extractHeading << merge;
+    m_markdownActions << checkbox << cycle << exportPdf << exportHtml << extractSelection << extractHeading << merge
+                      << addProperty << addAlias << clearProperties;
     format->addSeparator();
     format->addAction(tr("&Prettify"), MarkdownEditor::prettifyShortcut(), this,
                       [this] { currentEditor()->formatAtCursor(); });
@@ -466,6 +482,7 @@ void MainWindow::createMenus()
     view->addAction(tr("Ta&gs"), this, [this] { toggleSidePage(m_tagPanel); });
     view->addAction(tr("Bac&klinks"), this, [this] { toggleSidePage(m_backlinks); });
     view->addAction(tr("Outgoing Link&s"), this, [this] { toggleSidePage(m_outgoing); });
+    view->addAction(tr("File Properties"), this, [this] { toggleSidePage(m_fileProperties); });
     view->addAction(tr("All Properties"), this, [this] { toggleSidePage(m_properties); });
     view->addAction(tr("Graph &View"), QKeySequence(Qt::CTRL | Qt::Key_G), this, &MainWindow::showGraph);
     view->addAction(tr("&Command Palette…"), QKeySequence(Qt::CTRL | Qt::Key_P), this, [this] {
@@ -770,6 +787,8 @@ void MainWindow::updateMarkdownActions()
     // Called whenever the current tab or its mode changes: what follows the current editor follows here.
     if (m_outline)
         m_outline->setEditor(currentTab() ? currentEditor() : nullptr);
+    if (m_fileProperties)
+        m_fileProperties->setEditor(currentTab() ? currentEditor() : nullptr);
     if (m_backlinks)
         m_backlinks->setNote(currentTab() ? currentTab()->filePath() : QString());
     if (m_outgoing)
@@ -1719,6 +1738,24 @@ QList<CompletionItem> MainWindow::slashCommands(const QString &query)
     return result;
 }
 
+MainWindow::~MainWindow()
+{
+    // The children go before QObject drops these connections: a focus change while they go (the focus was in a
+    // sidebar field) would walk panes already deleted.
+    disconnect(qApp, nullptr, this, nullptr);
+}
+
+void MainWindow::editFileProperty(const QString &key)
+{
+    MarkdownEditor *editor = markdownEditor();
+    if (!editor)
+        return;
+    m_sideBar->show();
+    m_sideBar->showPage(m_fileProperties);
+    m_fileProperties->setEditor(editor);
+    m_fileProperties->addProperty(key);
+}
+
 void MainWindow::toggleSidePage(QWidget *page)
 {
     if (m_sideBar->isVisible() && m_sideBar->currentPage() == page) {
@@ -2382,6 +2419,17 @@ void MainWindow::showTabMenu(QTabWidget *pane, const QPoint &pos)
     });
     preview->setCheckable(true);
     preview->setChecked(tab->editor()->markdownMode());
+    if (tab->editor()->markdownMode()) {
+        menu.addAction(label(tr("Add File Propert&y"), QKeySequence(Qt::CTRL | Qt::Key_Semicolon)), this, later([this, guard] {
+            if (!guard)
+                return;
+            if (auto *pane = qobject_cast<QTabWidget *>(guard->parentWidget() ? guard->parentWidget()->parentWidget() : nullptr)) {
+                setCurrentPane(pane);
+                pane->setCurrentWidget(guard);
+            }
+            editFileProperty({});
+        }));
+    }
 
     if (!tab->isUntitled()) {
         menu.addSeparator();

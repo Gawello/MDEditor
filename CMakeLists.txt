@@ -25,6 +25,7 @@ add_library(mdcore STATIC
     src/markdown/Completion.cpp
     src/markdown/LinkRewrite.cpp
     src/markdown/AutoPair.cpp
+    src/markdown/Frontmatter.cpp
     src/markdown/TableEdit.cpp
     src/markdown/TableParser.cpp
     src/syntax/Syntax.cpp
@@ -57,6 +58,7 @@ if(MDEDITOR_BUILD_APP)
         src/notes/Completions.cpp src/notes/Completions.h
         src/notes/NoteEdits.cpp src/notes/NoteEdits.h
         src/notes/Snapshots.cpp src/notes/Snapshots.h
+        src/notes/PropertyTypes.cpp src/notes/PropertyTypes.h
         src/app/PaletteDialog.cpp src/app/PaletteDialog.h
         src/app/RecentFiles.cpp src/app/RecentFiles.h
         src/app/SymbolPicker.cpp src/app/SymbolPicker.h
@@ -85,6 +87,8 @@ if(MDEDITOR_BUILD_APP)
         src/panels/GraphView.cpp src/panels/GraphView.h
         src/panels/LinksPanel.cpp src/panels/LinksPanel.h
         src/panels/PropertiesPanel.cpp src/panels/PropertiesPanel.h
+        src/panels/FilePropertiesPanel.cpp src/panels/FilePropertiesPanel.h
+        src/panels/FlowLayout.cpp src/panels/FlowLayout.h
         src/panels/OutlinePanel.cpp src/panels/OutlinePanel.h
         src/panels/SearchPanel.cpp src/panels/SearchPanel.h
         src/panels/SideBar.cpp src/panels/SideBar.h

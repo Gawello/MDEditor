@@ -49,6 +49,8 @@ public:
     static constexpr auto snapshotsKey = "notes/snapshots";              // version history on/off
     static constexpr auto snapshotMinutesKey = "notes/snapshotMinutes"; // at most one copy per note this often
     static constexpr auto snapshotDaysKey = "notes/snapshotDays";       // kept this long
+    // Property types chosen by the user (JSON: lower-case key -> "text", "multitext", "number", ...), for every note.
+    static constexpr auto propertyTypesKey = "notes/propertyTypes";
     static constexpr auto checkUpdatesOnStartKey = "updates/checkOnStart";
     static constexpr auto lastUpdateCheckKey = "updates/lastCheck"; // UTC
     static constexpr auto skippedUpdateKey = "updates/skippedVersion";

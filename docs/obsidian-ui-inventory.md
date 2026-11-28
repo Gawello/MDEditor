@@ -55,9 +55,9 @@ The menu is built from groups; which groups appear depends on what's under the m
 | Image | Copy image, Swap file…, Remove image, Reset size, Delete image (the file) + the file entries | 🟡 no Swap file; open, copy, path, reveal, reset size, remove, delete; drag the edge to resize |
 | Callout box | Edit, Callout type ▸ Info, Important, Tip, Success, Question, Warning, Example, Quote, Other…, None | ❌ |
 | Table cell | Same as text; table commands are in the palette (below) | ✅ MDEditor has a Table submenu |
-| Property name icon | Property type ▸ Checkbox, Date, Date & time, List, Number, Tags, Text; Cut, Copy, Paste; Remove | ❌ |
-| Property value pill | Edit, Copy, Remove from list | ❌ |
-| "Properties" heading | Add file property, Sort ▸ Name A–Z / Z–A, Clear file properties | ❌ |
+| Property name icon | Property type ▸ Checkbox, Date, Date & time, List, Number, Tags, Text; Cut, Copy, Paste; Remove | ✅ in the File Properties pane |
+| Property value pill | Edit, Copy, Remove from list | ✅ in the File Properties pane |
+| "Properties" heading | Add file property, Sort ▸ Name A–Z / Z–A, Clear file properties | ✅ the pane's ⋯ menu |
 
 ## 2. Popups while typing
 
@@ -103,7 +103,7 @@ The menu is built from groups; which groups appear depends on what's under the m
 | Tab right-click | Move to new window, Open in new window | ❌ |
 | Tab right-click | Split right, Split down | ✅ |
 | Tab right-click | Rename…, Move file to…, Delete file, Copy path ▸, Open in default app, Show in system explorer, Reveal file in navigation | ✅ |
-| Tab right-click | Bookmark…, Merge entire file with…, Add file property, Export to PDF…, Find…, Replace…, Open version history, Start presentation | ❌ (Find/Replace are in the Edit menu) |
+| Tab right-click | Bookmark…, Merge entire file with…, Add file property, Export to PDF…, Find…, Replace…, Open version history, Start presentation | 🟡 Bookmark, Add file property; the rest are in the File and Edit menus |
 | Tab right-click | Open linked view ▸ local graph, backlinks, outgoing links, file properties, outline | ❌ |
 | Tab right-click | — MDEditor extras: Close Others, Close Tabs to the Right, Close All, Move to Other Pane | ✅ |
 | Tab bar | New tab (+) | ✅ |
@@ -122,7 +122,7 @@ The menu is built from groups; which groups appear depends on what's under the m
 | Outline | Filter, Auto-scroll to current section, Collapse all; drag headings to move sections | 🟡 no filter, no drag |
 | Tags | Sort (name A–Z/Z–A, frequency high/low), Show nested tags, Expand all, filter | 🟡 list with counts |
 | All properties | Every property with its count, sort, filter | 🟡 keys and values with counts; no sort/filter |
-| File properties | The note's properties, with type warnings | ❌ |
+| File properties | The note's properties, with type warnings | ✅ |
 | Footnotes | All footnotes of the note | ❌ |
 | All panels | ← → history, Bookmark, ⋮ More options; right-click a sidebar tab: Close; drag between sidebars | ❌ |
 
@@ -182,7 +182,7 @@ out.
 | Table: add row above/below, duplicate row, delete row, move row up/down, add column left/right, duplicate column, delete column, move column left/right, align left/center/right | ✅ (no "duplicate column") |
 | Toggle line numbers, readable line length, spellcheck, Live Preview/Source mode, reading view [Ctrl+E], default mode for new tabs | 🟡 readable line length is a setting; spellcheck in settings |
 | Insert current date / time (Templates) | ❌ |
-| Add alias, Add file property [Ctrl+;], Clear file properties | ❌ |
+| Add alias, Add file property [Ctrl+;], Clear file properties | ✅ Edit menu |
 | Download attachments for current file | ❌ |
 
 ### Files, tabs and windows

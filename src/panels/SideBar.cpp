@@ -1,7 +1,8 @@
 #include "panels/SideBar.h"
 
+#include "panels/FlowLayout.h"
+
 #include <QButtonGroup>
-#include <QHBoxLayout>
 #include <QStackedWidget>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -12,10 +13,9 @@ SideBar::SideBar(QWidget *parent)
     , m_header(new QWidget(this))
     , m_pages(new QStackedWidget(this))
 {
-    auto *header = new QHBoxLayout(m_header);
+    // The buttons wrap onto more lines when the sidebar is narrow.
+    auto *header = new FlowLayout(m_header, 2);
     header->setContentsMargins(4, 4, 4, 0);
-    header->setSpacing(2);
-    header->addStretch();
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(4);
@@ -33,8 +33,7 @@ int SideBar::addPage(const QString &title, QWidget *page)
     button->setAutoRaise(true);
     button->setFocusPolicy(Qt::NoFocus);
     m_buttons->addButton(button, index);
-    auto *header = static_cast<QHBoxLayout *>(m_header->layout());
-    header->insertWidget(header->count() - 1, button);
+    m_header->layout()->addWidget(button);
     if (index == 0)
         button->setChecked(true);
     return index;

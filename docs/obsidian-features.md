@@ -108,10 +108,10 @@ any text file can be edited, not just Markdown.
 | Obsidian | MDEditor | Notes | Prio | Effort |
 |---|---|---|---|---|
 | YAML frontmatter shown as properties | ✅ | Read-only rendering; raw YAML on the cursor | | |
-| Property editor with types (text, list, number, checkbox, date, date & time) | ❌ | Add/remove/edit fields with widgets; right-click to change the type, sort, clear; Add property (Ctrl+;) | P2 | L |
+| Property editor with types (text, list, number, checkbox, date, date & time) | ✅ | File Properties pane: a field per type (pills for lists and tags, a calendar for dates), type menu (type, cut, copy, paste, remove), Add property (Ctrl+;), Add alias, sort, clear; types apply to every note; values that don't fit the type are shown as written with a warning. Not inside the note itself (the front matter stays YAML there) | | |
 | Property name and value autocomplete | ✅ | In the YAML front matter; `[[` in values suggests notes | | |
 | Properties view (all properties in the folder, counts) | ✅ | Keys and values, a click searches | | |
-| `tags`, `aliases`, `cssclasses` special properties | 🟡 | `tags` counted; `aliases` not used | P2 | S |
+| `tags`, `aliases`, `cssclasses` special properties | ✅ | `tags` counted and edited as tags, `aliases` used by links and the quick switcher; `cssclasses` has no meaning here | | |
 | Show properties: visible / hidden / source | ❌ | | P3 | S |
 
 ## 5. Navigation and search
@@ -131,7 +131,7 @@ any text file can be edited, not just Markdown.
 | Outline (table of contents, auto-scroll to the current section) | ✅ | | | |
 | Outline: filter, collapse all, drag a heading to move its section | ❌ | | P3 | M |
 | Tags pane: sort by name / frequency, nested or flat, filter | 🟡 | Sorted list with counts | P3 | S |
-| Footnotes pane, file properties pane, all properties pane | ❌ | | P3 | S |
+| Footnotes pane, file properties pane, all properties pane | 🟡 | File and all properties; no footnotes pane | P3 | S |
 | Random note | ❌ | | P3 | S |
 | Recent files | ✅ | File → Open Recent | | |
 | Default file to open at startup (last session / new note / a file / daily note) | 🟡 | Restores the last session | P3 | S |

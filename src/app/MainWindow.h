@@ -31,6 +31,7 @@ class TagPanel;
 class BacklinksPanel;
 class OutgoingLinksPanel;
 class PropertiesPanel;
+class FilePropertiesPanel;
 class GraphView;
 
 class MainWindow : public QMainWindow {
@@ -38,6 +39,7 @@ class MainWindow : public QMainWindow {
 
 public:
     explicit MainWindow(QWidget *parent = nullptr);
+    ~MainWindow() override;
 
     // Opens `files` if given, otherwise restores the tabs of the previous session.
     void restoreSession(const QStringList &files);
@@ -142,6 +144,8 @@ public:
     void addBlockId(const QString &path, int line, const QString &text, const QString &id); // " ^id" at the end
 private:
     void toggleSidePage(QWidget *page); // shows the sidebar on `page`, or hides it if it's showing it already
+    // Shows File Properties with a new row (empty key) or that property's value focused (added if missing).
+    void editFileProperty(const QString &key);
     // Opens `path` and selects [column, column + length) on `line` (0-based).
     void openAt(const QString &path, int line, int column, int length);
     // A new note `name`.md in the folder (or next to the current file), opened in a tab.
@@ -194,6 +198,7 @@ private:
     BacklinksPanel *m_backlinks = nullptr;
     OutgoingLinksPanel *m_outgoing = nullptr;
     PropertiesPanel *m_properties = nullptr;
+    FilePropertiesPanel *m_fileProperties = nullptr;
     QToolButton *m_backlinkCount = nullptr; // status bar: "3 backlinks", opens the panel
     QLabel *m_wordCount = nullptr;
     QWidget *m_graphWindow = nullptr;

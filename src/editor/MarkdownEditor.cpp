@@ -544,6 +544,9 @@ void MarkdownEditor::applyText(const QString &text)
     cursor.setPosition(int(prefix));
     cursor.setPosition(int(old.size() - suffix), QTextCursor::KeepAnchor);
     cursor.insertText(text.mid(prefix, text.size() - prefix - suffix));
+    // The edit may be away from the cursor (a property set from the panel while the cursor is in the front
+    // matter): the active table / front matter range around the cursor can have grown or shrunk.
+    refreshActiveBlock();
 }
 
 void MarkdownEditor::refreshActiveBlock()
