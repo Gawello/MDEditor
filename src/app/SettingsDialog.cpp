@@ -1,4 +1,5 @@
 #include "app/SettingsDialog.h"
+#include "app/Translation.h"
 
 #include "app/CloudDrivePage.h"
 #include "app/HotkeysPage.h"
@@ -95,14 +96,14 @@ SettingsDialog::SettingsDialog(CloudDrive *drive, QWidget *parent)
                                              " color: palette(highlighted-text); }"));
     connect(m_sections, &QListWidget::currentRowChanged, m_pages, &QStackedWidget::setCurrentIndex);
 
-    addPage(tr("Appearance"), createAppearancePage());
-    addPage(tr("Editor"), createEditorPage());
-    addPage(tr("Formatting"), createFormattingPage());
-    addPage(tr("Notes"), createNotesPage());
-    addPage(tr("Hotkeys"), new HotkeysPage);
-    addPage(tr("Google Drive"), new CloudDrivePage(drive));
-    addPage(tr("Plugins"), createPluginsPage());
-    addPage(tr("Updates"), createUpdatesPage());
+    addPage(QStringLiteral("Appearance"), tr("Appearance"), createAppearancePage());
+    addPage(QStringLiteral("Editor"), tr("Editor"), createEditorPage());
+    addPage(QStringLiteral("Formatting"), tr("Formatting"), createFormattingPage());
+    addPage(QStringLiteral("Notes"), tr("Notes"), createNotesPage());
+    addPage(QStringLiteral("Hotkeys"), tr("Hotkeys"), new HotkeysPage);
+    addPage(QStringLiteral("Google Drive"), tr("Google Drive"), new CloudDrivePage(drive));
+    addPage(QStringLiteral("Plugins"), tr("Plugins"), createPluginsPage());
+    addPage(QStringLiteral("Updates"), tr("Updates"), createUpdatesPage());
     m_sections->setCurrentRow(0);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
@@ -117,17 +118,17 @@ SettingsDialog::SettingsDialog(CloudDrive *drive, QWidget *parent)
     layout->addWidget(buttons);
 }
 
-void SettingsDialog::addPage(const QString &title, QWidget *page)
+void SettingsDialog::addPage(const QString &id, const QString &title, QWidget *page)
 {
     auto *item = new QListWidgetItem(title, m_sections);
-    item->setData(Qt::UserRole, title);
+    item->setData(Qt::UserRole, id);
     m_pages->addWidget(page);
 }
 
-void SettingsDialog::showPage(const QString &title)
+void SettingsDialog::showPage(const QString &id)
 {
     for (int i = 0; i < m_sections->count(); ++i) {
-        if (m_sections->item(i)->data(Qt::UserRole).toString() == title)
+        if (m_sections->item(i)->data(Qt::UserRole).toString() == id)
             m_sections->setCurrentRow(i);
     }
 }
@@ -383,6 +384,28 @@ QWidget *SettingsDialog::createAppearancePage()
     auto *page = new QWidget;
     auto *layout = new QVBoxLayout(page);
     layout->addWidget(heading(tr("Appearance")));
+
+    // Interface language: read once at start-up, so it applies after a restart.
+    auto *languageRow = new QHBoxLayout;
+    auto *language = new QComboBox(page);
+    language->setObjectName(QStringLiteral("language"));
+    language->addItem(tr("System language"), QString());
+    for (const QString &code : Translation::available())
+        language->addItem(Translation::nativeName(code), code);
+    const QString chosen = AppSettings::instance().value(QLatin1String(AppSettings::languageKey)).toString();
+    language->setCurrentIndex(std::max(0, language->findData(chosen)));
+    auto *restart = hint(tr("Restart MDEditor to change the language."));
+    restart->setVisible(false);
+    connect(language, &QComboBox::currentIndexChanged, this, [language, restart] {
+        const QString code = language->currentData().toString();
+        AppSettings::instance().setValue(QLatin1String(AppSettings::languageKey), code); // empty: the system's
+        restart->setVisible(true);
+    });
+    languageRow->addWidget(new QLabel(tr("Language")));
+    languageRow->addWidget(language);
+    languageRow->addStretch();
+    layout->addLayout(languageRow);
+    layout->addWidget(restart);
 
     // Theme list.
     auto *themes = new QListWidget(page);

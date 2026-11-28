@@ -13,6 +13,7 @@ public:
     static AppSettings &instance();
 
     static constexpr auto themeKey = "appearance/theme";
+    static constexpr auto languageKey = "appearance/language"; // "en", "pl"; absent: the system's
     static constexpr auto fontFamilyKey = "editor/fontFamily";
     static constexpr auto fontSizeKey = "editor/fontSize";
     static constexpr auto readableWidthKey = "editor/readableWidth";

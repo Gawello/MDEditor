@@ -476,15 +476,15 @@ void FolderPanel::showContextMenu(const QPoint &pos)
     const QStringList selected = selectedPaths();
     if (item && selected.size() > 1 && selected.contains(path)) {
         const qsizetype count = selected.size();
-        add(&menu, tr("&Move %1 Items To…").arg(count), [this, selected] { emit moveManyRequested(selected, QString()); });
-        add(&menu, tr("&Bookmark %1 Items").arg(count), [selected] {
+        add(&menu, tr("&Move %n Item(s) To…", nullptr, int(count)), [this, selected] { emit moveManyRequested(selected, QString()); });
+        add(&menu, tr("&Bookmark %n Item(s)", nullptr, int(count)), [selected] {
             for (const QString &each : selected) {
                 if (!Bookmarks::contains(each))
                     Bookmarks::toggle(each);
             }
         });
         menu.addSeparator();
-        add(&menu, tr("De&lete %1 Items").arg(count), [this, selected] { emit deleteManyRequested(selected); });
+        add(&menu, tr("De&lete %n Item(s)", nullptr, int(count)), [this, selected] { emit deleteManyRequested(selected); });
         menu.exec(m_tree->viewport()->mapToGlobal(pos));
         return;
     }

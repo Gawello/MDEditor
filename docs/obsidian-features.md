@@ -209,7 +209,7 @@ any text file can be edited, not just Markdown.
 | Community theme browser | ❌ | | P3 | M |
 | CSS snippets | ➖ | Qt widgets, not HTML; themes are JSON | | |
 | Customizable hotkeys (search, conflicts) | ✅ | Menu commands; one shortcut each | | |
-| Interface language (translations) | ❌ | Polish first; Qt Linguist | P2 | M |
+| Interface language (translations) | ✅ | English and Polish (Settings → Appearance), the system's by default; Qt Linguist files in `translations/` | | |
 | Native menus, window frame, translucency, custom app icon | ➖ | | | |
 
 ## 10. Extensibility and integration

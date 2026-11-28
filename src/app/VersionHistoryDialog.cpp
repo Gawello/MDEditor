@@ -25,7 +25,7 @@ VersionHistoryDialog::VersionHistoryDialog(const QString &notePath, const QList<
     const QLocale locale;
     for (const Snapshots::Entry &entry : entries) {
         auto *item = new QListWidgetItem(locale.toString(entry.time, QLocale::ShortFormat), m_list);
-        item->setToolTip(tr("%1 bytes").arg(entry.size));
+        item->setToolTip(tr("%n byte(s)", nullptr, int(entry.size)));
     }
     auto *empty = new QLabel(tr("No versions of this note yet. A copy is kept when a note is opened, and when it's "
                                 "saved (at most every few minutes; see Settings → Notes)."), this);

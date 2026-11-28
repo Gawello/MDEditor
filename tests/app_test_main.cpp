@@ -1,4 +1,5 @@
 #include "TestHarness.h"
+#include "app/Translation.h"
 #include "editor/MathRenderer.h"
 #include "notes/Snapshots.h"
 #include "plugins/PluginManager.h"
@@ -17,6 +18,7 @@ int main(int argc, char *argv[])
     QTemporaryDir snapshots; // version history copies made by the tests go here, not in the profile
     Snapshots::setRoot(snapshots.path());
     ThemeManager::instance().initialize();
+    Translation::install(app, QStringLiteral("en")); // plural forms: "1 word", "2 words"
 
     // An argument runs only the tests whose name contains it: app_tests backlinks
     const std::string filter = argc > 1 ? argv[1] : "";

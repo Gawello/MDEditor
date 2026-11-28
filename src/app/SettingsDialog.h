@@ -15,13 +15,13 @@ class SettingsDialog : public QDialog {
 public:
     explicit SettingsDialog(CloudDrive *drive, QWidget *parent = nullptr);
 
-    void showPage(const QString &title);
+    void showPage(const QString &id); // the English title: "Google Drive"
 
 signals:
     void checkForUpdatesRequested();
 
 private:
-    void addPage(const QString &title, QWidget *page);
+    void addPage(const QString &id, const QString &title, QWidget *page);
     QWidget *createAppearancePage();
     QWidget *createEditorPage();
     QWidget *createFormattingPage();

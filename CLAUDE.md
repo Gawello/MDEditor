@@ -144,6 +144,7 @@ src/panels/             SideBar (right: OutlinePanel, FilePropertiesPanel, Backl
                         SearchPanel, TagPanel, PropertiesPanel; buttons in a FlowLayout), GraphView (force layout, own window)
 src/notes/PropertyTypes property types chosen by the user (AppSettings `notes/propertyTypes`, JSON, Obsidian's type names)
 src/notes/NoteEdits     changing closed notes byte-faithfully (background); Completions: [[/# suggestions
+src/app/Translation     UI language: translators from `:/translations/*.qm`, `source()` for language-independent ids
 src/app/PaletteDialog   quick switcher / command palette / template picker: fuzzy list, frameless modal dialog
 src/spell/SpellChecker  Hunspell dictionaries (several languages at once), background loading, user words
 third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the local patch) + tinyxml2, Hunspell
@@ -203,8 +204,19 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
 - Search syntax: `SearchQuery` (OR of ANDs of terms; `line:`/`section:`/`block:`/`task*:` hold an inner query run
   on that piece of the note). `SearchPanel::run` uses it when `SearchQuery::hasOperators`, else the plain search.
 - Hotkeys: `Hotkeys::registerMenus` (after `createMenus`) lists every menu command by its English menu path
-  ("Edit/Move Line Up") and applies `hotkeys/<path with |>` settings. Translating the menus would change these ids:
-  give the actions object names first. The right-click menus show shortcut text from their own constants.
+  ("Edit/Move Line Up") and applies `hotkeys/<path with |>` settings. The ids stay English in every language:
+  `Translation::source` maps a translated text back (the installed translator records each translation it gives).
+  The right-click menus show shortcut text from their own constants.
+- Translations (`app/Translation`): `translations/mdeditor_<code>.ts` are the sources, the `.qm` files are committed and
+  built in as resources (`:/translations/`), so building needs no Qt Linguist. After adding or changing `tr()` texts
+  run `tools/update_translations.sh` (lupdate + lrelease; `LUPDATE`/`LRELEASE` point at the tools, e.g. extracted from
+  the `qt6-l10n-tools` .deb with `dpkg -x`), translate the new entries in `mdeditor_pl.ts`, and run it again. Counts
+  use `tr("%n word(s)", nullptr, n)`: English gets its forms from `mdeditor_en.ts` (plurals only), which is always
+  installed (the tests install it too). Polish mnemonics must be unique per menu: `polish_interface` checks them,
+  that every menu command is translated, and that hotkey ids are the English ones. Free functions use
+  `QCoreApplication::translate("Context", …)` (lupdate can't see a context in a plain `tr` wrapper). Language:
+  Settings → Appearance (`appearance/language`, empty = the system's), read once at start-up.
+- Settings pages are found by English id (`SettingsDialog::showPage("Google Drive")`), never by their shown title.
 - Version history (`notes/Snapshots`): `<app data>/snapshots/<sha1 of the path>/<yyyyMMdd-HHmmss>.md`; recorded in
   the background by `MainWindow::recordSnapshot` after a load (forced) and a save (interval), pruned at start-up.
   The test runner points `Snapshots::setRoot` at a temporary folder.

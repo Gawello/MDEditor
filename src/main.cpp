@@ -1,4 +1,5 @@
 #include "app/MainWindow.h"
+#include "app/Translation.h"
 #include "editor/MathRenderer.h"
 #include "plugins/PluginManager.h"
 #include "spell/SpellChecker.h"
@@ -28,6 +29,7 @@ int main(int argc, char *argv[])
                                  QStringLiteral("[files...]"));
     parser.process(app);
 
+    Translation::install(app); // before any window: texts are translated when widgets are made
     ThemeManager::instance().initialize();
     SpellChecker::instance().reload(); // in the background; text gets marked once it's loaded
     MainWindow window;

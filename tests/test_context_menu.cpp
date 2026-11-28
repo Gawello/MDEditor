@@ -2,7 +2,9 @@
 #include "app/Bookmarks.h"
 #include "app/EditorTab.h"
 #include "app/FileActions.h"
+#include "app/Hotkeys.h"
 #include "app/MainWindow.h"
+#include "app/Translation.h"
 #include "document/Document.h"
 #include "editor/MarkdownEditor.h"
 #include "panels/FolderPanel.h"
@@ -17,6 +19,7 @@
 #include <QMap>
 #include <QMenuBar>
 #include <QMenu>
+#include <QScopeGuard>
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QTextBlock>
@@ -466,4 +469,51 @@ TEST_CASE(main_menu_mnemonics_are_unique)
         if (action->menu())
             checkMnemonics(action->menu());
     }
+}
+
+// The Polish interface: every menu command translated, mnemonics unique, hotkey ids the English ones.
+TEST_CASE(polish_interface)
+{
+    QMap<QString, QString> english; // id -> name
+    {
+        MainWindow window;
+        for (const Hotkeys::Entry &entry : Hotkeys::instance().entries())
+            english.insert(entry.id, entry.name);
+    }
+    Translation::install(*qApp, QStringLiteral("pl"));
+    const auto restore = qScopeGuard([] { Translation::install(*qApp, QStringLiteral("en")); });
+    CHECK(QCoreApplication::translate("MainWindow", "%n word(s)", nullptr, 1) == QStringLiteral("1 słowo"));
+    CHECK(QCoreApplication::translate("MainWindow", "%n word(s)", nullptr, 3) == QStringLiteral("3 słowa"));
+    CHECK(QCoreApplication::translate("MainWindow", "%n word(s)", nullptr, 25) == QStringLiteral("25 słów"));
+
+    MainWindow window;
+    QMap<QString, QString> polish;
+    for (const Hotkeys::Entry &entry : Hotkeys::instance().entries())
+        polish.insert(entry.id, entry.name);
+    CHECK(polish.keys() == english.keys());
+    for (auto it = english.cbegin(); it != english.cend(); ++it) {
+        if (polish.value(it.key()) == it.value() && !it.value().contains(QStringLiteral("UTF")))
+            std::cerr << "  untranslated: " << it.key().toStdString() << "\n";
+    }
+    for (auto it = english.cbegin(); it != english.cend(); ++it)
+        CHECK(polish.value(it.key()) != it.value() || it.value().contains(QStringLiteral("UTF")));
+
+    QMap<QChar, QString> menus;
+    for (QAction *action : window.menuBar()->actions()) {
+        const QChar key = mnemonic(action->text());
+        CHECK(!key.isNull() && !menus.contains(key));
+        menus.insert(key, action->text());
+        if (action->menu())
+            checkMnemonics(action->menu());
+    }
+
+    MarkdownEditor editor;
+    editor.setMarkdown(QStringLiteral("[link](http://x)\n\n") + table);
+    putCursor(editor, 4, 2);
+    std::unique_ptr<QMenu> inTable = editor.createContextMenu(editor.cursorRect().center());
+    checkMnemonics(inTable.get());
+    putCursor(editor, 0, 2);
+    std::unique_ptr<QMenu> onLink = editor.createContextMenu(editor.cursorRect().center());
+    checkMnemonics(onLink.get());
+    CHECK(onLink->actions().constFirst()->text().contains(QStringLiteral("Otwórz")));
 }

@@ -122,8 +122,9 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   headings (right-click in the outline, or Go → Bookmark Heading Under Cursor) and searches (the ☆ in the search
   panel, or Go → Bookmark Current Search); drag files and folders in the tree to move them, or Move To…
 - Files are saved exactly as typed: UTF-8 BOM and CRLF line endings are preserved, writes are atomic
-- Settings (Ctrl+,): theme, editor font and size, line length, indentation, pasted images folder,
+- Settings (Ctrl+,): language, theme, editor font and size, line length, indentation, pasted images folder,
   formatting and plugins
+- English and Polish interface (Settings → Appearance → Language; the system's language by default)
 - Themes for the whole app: System, Light, Dark, Obsidian, Solarized Light/Dark, Nord, Dracula, plus your own
   JSON themes ([docs/themes.md](docs/themes.md))
 - Warns before overwriting a file changed elsewhere, and keeps working on slow [network drives](docs/network-drives.md)
@@ -202,6 +203,7 @@ The `core` preset builds only the Markdown parser and its tests, with no Qt need
 | `src/panels/` | Folder panel |
 | `src/app/` | Main window |
 | `tests/` | Parser unit tests, `tests/data/sample.md` for manual testing |
+| `translations/` | Interface translations (Qt Linguist `.ts` sources and compiled `.qm`; `tools/update_translations.sh`) |
 
 ## Roadmap
 

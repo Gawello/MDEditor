@@ -1,5 +1,7 @@
 #include "app/Hotkeys.h"
 
+#include "app/Translation.h"
+
 #include <QAction>
 #include <QMenu>
 #include <QMenuBar>
@@ -20,6 +22,12 @@ QString clean(QString text)
     return text.trimmed();
 }
 
+// Ids are English in every language.
+QString englishName(const QString &text)
+{
+    return clean(Translation::source(text.section(u'\t', 0, 0)));
+}
+
 } // namespace
 
 Hotkeys &Hotkeys::instance()
@@ -36,22 +44,23 @@ void Hotkeys::registerMenus(QMenuBar *menuBar)
         for (QAction *action : menu->actions()) {
             if (action->isSeparator())
                 continue;
-            const QString name = clean(action->text());
+            const QString name = clean(action->text()); // shown, in the UI language
+            const QString key = englishName(action->text());
             if (QMenu *sub = action->menu()) {
-                walk(sub, id + u'/' + name, shown + QStringLiteral(" › ") + name);
+                walk(sub, id + u'/' + key, shown + QStringLiteral(" › ") + name);
                 continue;
             }
             if (name.isEmpty())
                 continue;
-            m_entries.append({id + u'/' + name, name, shown, action->shortcuts(), action});
+            m_entries.append({id + u'/' + key, name, shown, action->shortcuts(), action});
             apply(m_entries.back());
         }
     };
     for (QAction *top : menuBar->actions()) {
         QMenu *menu = top->menu();
-        const QString name = clean(top->text());
-        if (menu && name != u"Plugins")
-            walk(menu, name, name);
+        const QString key = englishName(top->text());
+        if (menu && key != u"Plugins")
+            walk(menu, key, clean(top->text()));
     }
 }
 

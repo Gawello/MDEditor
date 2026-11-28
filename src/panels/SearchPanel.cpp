@@ -315,7 +315,7 @@ void SearchPanel::showResults(const QList<FileMatches> &results, bool truncated)
     if (results.isEmpty())
         m_status->setText(tr("No matches."));
     else if (truncated)
-        m_status->setText(tr("First %1 matches in %2 files.").arg(count).arg(results.size()));
+        m_status->setText(tr("First %n match(es)", nullptr, count) + u' ' + tr("in %n file(s).", nullptr, int(results.size())));
     else
         m_status->setText(tr("%n match(es)", nullptr, count) + u' ' + tr("in %n file(s).", nullptr, int(results.size())));
 }

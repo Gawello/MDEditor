@@ -64,6 +64,7 @@ if(MDEDITOR_BUILD_APP)
         src/app/SymbolPicker.cpp src/app/SymbolPicker.h
         src/app/SymbolSets.cpp src/app/SymbolSets.h
         src/app/TabCloseButton.cpp src/app/TabCloseButton.h
+        src/app/Translation.cpp src/app/Translation.h
         src/app/TablePicker.cpp src/app/TablePicker.h
         src/app/UpdateController.cpp src/app/UpdateController.h
         src/app/VersionHistoryDialog.cpp src/app/VersionHistoryDialog.h
@@ -100,6 +101,9 @@ if(MDEDITOR_BUILD_APP)
         src/theme/ThemeManager.cpp src/theme/ThemeManager.h
     )
     target_link_libraries(mdeditor_app PUBLIC mdcore microtex hunspell Qt6::Widgets Qt6::Qml Qt6::Network)
+    # Compiled translations are committed (tools/update_translations.sh), so no Qt Linguist is needed to build.
+    qt_add_resources(mdeditor_app "translations" PREFIX "/" FILES
+        translations/mdeditor_en.qm translations/mdeditor_pl.qm)
 
     qt_add_executable(MDEditor WIN32 src/main.cpp)
     target_link_libraries(MDEditor PRIVATE mdeditor_app)

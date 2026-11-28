@@ -2407,7 +2407,7 @@ void MainWindow::updateBacklinkCount()
     for (const NoteIndex::Backlink &link : m_index->backlinks(tab->filePath()))
         sources.insert(link.source);
     const qsizetype count = sources.size();
-    m_backlinkCount->setText(count == 1 ? tr("1 backlink") : tr("%1 backlinks").arg(count));
+    m_backlinkCount->setText(tr("%n backlink(s)", nullptr, count));
     m_backlinkCount->show();
 }
 
@@ -2433,9 +2433,9 @@ void MainWindow::updateWordCount()
         inWord = letter;
     }
     const int characters = int(text.size()) - int(text.count(QChar::ParagraphSeparator));
-    // No translation is loaded, so "%n word(s)" would show as is: pick the English form here.
-    const QString wordText = words == 1 ? tr("1 word") : tr("%1 words").arg(words);
-    const QString characterText = characters == 1 ? tr("1 character") : tr("%1 characters").arg(characters);
+    // Plural forms come from the translations; English has its own (Translation::install always loads one).
+    const QString wordText = tr("%n word(s)", nullptr, words);
+    const QString characterText = tr("%n character(s)", nullptr, characters);
     m_wordCount->setText(selection ? tr("%1 selected").arg(wordText) : wordText + QStringLiteral(" · ") + characterText);
 }
 
@@ -2743,10 +2743,9 @@ void MainWindow::updateLinksAfterMove(const QHash<QString, QString> &moved, bool
     if (mode != u"always") {
         QMessageBox box(QMessageBox::Question, tr("Update Links"),
                         plans.size() == 1 ? tr("Update the links in “%1” to match?").arg(QFileInfo(plans[0].path).completeBaseName())
-                                          : tr("Update the links in %1 notes to match?").arg(plans.size()),
+                                          : tr("Update the links in %n note(s) to match?", nullptr, int(plans.size())),
                         QMessageBox::NoButton, this);
-        box.setInformativeText(linkCount == 1 ? tr("1 link points to the old name or place.")
-                                              : tr("%1 links point to the old name or place.").arg(linkCount));
+        box.setInformativeText(tr("%n link(s) point to the old name or place.", nullptr, linkCount));
         QPushButton *update = box.addButton(tr("Update Links"), QMessageBox::AcceptRole);
         box.addButton(tr("Don't Update"), QMessageBox::RejectRole);
         box.setDefaultButton(update);
@@ -2783,7 +2782,7 @@ void MainWindow::updateLinksAfterMove(const QHash<QString, QString> &moved, bool
     if (!failures.isEmpty())
         QMessageBox::warning(this, tr("Update Links"), tr("Some links couldn't be updated:\n%1").arg(failures.join(u'\n')));
     else
-        statusBar()->showMessage(linkCount == 1 ? tr("Updated 1 link") : tr("Updated %1 links").arg(linkCount), 5000);
+        statusBar()->showMessage(tr("Updated %n link(s)", nullptr, linkCount), 5000);
 }
 
 bool MainWindow::extractToNote(bool heading, const QString &givenName)
@@ -2917,7 +2916,7 @@ void MainWindow::moveMany(const QStringList &paths, const QString &folder)
         return;
     const QString start = m_folderPanel->rootPath().isEmpty() ? QFileInfo(paths.front()).absolutePath() : m_folderPanel->rootPath();
     const QString destination = !folder.isEmpty() ? folder
-                                                  : QFileDialog::getExistingDirectory(this, tr("Move %1 Items To").arg(paths.size()), start);
+                                                  : QFileDialog::getExistingDirectory(this, tr("Move %n Item(s) To", nullptr, int(paths.size())), start);
     if (destination.isEmpty())
         return;
     QHash<QString, QString> moved;
@@ -2935,7 +2934,7 @@ void MainWindow::moveMany(const QStringList &paths, const QString &folder)
     }
     updateLinksAfterMove(moved); // one question for all of them
     m_index->refresh();
-    statusBar()->showMessage(tr("Moved %1 items to %2").arg(done).arg(QDir::toNativeSeparators(destination)), 5000);
+    statusBar()->showMessage(tr("Moved %n item(s) to %1", nullptr, done).arg(QDir::toNativeSeparators(destination)), 5000);
 }
 
 void MainWindow::deleteMany(const QStringList &paths)
@@ -2947,7 +2946,7 @@ void MainWindow::deleteMany(const QStringList &paths)
         for (const QString &path : paths)
             unsaved = unsaved || (FileActions::isSameOrInside(tab->filePath(), path) && tab->isModified());
     }
-    QString question = tr("Delete %1 items? They will be moved to the trash.").arg(paths.size());
+    QString question = tr("Delete %n item(s)? They will be moved to the trash.", nullptr, int(paths.size()));
     if (unsaved)
         question += QStringLiteral("\n\n") + tr("Unsaved changes in their open tabs will be lost.");
     QMessageBox box(QMessageBox::Question, tr("Delete"), question, QMessageBox::Cancel, this);
@@ -2978,7 +2977,7 @@ void MainWindow::deleteMany(const QStringList &paths)
     if (!failed.isEmpty())
         QMessageBox::warning(this, tr("Delete"), tr("Some items couldn't be moved to the trash:\n%1").arg(failed.join(u'\n')));
     else
-        statusBar()->showMessage(tr("Deleted %1 items").arg(paths.size()), 5000);
+        statusBar()->showMessage(tr("Deleted %n item(s)", nullptr, int(paths.size())), 5000);
 }
 
 void MainWindow::deletePath(const QString &path)
