@@ -362,6 +362,20 @@ std::vector<Language> makeLanguages()
         l.kind = Kind::Diff;
         all.push_back(l);
     }
+    {
+        Language l;
+        l.name = u"Mermaid";
+        l.aliases = list(u"mermaid mmd");
+        l.suffixes = list(u"mmd mermaid");
+        l.keywords = words(u"graph flowchart subgraph end direction sequenceDiagram participant actor loop alt else "
+                           u"opt par and critical option break rect note over of left right activate deactivate "
+                           u"autonumber title classDiagram class stateDiagram stateDiagram-v2 state as pie showData "
+                           u"classDef style linkStyle click box create destroy");
+        l.constants = words(u"TD TB BT LR RL");
+        l.lineComments = {u"%%"};
+        l.quotes = u"\"";
+        all.push_back(l);
+    }
     for (Language &l : all) {
         std::u16string lower = l.name;
         for (char16_t &c : lower)

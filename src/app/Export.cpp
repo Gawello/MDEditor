@@ -1,9 +1,12 @@
 #include "app/Export.h"
 
+#include "editor/EditorTheme.h"
 #include "editor/MarkdownEditor.h"
+#include "editor/MermaidRenderer.h"
 
 #include <QFile>
 #include <QFileInfo>
+#include <QBuffer>
 #include <QImageReader>
 #include <QPageLayout>
 #include <QPageSize>
@@ -35,13 +38,18 @@ void fitImages(QTextDocument *document, const QString &folder, qreal width, cons
             const QString path = url.isLocalFile() ? url.toLocalFile()
                                  : QUrl(image.name()).isRelative() ? folder + u'/' + QUrl::fromPercentEncoding(image.name().toUtf8())
                                                                     : QString();
-            const QSize size = path.isEmpty() ? QSize() : QImageReader(path).size();
+            QSize size = path.isEmpty() ? QSize() : QImageReader(path).size();
+            if (!size.isValid()) { // a diagram, in the document's resources
+                const QImage drawn = document->resource(QTextDocument::ImageResource, QUrl(image.name())).value<QImage>();
+                size = drawn.deviceIndependentSize().toSize();
+            }
             if (!size.isValid() || size.width() <= 0)
                 continue;
             qreal wanted = hints.value(image.name(), size.width());
             if (width > 0)
                 wanted = std::min(wanted, width);
-            if (std::abs(wanted - size.width()) < 0.5)
+            // Diagrams are drawn at twice their size: always given theirs.
+            if (std::abs(wanted - size.width()) < 0.5 && !image.name().startsWith(QLatin1String("mermaid-diagram-")))
                 continue;
             image.setWidth(wanted);
             image.setHeight(wanted * size.height() / size.width());
@@ -53,17 +61,51 @@ void fitImages(QTextDocument *document, const QString &folder, qreal width, cons
     }
 }
 
+constexpr auto diagramPrefix = "mermaid-diagram-";
+
+// Diagrams are drawn for paper: dark text on white, whatever the editor's theme.
+MermaidRenderer::Style printStyle(const QFont &font)
+{
+    EditorTheme theme;
+    theme.text = QColor(0x22, 0x22, 0x22);
+    theme.accent = QColor(0x70, 0x52, 0xd8);
+    return MermaidRenderer::styleFor(theme, font, Qt::white);
+}
+
 } // namespace
 
 // What QTextDocument can't show: embedded notes go in as their text (one level), callouts become a quote with
-// the title in bold.
-static QString prepare(const QString &markdown, const Options &options)
+// the title in bold, ```mermaid fences an image (drawn into `diagrams`, named by their position in it).
+static QString prepare(const QString &markdown, const Options &options, QList<QImage> *diagrams)
 {
+    static const QRegularExpression fenceOpen(QStringLiteral(R"(^\s{0,3}(`{3,}|~{3,})\s*mermaid\s*$)"),
+                                              QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression embedLine(QStringLiteral(R"(^\s*!\[\[([^\]|]+)(?:\|[^\]]*)?\]\]\s*$)"));
     static const QRegularExpression callout(QStringLiteral(R"(^(\s*(?:>\s*)+)\[!([\w-]+)\][+-]?\s*(.*)$)"));
     QStringList lines = markdown.split(u'\n');
     QStringList result;
-    for (const QString &line : std::as_const(lines)) {
+    for (qsizetype i = 0; i < lines.size(); ++i) {
+        const QString &line = lines[i];
+        if (const QRegularExpressionMatch fence = fenceOpen.match(line); fence.hasMatch() && diagrams) {
+            const QString marker = fence.captured(1);
+            qsizetype close = i + 1;
+            while (close < lines.size() && !(lines[close].trimmed().startsWith(marker)
+                                             && lines[close].trimmed().count(marker.front()) == lines[close].trimmed().size()))
+                ++close;
+            if (close < lines.size()) {
+                const QImage drawn = MermaidRenderer::image(lines.mid(i + 1, close - i - 1).join(u'\n'),
+                                                            printStyle(options.font), 2);
+                if (!drawn.isNull()) {
+                    QImage image = drawn;
+                    image.setDevicePixelRatio(2);
+                    diagrams->append(image);
+                    result << QString() << QStringLiteral("![diagram](%1%2.png)").arg(QLatin1String(diagramPrefix)).arg(diagrams->size())
+                           << QString();
+                    i = close;
+                    continue;
+                }
+            }
+        }
         if (options.embed) {
             const QRegularExpressionMatch embedded = embedLine.match(line);
             const QString target = embedded.captured(1).trimmed();
@@ -95,13 +137,20 @@ static QString prepare(const QString &markdown, const Options &options)
 QTextDocument *document(const QString &markdown, const Options &options)
 {
     // No front matter; [[links]] as text (or links)
-    QString text = MarkdownEditor::excerpt(prepare(markdown, options), {}, options.links);
+    QList<QImage> diagrams;
+    QString text = MarkdownEditor::excerpt(prepare(markdown, options, &diagrams), {}, options.links);
     if (!options.title.isEmpty() && !text.trimmed().startsWith(QStringLiteral("# ")))
         text = QStringLiteral("# ") + options.title + QStringLiteral("\n\n") + text;
     auto *document = new QTextDocument;
     document->setDefaultFont(options.font);
     document->setBaseUrl(QUrl::fromLocalFile(options.folder + u'/'));
     document->setMarkdown(text, QTextDocument::MarkdownDialectGitHub);
+    for (qsizetype i = 0; i < diagrams.size(); ++i) {
+        // After setMarkdown, which clears resources. Looked up by the name resolved against the base URL.
+        const QUrl name(QStringLiteral("%1%2.png").arg(QLatin1String(diagramPrefix)).arg(i + 1));
+        document->addResource(QTextDocument::ImageResource, document->baseUrl().resolved(name), diagrams[i]);
+        document->addResource(QTextDocument::ImageResource, name, diagrams[i]);
+    }
     QHash<QString, int> hints; // image -> width asked for
     static const QRegularExpression sized(QStringLiteral(R"(!\[[^\]]*\|(\d+)(?:x\d+)?\]\(([^)\s]+))"));
     for (auto it = sized.globalMatch(text); it.hasNext();) {
@@ -139,6 +188,18 @@ bool toHtml(const QString &markdown, const Options &options, const QString &path
 {
     const std::unique_ptr<QTextDocument> document(Export::document(markdown, options));
     QString html = document->toHtml();
+    // Diagrams exist only in the document: written into the page.
+    for (int i = 1;; ++i) {
+        const QString name = QStringLiteral("%1%2.png").arg(QLatin1String(diagramPrefix)).arg(i);
+        if (!html.contains(name))
+            break;
+        const QImage image = document->resource(QTextDocument::ImageResource, QUrl(name)).value<QImage>();
+        QByteArray png;
+        QBuffer buffer(&png);
+        buffer.open(QIODevice::WriteOnly);
+        image.save(&buffer, "PNG");
+        html.replace(u'"' + name + u'"', QStringLiteral("\"data:image/png;base64,") + QString::fromLatin1(png.toBase64()) + u'"');
+    }
     if (!options.title.isEmpty())
         html.replace(QStringLiteral("<head>"), QStringLiteral("<head><title>%1</title>").arg(options.title.toHtmlEscaped()));
     QFile file(path);

@@ -250,6 +250,8 @@ private:
     void paintEntities(QPainter &painter, const QTextBlock &block, const BlockData &data) const;
     void paintMath(QPainter &painter, const QTextBlock &block, const BlockData &data) const;
     const MathRenderer::Formula &formula(const QString &tex, bool display) const;
+    const QPixmap &diagram(const QString &source) const;
+    void paintDiagram(QPainter &painter, const QTextBlock &block, const BlockData &data) const;
     QRectF characterRect(const QTextBlock &block, int position) const;
     bool continueList();
     bool indentListItem(bool outdent);
@@ -310,6 +312,8 @@ private:
     mutable QHash<QString, CachedImage> m_images; // by absolute path
     mutable bool m_hasImages = false;              // re-layout images when the width changes
     int m_layoutWidth = 0;
+    int m_layoutHeight = 0;               // diagrams also fit the height
+    mutable bool m_hasDiagrams = false;
     std::optional<QTextCursor> m_batchCursor; // set while formatDocument edits
     QTimer *m_imageRelayout = nullptr;
     QTimer *m_foldTimer = nullptr;

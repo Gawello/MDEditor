@@ -30,8 +30,13 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   as `assets/pasted-image-<timestamp>.png` next to the note and links it
 - Math: `$inline$` and `$$display$$` TeX formulas rendered in place (MicroTeX), source shown while editing;
   `%%comments%%` dimmed. Format → Math / Comment, Insert → Math Block
+- Mermaid diagrams: a ` ```mermaid ` code block is drawn in place (natively, no browser engine): flowcharts
+  (shapes, labeled and dotted/thick links, subgraphs, `classDef`/`style` colors, any direction), sequence diagrams
+  (actors, notes, loop/alt/opt/par blocks, activations, autonumber), state diagrams (composite states, forks),
+  class diagrams (members, relations, cardinalities) and pie charts. Click the diagram to edit its source. Other
+  diagram types stay code. Diagrams go into PDF and HTML exports as images
 - Syntax colors for code files and fenced code blocks (C/C++, C#, Java/Kotlin, JS/TS, Python, Go, Rust, SQL,
-  shell, PowerShell, PHP, Ruby, Lua, CMake, Makefile, JSON, YAML, INI/TOML, CSS, XML/HTML, diff)
+  shell, PowerShell, PHP, Ruby, Lua, CMake, Makefile, JSON, YAML, INI/TOML, CSS, XML/HTML, diff, Mermaid)
 - Any encoding: UTF-8/16 with or without BOM and legacy code pages (Windows-1250 etc.) are detected and saved
   back unchanged; the status bar shows encoding and line endings and can reopen or save in another
 - Spell checking (Hunspell) in several languages at once, Polish and English dictionaries included:

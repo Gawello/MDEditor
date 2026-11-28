@@ -67,6 +67,61 @@ QTextBlock frontmatterEnd(QTextBlock block)
     return block;
 }
 
+namespace {
+
+int mermaidLanguage()
+{
+    static const int language = syntax::languageForName(u"mermaid");
+    return language;
+}
+
+// Fences longer than this aren't drawn: their lines look for the first one.
+constexpr int maxDiagramLines = 3000;
+
+bool isFenceLine(BlockType type)
+{
+    return type == BlockType::FenceOpen || type == BlockType::CodeLine || type == BlockType::FenceClose;
+}
+
+// The language of the fence `block` is in, from the state the line above left (the opening line: its own).
+int fenceLanguage(const QTextBlock &block)
+{
+    if (blockType(block) == BlockType::FenceOpen) {
+        const auto *data = static_cast<const BlockData *>(block.userData());
+        const QString text = block.text();
+        return data ? syntax::languageForName(toView(text).substr(size_t(data->info.contentStart))) : 0;
+    }
+    const QTextBlock previous = block.previous();
+    if (!previous.isValid())
+        return 0;
+    return md::BlockState::decode(previous.userState()).code >> syntax::stateBits;
+}
+
+} // namespace
+
+bool isDiagramBlock(const QTextBlock &block)
+{
+    return block.isValid() && isFenceLine(blockType(block)) && fenceLanguage(block) == mermaidLanguage();
+}
+
+QTextBlock fenceStart(QTextBlock block)
+{
+    for (int i = 0; i < maxDiagramLines && blockType(block) != BlockType::FenceOpen && block.previous().isValid()
+                    && isFenceLine(blockType(block.previous()));
+         ++i)
+        block = block.previous();
+    return block;
+}
+
+QTextBlock fenceEnd(QTextBlock block)
+{
+    for (int i = 0; i < maxDiagramLines && blockType(block) != BlockType::FenceClose && block.next().isValid()
+                    && (blockType(block.next()) == BlockType::CodeLine || blockType(block.next()) == BlockType::FenceClose);
+         ++i)
+        block = block.next();
+    return block;
+}
+
 QTextBlock calloutStart(QTextBlock block)
 {
     while (block.isValid() && blockType(block) == BlockType::Quote) {
@@ -139,6 +194,9 @@ bool LivePreviewHighlighter::setActiveBlock(int blockNumber)
     } else if (md::isMathType(blockType(block))) { // a formula shows its source as a whole, like a table
         first = mathBlockStart(block).blockNumber();
         last = mathBlockEnd(block).blockNumber();
+    } else if (isDiagramBlock(block)) { // and diagrams
+        first = fenceStart(block).blockNumber();
+        last = fenceEnd(block).blockNumber();
     } else if (md::isFrontmatterType(blockType(block))) { // so do properties
         first = 0;
         last = frontmatterEnd(block).blockNumber();
@@ -244,6 +302,9 @@ void LivePreviewHighlighter::highlightBlock(const QString &text)
     data->math.clear();
     data->mathBlock.clear();
     data->mathShown = false;
+    data->diagram.clear();
+    data->diagramShown = false;
+    data->inDiagram = false;
     data->callout.clear();
     recheckPreviousBlock(text);
 
@@ -258,10 +319,19 @@ void LivePreviewHighlighter::highlightBlock(const QString &text)
     case BlockType::Blank:
         return;
     case BlockType::FenceOpen:
+        if ((nextState.code >> syntax::stateBits) == mermaidLanguage()
+            && highlightDiagramStart(text, result.next, data, active))
+            return;
+        setFormat(0, length, dimmed(codeFormat()));
+        return;
     case BlockType::FenceClose:
+        if ((previous.code >> syntax::stateBits) == mermaidLanguage() && highlightDiagramLine(text, data, active))
+            return;
         setFormat(0, length, dimmed(codeFormat()));
         return;
     case BlockType::CodeLine: {
+        if (codeLanguage == mermaidLanguage() && highlightDiagramLine(text, data, active))
+            return;
         setFormat(0, length, codeFormat());
         if (codeLanguage) {
             const int after = applySyntax(codeLanguage, text, codeState, *m_theme, codeFormat(),
@@ -713,6 +783,70 @@ void LivePreviewHighlighter::highlightMathBlock(const QString &text, const md::B
     // The $$ delimiters are dimmed like other markers.
     for (int at = int(text.indexOf(QStringLiteral("$$"))); at >= 0; at = int(text.indexOf(QStringLiteral("$$"), at + 2)))
         setFormat(at, 2, dimmed(source));
+}
+
+// ```mermaid fences outside the cursor: the opening line takes the height of the drawn diagram and the
+// rest of the fence collapses. Fences without a closing line, or diagrams that can't be drawn, stay code.
+bool LivePreviewHighlighter::highlightDiagramStart(const QString &text, const md::BlockState &inside, BlockData *data,
+                                                   bool active)
+{
+    if (active || !m_diagramSize)
+        return false;
+    QStringList lines;
+    md::BlockState state = inside;
+    bool closed = false;
+    QTextBlock block = currentBlock().next();
+    for (int i = 0; block.isValid() && i < maxDiagramLines; ++i, block = block.next()) {
+        const QString line = block.text();
+        const md::LineResult parsed = md::parseLine(toView(line), state, std::nullopt, false);
+        if (parsed.info.type == BlockType::FenceClose) {
+            closed = true;
+            break;
+        }
+        lines << line;
+        state = parsed.next;
+    }
+    if (!closed)
+        return false;
+    const QString source = lines.join(u'\n');
+    const QSizeF size = m_diagramSize(source);
+    if (size.isEmpty())
+        return false;
+    setFormat(0, int(text.size()), collapsed({}));
+    setFormat(0, 1, tallSlot(size.height() + 2 * imageVerticalPadding));
+    data->diagram = source;
+    data->diagramShown = true;
+    return true;
+}
+
+bool LivePreviewHighlighter::highlightDiagramLine(const QString &text, BlockData *data, bool active)
+{
+    if (active || !m_diagramSize)
+        return false;
+    const QTextBlock start = fenceStart(currentBlock());
+    const auto *first = static_cast<const BlockData *>(start.userData());
+    if (blockType(start) != BlockType::FenceOpen || !first || !first->diagramShown)
+        return false;
+    setFormat(0, int(text.size()), collapsed({}));
+    data->inDiagram = true;
+
+    // An edit here (from another view, undo) while the cursor is elsewhere: the first line draws the new
+    // source once it's highlighted again.
+    const QStringList lines = first->diagram.split(u'\n');
+    const int index = currentBlock().blockNumber() - start.blockNumber() - 1;
+    const bool closing = data->info.type == BlockType::FenceClose;
+    const bool stale = closing ? index != lines.size() : (index >= lines.size() || lines[index] != text);
+    if (stale) {
+        const int number = start.blockNumber();
+        QTimer::singleShot(0, this, [this, number] {
+            if (!isAttached())
+                return;
+            const QTextBlock block = document()->findBlockByNumber(number);
+            if (block.isValid())
+                rehighlightBlock(block);
+        });
+    }
+    return true;
 }
 
 // The text can't change, so the reference keeps its characters: '&' becomes an invisible slot as wide as

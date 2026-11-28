@@ -137,6 +137,9 @@ src/markdown/NoteScan   Qt-free: a note's headings, tags (inline + frontmatter),
                         foldEnd. Completion: what's being typed ([[note, [[note#heading, #tag)
 src/markdown/Frontmatter Qt-free typed properties: parse (lists, quoting, nested = `complex`), infer/convert types, and
                         edits that rewrite one property's lines only (set, remove, rename, sort, clear, copy, paste)
+src/markdown/Mermaid    Qt-free Mermaid: parse (flowchart, sequence, state, class, pie) and MermaidLayout.cpp's layered
+                        graph layout (ranks doubled so edge labels get a rank of their own, barycenter ordering with
+                        groups kept together, isotonic straightening, sibling groups pushed apart)
 src/notes/NoteIndex     every file under the open folder + NoteScan of each note, built off the GUI thread, refreshed
                         on activation (re-reads changed files only); resolve() for [[links]]; tagCounts()
 src/notes/Templates     moment.js-style dates, {{title}}/{{date}}/{{time}} expansion, daily note paths
@@ -354,6 +357,15 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
 - `BlockState` must round-trip through one `int` (`QTextBlock::userState`): fences encode as even values >= 12,
   table states as 1 and 3, math / comment / frontmatter blocks as 5 / 7 / 9, the default as -1. Inside a fence, bits 16+ (`BlockState::code`) carry the code
   highlighter's language id and open comment/string, so a change there re-highlights the following lines.
+- Mermaid: a closed ```mermaid fence (`syntax` language "Mermaid", so code lines know it from the state's language
+  bits) is drawn like a `$$` block: the opening line gets a tall slot (`highlightDiagramStart`, `BlockData::diagram`)
+  and the other lines collapse (`inDiagram`); the cursor anywhere in the fence shows all of it (`isDiagramBlock`
+  ranges in `setActiveBlock`). A changed line whose opener draws other text queues the opener's re-highlight.
+  `MermaidRenderer` (Qt) measures text, lays out with `mermaid::layoutGraph` (sequence and pie layouts are its own)
+  and caches pixmaps fitted to the column *and the view's height* (a block taller than the view can't be scrolled
+  through). Unsupported or empty diagrams give no pixmap and stay code. Export turns fences into image resources,
+  added after `setMarkdown` (which clears resources) under the name resolved against the base URL (how
+  `QTextDocument::resource` looks them up); HTML gets them as data URLs.
 - Images: when a paragraph line holds nothing but one image link (`![](…)` / `![[…]]`), the highlighter
   collapses the text and gives the first character an invisible, huge point size so the line is as tall as
   the image (`highlightImageLine`, `BlockData::imageShown`); `MarkdownEditor::paintImage` then draws it.

@@ -1,0 +1,1051 @@
+#include "editor/MermaidRenderer.h"
+
+#include "editor/EditorTheme.h"
+#include "markdown/Mermaid.h"
+
+#include <QFontMetricsF>
+#include <QPainter>
+#include <QPainterPath>
+#include <QPolygonF>
+#include <QtMath>
+
+#include <algorithm>
+#include <cmath>
+#include <functional>
+#include <map>
+
+namespace {
+
+using namespace mermaid;
+
+QString toQString(const std::u16string &text)
+{
+    return QString::fromStdU16String(text);
+}
+
+QPointF toPoint(const Point &p)
+{
+    return {p.x, p.y};
+}
+
+QRectF toRect(const Rect &r)
+{
+    return {r.x, r.y, r.width, r.height};
+}
+
+QSizeF textSize(const QString &text, const QFont &font)
+{
+    const QFontMetricsF metrics(font);
+    const QStringList lines = text.split(u'\n');
+    qreal width = 0;
+    for (const QString &line : lines)
+        width = std::max(width, metrics.horizontalAdvance(line));
+    return {std::ceil(width), std::ceil(metrics.height() * qreal(lines.size()))};
+}
+
+void drawText(QPainter &painter, const QRectF &rect, const QString &text, Qt::Alignment alignment = Qt::AlignCenter)
+{
+    painter.drawText(rect, int(alignment), text);
+}
+
+QColor colorOr(const std::u16string &css, const QColor &fallback)
+{
+    if (css.empty())
+        return fallback;
+    const QColor color(toQString(css).trimmed());
+    return color.isValid() ? color : fallback;
+}
+
+// A drawing at its natural size: what to paint and how big it is.
+struct Drawing {
+    QSizeF size;
+    std::function<void(QPainter &)> paint;
+    bool isValid() const { return size.width() > 0 && size.height() > 0 && paint; }
+};
+
+// --- Arrowheads ---
+
+void drawArrow(QPainter &painter, QPointF tip, QPointF from, Arrow arrow, const MermaidRenderer::Style &style,
+               qreal penWidth)
+{
+    if (arrow == Arrow::None)
+        return;
+    const QLineF line(tip, from);
+    if (line.length() < 0.01)
+        return;
+    const QPointF unit = (from - tip) / line.length();
+    const QPointF normal(-unit.y(), unit.x());
+    const qreal size = 8 + penWidth;
+    painter.save();
+    painter.setPen(QPen(style.line, std::min<qreal>(penWidth, 1.5), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    switch (arrow) {
+    case Arrow::Normal: {
+        painter.setBrush(style.line);
+        painter.drawPolygon(QPolygonF{tip, tip + unit * size + normal * size * 0.45, tip + unit * size - normal * size * 0.45});
+        break;
+    }
+    case Arrow::Open:
+        painter.drawPolyline(QPolygonF{tip + unit * size + normal * size * 0.5, tip, tip + unit * size - normal * size * 0.5});
+        break;
+    case Arrow::Triangle:
+        painter.setBrush(style.background);
+        painter.drawPolygon(QPolygonF{tip, tip + unit * (size + 4) + normal * (size * 0.55),
+                                      tip + unit * (size + 4) - normal * (size * 0.55)});
+        break;
+    case Arrow::Diamond:
+    case Arrow::DiamondFilled: {
+        painter.setBrush(arrow == Arrow::DiamondFilled ? style.line : style.background);
+        const qreal length = size + 6;
+        painter.drawPolygon(QPolygonF{tip, tip + unit * length / 2 + normal * size * 0.45, tip + unit * length,
+                                      tip + unit * length / 2 - normal * size * 0.45});
+        break;
+    }
+    case Arrow::Circle:
+        painter.setBrush(style.background);
+        painter.drawEllipse(tip + unit * 4, 4, 4);
+        break;
+    case Arrow::Cross: {
+        const QPointF c = tip + unit * 5;
+        painter.drawLine(c + (unit + normal) * 4, c - (unit + normal) * 4);
+        painter.drawLine(c + (unit - normal) * 4, c - (unit - normal) * 4);
+        break;
+    }
+    case Arrow::None:
+        break;
+    }
+    painter.restore();
+}
+
+// How far the line stops short of the tip, so it doesn't poke through the head.
+qreal arrowInset(Arrow arrow, qreal penWidth)
+{
+    switch (arrow) {
+    case Arrow::Normal:
+    case Arrow::Triangle:
+        return 6 + penWidth;
+    case Arrow::Diamond:
+    case Arrow::DiamondFilled:
+        return 14 + penWidth;
+    case Arrow::Circle:
+        return 8;
+    default:
+        return 0;
+    }
+}
+
+QPainterPath smoothPath(std::vector<QPointF> points)
+{
+    QPainterPath path(points.front());
+    if (points.size() == 2) {
+        path.lineTo(points[1]);
+        return path;
+    }
+    for (size_t i = 1; i + 1 < points.size(); ++i) {
+        const QPointF mid = (points[i] + points[i + 1]) / 2;
+        path.quadTo(points[i], i + 2 == points.size() ? points[i + 1] : mid);
+    }
+    return path;
+}
+
+QPen linePen(const MermaidRenderer::Style &style, LineStyle line)
+{
+    QPen pen(style.line, line == LineStyle::Thick ? 3 : 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+    if (line == LineStyle::Dotted)
+        pen.setDashPattern({3, 3});
+    return pen;
+}
+
+void drawEdgeLine(QPainter &painter, std::vector<QPointF> points, const Edge &edge, const MermaidRenderer::Style &style)
+{
+    if (edge.line == LineStyle::Invisible || points.size() < 2)
+        return;
+    const QPen pen = linePen(style, edge.line);
+    const QPointF tipEnd = points.back();
+    const QPointF tipStart = points.front();
+    const QPointF beforeEnd = points[points.size() - 2];
+    const QPointF afterStart = points[1];
+    const auto inset = [](QPointF tip, QPointF toward, qreal by) {
+        const QLineF l(tip, toward);
+        return l.length() > by + 1 ? l.pointAt(by / l.length()) : tip;
+    };
+    points.back() = inset(tipEnd, beforeEnd, arrowInset(edge.endArrow, pen.widthF()));
+    points.front() = inset(tipStart, afterStart, arrowInset(edge.startArrow, pen.widthF()));
+    painter.save();
+    painter.setPen(pen);
+    painter.setBrush(Qt::NoBrush);
+    painter.drawPath(smoothPath(points));
+    painter.restore();
+    drawArrow(painter, tipEnd, beforeEnd, edge.endArrow, style, pen.widthF());
+    drawArrow(painter, tipStart, afterStart, edge.startArrow, style, pen.widthF());
+}
+
+// --- Nodes ---
+
+QFont boldFont(QFont font)
+{
+    font.setBold(true);
+    return font;
+}
+
+constexpr qreal padX = 14;
+constexpr qreal padY = 9;
+constexpr qreal classPad = 6;
+
+QSizeF nodeSize(const Node &node, const MermaidRenderer::Style &style, bool horizontal)
+{
+    const QSizeF t = textSize(toQString(node.label), style.font);
+    const qreal tw = t.width();
+    const qreal th = t.height();
+    switch (node.shape) {
+    case Shape::Rect:
+    case Shape::Round:
+        return {tw + 2 * padX, th + 2 * padY};
+    case Shape::Subroutine:
+        return {tw + 2 * padX + 16, th + 2 * padY};
+    case Shape::Stadium:
+    case Shape::Hexagon:
+    case Shape::Parallelogram:
+    case Shape::ParallelogramAlt:
+    case Shape::Trapezoid:
+    case Shape::TrapezoidAlt:
+        return {tw + 2 * padX + th, th + 2 * padY};
+    case Shape::Asymmetric:
+        return {tw + 2 * padX + th / 2, th + 2 * padY};
+    case Shape::Cylinder:
+        return {tw + 2 * padX, th + 2 * padY + 14};
+    case Shape::Circle: {
+        const qreal d = std::max(tw, th) + 2 * padY + 4;
+        return {d, d};
+    }
+    case Shape::DoubleCircle: {
+        const qreal d = std::max(tw, th) + 2 * padY + 12;
+        return {d, d};
+    }
+    case Shape::Diamond:
+        return {tw + th * 1.2 + 16, th + tw * 0.4 + 16};
+    case Shape::Choice:
+        return {26, 26};
+    case Shape::Start:
+        return {16, 16};
+    case Shape::End:
+        return {18, 18};
+    case Shape::Fork:
+        return horizontal ? QSizeF(8, 64) : QSizeF(64, 8);
+    case Shape::Class: {
+        const QFont bold = boldFont(style.font);
+        qreal width = textSize(toQString(node.label), bold).width();
+        qreal height = textSize(toQString(node.label), bold).height() + 2 * classPad;
+        if (!node.annotation.empty()) {
+            width = std::max(width, textSize(toQString(node.annotation), style.font).width());
+            height += QFontMetricsF(style.font).height();
+        }
+        const qreal line = QFontMetricsF(style.font).height();
+        for (const auto *list : {&node.attributes, &node.methods}) {
+            for (const std::u16string &member : *list)
+                width = std::max(width, textSize(toQString(member), style.font).width());
+            height += qreal(list->size()) * line + 2 * classPad;
+        }
+        return {width + 2 * padX, height};
+    }
+    }
+    return {tw + 2 * padX, th + 2 * padY};
+}
+
+void drawNode(QPainter &painter, const Node &node, const QRectF &r, const MermaidRenderer::Style &style)
+{
+    const QColor fill = colorOr(node.fill, style.nodeFill);
+    const QColor border = colorOr(node.stroke, style.nodeBorder);
+    const QColor textColor = colorOr(node.color, style.text);
+    painter.save();
+    painter.setPen(QPen(border, 1.3));
+    painter.setBrush(fill);
+    const qreal x = r.x(), y = r.y(), w = r.width(), h = r.height();
+    QRectF textRect = r;
+    switch (node.shape) {
+    case Shape::Rect:
+        painter.drawRect(r);
+        break;
+    case Shape::Round:
+        painter.drawRoundedRect(r, 6, 6);
+        break;
+    case Shape::Stadium:
+        painter.drawRoundedRect(r, h / 2, h / 2);
+        break;
+    case Shape::Subroutine:
+        painter.drawRect(r);
+        painter.drawLine(QPointF(x + 8, y), QPointF(x + 8, y + h));
+        painter.drawLine(QPointF(x + w - 8, y), QPointF(x + w - 8, y + h));
+        break;
+    case Shape::Cylinder: {
+        const qreal ry = 6;
+        QPainterPath body;
+        body.moveTo(x, y + ry);
+        body.arcTo(QRectF(x, y, w, 2 * ry), 180, 180);
+        body.lineTo(x + w, y + h - ry);
+        body.arcTo(QRectF(x, y + h - 2 * ry, w, 2 * ry), 0, -180);
+        body.closeSubpath();
+        painter.drawPath(body);
+        painter.setBrush(Qt::NoBrush);
+        painter.drawArc(QRectF(x, y, w, 2 * ry), 180 * 16, 180 * 16);
+        textRect.adjust(0, 2 * ry, 0, 0);
+        break;
+    }
+    case Shape::Circle:
+        painter.drawEllipse(r);
+        break;
+    case Shape::DoubleCircle:
+        painter.drawEllipse(r);
+        painter.drawEllipse(r.adjusted(4, 4, -4, -4));
+        break;
+    case Shape::Asymmetric:
+        painter.drawPolygon(QPolygonF{{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}, {x + h / 2, y + h / 2}});
+        textRect.adjust(h / 4, 0, 0, 0);
+        break;
+    case Shape::Diamond:
+    case Shape::Choice:
+        painter.drawPolygon(QPolygonF{{x + w / 2, y}, {x + w, y + h / 2}, {x + w / 2, y + h}, {x, y + h / 2}});
+        break;
+    case Shape::Hexagon: {
+        const qreal o = h / 2;
+        painter.drawPolygon(QPolygonF{{x + o, y}, {x + w - o, y}, {x + w, y + h / 2}, {x + w - o, y + h}, {x + o, y + h},
+                                      {x, y + h / 2}});
+        break;
+    }
+    case Shape::Parallelogram:
+    case Shape::ParallelogramAlt: {
+        const qreal o = h / 2;
+        if (node.shape == Shape::Parallelogram)
+            painter.drawPolygon(QPolygonF{{x + o, y}, {x + w, y}, {x + w - o, y + h}, {x, y + h}});
+        else
+            painter.drawPolygon(QPolygonF{{x, y}, {x + w - o, y}, {x + w, y + h}, {x + o, y + h}});
+        break;
+    }
+    case Shape::Trapezoid:
+        painter.drawPolygon(QPolygonF{{x + h / 2, y}, {x + w - h / 2, y}, {x + w, y + h}, {x, y + h}});
+        break;
+    case Shape::TrapezoidAlt:
+        painter.drawPolygon(QPolygonF{{x, y}, {x + w, y}, {x + w - h / 2, y + h}, {x + h / 2, y + h}});
+        break;
+    case Shape::Start:
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(style.text);
+        painter.drawEllipse(r);
+        break;
+    case Shape::End:
+        painter.setPen(QPen(style.text, 1.3));
+        painter.setBrush(style.background);
+        painter.drawEllipse(r);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(style.text);
+        painter.drawEllipse(r.adjusted(4, 4, -4, -4));
+        break;
+    case Shape::Fork:
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(style.text);
+        painter.drawRoundedRect(r, 2, 2);
+        break;
+    case Shape::Class: {
+        painter.drawRect(r);
+        const QFont bold = boldFont(style.font);
+        const qreal line = QFontMetricsF(style.font).height();
+        qreal top = y + classPad;
+        painter.setPen(textColor);
+        if (!node.annotation.empty()) {
+            painter.setFont(style.font);
+            drawText(painter, QRectF(x, top, w, line), toQString(node.annotation));
+            top += line;
+        }
+        painter.setFont(bold);
+        const QSizeF name = textSize(toQString(node.label), bold);
+        drawText(painter, QRectF(x, top, w, name.height()), toQString(node.label));
+        top += name.height() + classPad;
+        painter.setFont(style.font);
+        for (const auto *list : {&node.attributes, &node.methods}) {
+            painter.setPen(QPen(border, 1.3));
+            painter.drawLine(QPointF(x, top), QPointF(x + w, top));
+            top += classPad;
+            painter.setPen(textColor);
+            for (const std::u16string &member : *list) {
+                drawText(painter, QRectF(x + padX, top, w - 2 * padX, line), toQString(member),
+                         Qt::AlignLeft | Qt::AlignVCenter);
+                top += line;
+            }
+            top += classPad;
+        }
+        painter.restore();
+        return;
+    }
+    }
+    if (!node.label.empty()) {
+        painter.setPen(textColor);
+        painter.setFont(style.font);
+        drawText(painter, textRect, toQString(node.label));
+    }
+    painter.restore();
+}
+
+void drawLabel(QPainter &painter, QPointF center, const QString &text, const MermaidRenderer::Style &style)
+{
+    if (text.isEmpty())
+        return;
+    const QSizeF size = textSize(text, style.font);
+    const QRectF box(center.x() - size.width() / 2 - 4, center.y() - size.height() / 2 - 1, size.width() + 8,
+                     size.height() + 2);
+    painter.save();
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(style.background);
+    painter.drawRoundedRect(box, 3, 3);
+    painter.setPen(style.text);
+    painter.setFont(style.font);
+    drawText(painter, box, text);
+    painter.restore();
+}
+
+// --- Graphs: flowcharts, states, classes ---
+
+Drawing drawGraph(const Graph &graph, const MermaidRenderer::Style &style)
+{
+    const bool horizontal = graph.direction == Direction::LeftRight || graph.direction == Direction::RightLeft;
+    LayoutSizes sizes;
+    for (const Node &node : graph.nodes) {
+        const QSizeF s = nodeSize(node, style, horizontal);
+        sizes.nodes.push_back({s.width(), s.height()});
+    }
+    for (const Edge &edge : graph.edges) {
+        if (edge.label.empty()) {
+            sizes.edgeLabels.push_back({});
+        } else {
+            const QSizeF s = textSize(toQString(edge.label), style.font);
+            sizes.edgeLabels.push_back({s.width() + 10, s.height() + 4});
+        }
+    }
+    const QFont groupFont = boldFont(style.font);
+    for (const Group &group : graph.groups) {
+        const QSizeF s = textSize(toQString(group.label), groupFont);
+        sizes.groupLabels.push_back({s.width(), s.height()});
+    }
+    const auto layout = std::make_shared<GraphLayout>(layoutGraph(graph, sizes));
+    const auto copy = std::make_shared<Graph>(graph);
+
+    Drawing drawing;
+    drawing.size = {layout->size.width, layout->size.height};
+    drawing.paint = [layout, copy, style, groupFont](QPainter &painter) {
+        const Graph &g = *copy;
+        // Groups, outermost first.
+        std::vector<size_t> order(g.groups.size());
+        for (size_t i = 0; i < order.size(); ++i)
+            order[i] = i;
+        const auto depth = [&](size_t group) {
+            int d = 0;
+            for (int p = g.groups[group].parent; p >= 0; p = g.groups[size_t(p)].parent)
+                ++d;
+            return d;
+        };
+        std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return depth(a) < depth(b); });
+        for (size_t i : order) {
+            const QRectF r = toRect(layout->groups[i]);
+            if (r.isEmpty())
+                continue;
+            painter.setPen(QPen(style.groupBorder, 1));
+            painter.setBrush(style.groupFill);
+            painter.drawRoundedRect(r, 4, 4);
+            painter.setPen(style.text);
+            painter.setFont(groupFont);
+            drawText(painter, QRectF(r.x(), r.y() + 4, r.width(), QFontMetricsF(groupFont).height()),
+                     toQString(g.groups[i].label));
+        }
+        painter.setFont(style.font);
+        for (size_t e = 0; e < g.edges.size(); ++e) {
+            std::vector<QPointF> points;
+            for (const Point &p : layout->edges[e])
+                points.push_back(toPoint(p));
+            drawEdgeLine(painter, points, g.edges[e], style);
+        }
+        for (size_t v = 0; v < g.nodes.size(); ++v)
+            drawNode(painter, g.nodes[v], toRect(layout->nodes[v]), style);
+        for (size_t e = 0; e < g.edges.size(); ++e) {
+            const Edge &edge = g.edges[e];
+            if (edge.line == LineStyle::Invisible)
+                continue;
+            drawLabel(painter, toPoint(layout->edgeLabels[e]), toQString(edge.label), style);
+            const auto &points = layout->edges[e];
+            if (points.size() < 2)
+                continue;
+            // Cardinalities next to the ends.
+            const auto endLabel = [&](const std::u16string &text, Point tip, Point toward) {
+                if (text.empty())
+                    return;
+                const QLineF l(toPoint(tip), toPoint(toward));
+                const QPointF unit = l.length() > 0 ? (l.p2() - l.p1()) / l.length() : QPointF(0, 1);
+                const QPointF normal(-unit.y(), unit.x());
+                drawLabel(painter, l.p1() + unit * 16 + normal * 12, toQString(text), style);
+            };
+            endLabel(edge.fromLabel, points.front(), points[1]);
+            endLabel(edge.toLabel, points.back(), points[points.size() - 2]);
+        }
+    };
+    return drawing;
+}
+
+// --- Sequence diagrams ---
+
+Drawing drawSequence(const Sequence &seq, const MermaidRenderer::Style &style)
+{
+    const QFontMetricsF metrics(style.font);
+    const qreal lineHeight = metrics.height();
+    const size_t n = seq.participants.size();
+    std::vector<qreal> widths(n), centers(n);
+    qreal boxHeight = lineHeight + 2 * padY;
+    bool anyActor = false;
+    for (size_t i = 0; i < n; ++i) {
+        const QSizeF s = textSize(toQString(seq.participants[i].label), style.font);
+        widths[i] = std::max<qreal>(90, s.width() + 2 * padX);
+        boxHeight = std::max(boxHeight, s.height() + 2 * padY);
+        anyActor = anyActor || seq.participants[i].actor;
+    }
+    const qreal actorFigure = 34;
+    const qreal headHeight = anyActor ? std::max(boxHeight, actorFigure + lineHeight + 4) : boxHeight;
+
+    // Horizontal positions: the boxes, then room for what is written between lifelines.
+    for (size_t i = 0; i < n; ++i)
+        centers[i] = i == 0 ? widths[0] / 2 : centers[i - 1] + widths[i - 1] / 2 + 30 + widths[i] / 2;
+    struct Need {
+        size_t a, b;
+        qreal distance;
+    };
+    std::vector<Need> needs;
+    qreal leftRoom = 0;
+    qreal rightRoom = 0;
+    for (const SequenceItem &item : seq.items) {
+        const qreal text = textSize(toQString(item.text), style.font).width();
+        if (item.kind == SequenceItem::Kind::Message && item.from >= 0 && item.to >= 0) {
+            const size_t a = size_t(std::min(item.from, item.to));
+            const size_t b = size_t(std::max(item.from, item.to));
+            if (a != b)
+                needs.push_back({a, b, text + 40});
+            else if (a + 1 < n)
+                needs.push_back({a, a + 1, text + 50});
+            else
+                rightRoom = std::max(rightRoom, text + 50 - widths[a] / 2);
+        } else if (item.kind == SequenceItem::Kind::Note && item.from >= 0) {
+            const size_t a = size_t(item.from);
+            const qreal w = text + 20;
+            if (item.placement == SequenceItem::Placement::RightOf) {
+                if (a + 1 < n)
+                    needs.push_back({a, a + 1, w + 20});
+                else
+                    rightRoom = std::max(rightRoom, w + 10 - widths[a] / 2);
+            } else if (item.placement == SequenceItem::Placement::LeftOf) {
+                if (a > 0)
+                    needs.push_back({a - 1, a, w + 20});
+                else
+                    leftRoom = std::max(leftRoom, w + 10 - widths[a] / 2);
+            }
+        }
+    }
+    for (int pass = 0; pass < 3; ++pass) {
+        for (const Need &need : needs) {
+            const qreal missing = need.distance - (centers[need.b] - centers[need.a]);
+            if (missing > 0) {
+                for (size_t i = need.b; i < n; ++i)
+                    centers[i] += missing;
+            }
+        }
+    }
+    const qreal left = std::max<qreal>(0, leftRoom) + 8;
+    for (qreal &c : centers)
+        c += left;
+
+    // Vertical positions of everything, in order.
+    struct Message {
+        size_t item;
+        qreal y; // the line
+        int number;
+    };
+    struct NoteBox {
+        size_t item;
+        QRectF rect;
+    };
+    struct Frame {
+        size_t item;
+        qreal top = 0, bottom = 0;
+        int first = std::numeric_limits<int>::max(), last = -1;
+        int depth = 0;
+        std::vector<std::pair<qreal, QString>> separators;
+    };
+    struct Activation {
+        size_t participant;
+        qreal top, bottom;
+        int level;
+    };
+    std::vector<Message> messages;
+    std::vector<NoteBox> notes;
+    std::vector<Frame> frames;
+    std::vector<size_t> open; // indexes into frames
+    std::vector<Activation> activations;
+    std::vector<std::vector<qreal>> active(n); // open activations' tops per participant
+    qreal y = headHeight + 16;
+    int number = 0;
+
+    const auto involve = [&](int a, int b) {
+        for (size_t f : open) {
+            frames[f].first = std::min({frames[f].first, a, b});
+            frames[f].last = std::max({frames[f].last, a, b});
+        }
+    };
+    const auto activate = [&](int p, qreal at) {
+        if (p >= 0 && size_t(p) < n)
+            active[size_t(p)].push_back(at);
+    };
+    const auto deactivate = [&](int p, qreal at) {
+        if (p < 0 || size_t(p) >= n || active[size_t(p)].empty())
+            return;
+        activations.push_back({size_t(p), active[size_t(p)].back(), at, int(active[size_t(p)].size()) - 1});
+        active[size_t(p)].pop_back();
+    };
+
+    for (size_t i = 0; i < seq.items.size(); ++i) {
+        const SequenceItem &item = seq.items[i];
+        const QSizeF text = textSize(toQString(item.text), style.font);
+        switch (item.kind) {
+        case SequenceItem::Kind::Message: {
+            if (item.from < 0 || item.to < 0)
+                break;
+            y += (item.text.empty() ? 0 : text.height()) + 4;
+            messages.push_back({i, y, ++number});
+            involve(item.from, item.to);
+            if (item.activate)
+                activate(item.to, y);
+            if (item.deactivate)
+                deactivate(item.from, y);
+            y += item.from == item.to ? 34 : 16;
+            break;
+        }
+        case SequenceItem::Kind::Note: {
+            if (item.from < 0)
+                break;
+            const qreal w = text.width() + 20;
+            const qreal h = text.height() + 12;
+            const qreal a = centers[size_t(item.from)];
+            const qreal b = centers[size_t(std::max(item.from, item.to))];
+            QRectF rect;
+            switch (item.placement) {
+            case SequenceItem::Placement::LeftOf:
+                rect = QRectF(a - 10 - w, y, w, h);
+                break;
+            case SequenceItem::Placement::RightOf:
+                rect = QRectF(a + 10, y, w, h);
+                break;
+            case SequenceItem::Placement::Over: {
+                const qreal lo = std::min(a, b), hi = std::max(a, b);
+                const qreal width = std::max(w, hi - lo + 40);
+                rect = QRectF((lo + hi) / 2 - width / 2, y, width, h);
+                break;
+            }
+            }
+            notes.push_back({i, rect});
+            involve(item.from, std::max(item.from, item.to));
+            y += h + 10;
+            break;
+        }
+        case SequenceItem::Kind::BlockStart: {
+            Frame frame;
+            frame.item = i;
+            frame.top = y;
+            frame.depth = int(open.size());
+            frames.push_back(frame);
+            open.push_back(frames.size() - 1);
+            y += (item.block == u"rect" ? 4 : lineHeight + 10);
+            break;
+        }
+        case SequenceItem::Kind::BlockElse:
+            if (!open.empty()) {
+                y += 6;
+                frames[open.back()].separators.emplace_back(y, toQString(item.text));
+                y += lineHeight + 6;
+            }
+            break;
+        case SequenceItem::Kind::BlockEnd:
+            if (!open.empty()) {
+                y += 6;
+                frames[open.back()].bottom = y;
+                open.pop_back();
+                y += 8;
+            }
+            break;
+        case SequenceItem::Kind::Activate:
+            activate(item.from, y);
+            break;
+        case SequenceItem::Kind::Deactivate:
+            deactivate(item.from, y);
+            break;
+        }
+    }
+    for (size_t f : open) // unclosed blocks end with the diagram
+        frames[f].bottom = y;
+    y += 10;
+    for (size_t p = 0; p < n; ++p) {
+        while (!active[p].empty())
+            deactivate(int(p), y - 6);
+    }
+    const qreal bottomTop = y;
+    qreal width = centers.empty() ? 0 : centers.back() + widths.back() / 2 + std::max<qreal>(0, rightRoom) + 8;
+    for (const NoteBox &note : notes)
+        width = std::max(width, note.rect.right() + 8);
+    for (const Frame &frame : frames) {
+        if (frame.last < 0)
+            continue;
+        width = std::max(width, centers[size_t(frame.last)] + 60);
+    }
+
+    Drawing drawing;
+    drawing.size = {width, bottomTop + headHeight + 4};
+    const auto copy = std::make_shared<Sequence>(seq);
+    drawing.paint = [=](QPainter &painter) {
+        const Sequence &s = *copy;
+        const QFont bold = boldFont(style.font);
+        painter.setFont(style.font);
+        // Frames under everything (rect blocks are a shaded background).
+        for (const Frame &frame : frames) {
+            const SequenceItem &item = s.items[frame.item];
+            const int first = frame.last < 0 ? 0 : frame.first;
+            const int last = frame.last < 0 ? int(n) - 1 : frame.last;
+            if (n == 0)
+                continue;
+            const qreal inset = 4.0 * frame.depth;
+            const qreal x0 = centers[size_t(first)] - std::min<qreal>(widths[size_t(first)] / 2, 60) + inset;
+            const qreal x1 = centers[size_t(last)] + std::min<qreal>(widths[size_t(last)] / 2, 60) - inset;
+            const QRectF rect(x0, frame.top, x1 - x0, frame.bottom - frame.top);
+            if (item.block == u"rect") {
+                painter.setPen(Qt::NoPen);
+                QColor shade = style.accent;
+                shade.setAlphaF(0.08f);
+                painter.setBrush(shade);
+                painter.drawRect(rect);
+                continue;
+            }
+            painter.setPen(QPen(style.line, 1));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawRect(rect);
+            const QString kind = toQString(item.block);
+            const qreal tab = QFontMetricsF(bold).horizontalAdvance(kind) + 16;
+            QPolygonF label{{x0, frame.top}, {x0 + tab, frame.top}, {x0 + tab, frame.top + lineHeight - 2},
+                            {x0 + tab - 6, frame.top + lineHeight + 4}, {x0, frame.top + lineHeight + 4}};
+            painter.setBrush(style.groupFill);
+            painter.drawPolygon(label);
+            painter.setPen(style.text);
+            painter.setFont(bold);
+            drawText(painter, QRectF(x0, frame.top, tab - 4, lineHeight + 4), kind);
+            painter.setFont(style.font);
+            if (!item.text.empty())
+                drawText(painter, QRectF(x0 + tab + 6, frame.top + 2, x1 - x0 - tab - 12, lineHeight),
+                         u'[' + toQString(item.text) + u']', Qt::AlignLeft | Qt::AlignVCenter);
+            for (const auto &[at, text] : frame.separators) {
+                QPen dashed(style.line, 1);
+                dashed.setDashPattern({4, 3});
+                painter.setPen(dashed);
+                painter.drawLine(QPointF(x0, at), QPointF(x1, at));
+                painter.setPen(style.text);
+                if (!text.isEmpty())
+                    drawText(painter, QRectF(x0, at + 2, x1 - x0, lineHeight), u'[' + text + u']');
+            }
+        }
+
+        // Participants at the top and the bottom, and their lifelines.
+        const auto head = [&](size_t i, qreal top) {
+            const Participant &p = s.participants[i];
+            const QString label = toQString(p.label);
+            if (p.actor) {
+                const qreal cx = centers[i];
+                const qreal figureTop = top + 2;
+                painter.setPen(QPen(style.nodeBorder, 1.5));
+                painter.setBrush(style.nodeFill);
+                painter.drawEllipse(QPointF(cx, figureTop + 6), 6, 6);
+                painter.drawLine(QPointF(cx, figureTop + 12), QPointF(cx, figureTop + 24));
+                painter.drawLine(QPointF(cx - 10, figureTop + 16), QPointF(cx + 10, figureTop + 16));
+                painter.drawLine(QPointF(cx, figureTop + 24), QPointF(cx - 8, figureTop + 33));
+                painter.drawLine(QPointF(cx, figureTop + 24), QPointF(cx + 8, figureTop + 33));
+                painter.setPen(style.text);
+                drawText(painter, QRectF(cx - widths[i] / 2, figureTop + actorFigure, widths[i], lineHeight * 2), label,
+                         Qt::AlignHCenter | Qt::AlignTop);
+                return;
+            }
+            const QRectF box(centers[i] - widths[i] / 2, top + (headHeight - boxHeight) / 2, widths[i], boxHeight);
+            painter.setPen(QPen(style.nodeBorder, 1.3));
+            painter.setBrush(style.nodeFill);
+            painter.drawRoundedRect(box, 3, 3);
+            painter.setPen(style.text);
+            drawText(painter, box, label);
+        };
+        for (size_t i = 0; i < n; ++i) {
+            QPen lifeline(style.line, 1);
+            lifeline.setDashPattern({4, 3});
+            painter.setPen(lifeline);
+            painter.drawLine(QPointF(centers[i], headHeight), QPointF(centers[i], bottomTop));
+        }
+        for (size_t i = 0; i < n; ++i) {
+            head(i, 0);
+            head(i, bottomTop);
+        }
+        for (const Activation &a : activations) {
+            painter.setPen(QPen(style.nodeBorder, 1));
+            painter.setBrush(style.nodeFill);
+            const qreal x = centers[a.participant] - 5 + 4 * a.level;
+            painter.drawRect(QRectF(x, a.top, 10, std::max<qreal>(a.bottom - a.top, 6)));
+        }
+
+        for (const Message &m : messages) {
+            const SequenceItem &item = s.items[m.item];
+            const qreal x0 = centers[size_t(item.from)];
+            const qreal x1 = centers[size_t(item.to)];
+            QPen pen(style.line, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+            if (item.dotted)
+                pen.setDashPattern({3, 3});
+            const QString text = toQString(item.text);
+            const QSizeF size = textSize(text, style.font);
+            if (item.from == item.to) {
+                QPainterPath loop(QPointF(x0, m.y));
+                loop.lineTo(x0 + 34, m.y);
+                loop.lineTo(x0 + 34, m.y + 20);
+                loop.lineTo(x0 + (item.arrow == Arrow::None ? 0 : 8), m.y + 20);
+                painter.setPen(pen);
+                painter.setBrush(Qt::NoBrush);
+                painter.drawPath(loop);
+                drawArrow(painter, QPointF(x0, m.y + 20), QPointF(x0 + 34, m.y + 20), item.arrow, style, 1.4);
+                painter.setPen(style.text);
+                drawText(painter, QRectF(x0 + 40, m.y - 2, size.width() + 4, size.height()), text,
+                         Qt::AlignLeft | Qt::AlignTop);
+            } else {
+                const qreal direction = x1 > x0 ? 1 : -1;
+                const qreal end = x1 - direction * (item.arrow == Arrow::Normal ? arrowInset(Arrow::Normal, 1.4) : 0);
+                const qreal start = item.bidirectional ? x0 + direction * arrowInset(Arrow::Normal, 1.4) : x0;
+                painter.setPen(pen);
+                painter.drawLine(QPointF(start, m.y), QPointF(end, m.y));
+                drawArrow(painter, QPointF(x1, m.y), QPointF(x0, m.y), item.arrow, style, 1.4);
+                if (item.bidirectional)
+                    drawArrow(painter, QPointF(x0, m.y), QPointF(x1, m.y), item.arrow, style, 1.4);
+                painter.setPen(style.text);
+                drawText(painter, QRectF(std::min(x0, x1), m.y - size.height() - 3, std::abs(x1 - x0), size.height()), text,
+                         Qt::AlignHCenter | Qt::AlignBottom);
+            }
+            if (s.autonumber) {
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(style.line);
+                painter.drawEllipse(QPointF(x0, m.y), 8, 8);
+                painter.setPen(style.background);
+                QFont small = style.font;
+                small.setPointSizeF(std::max<qreal>(6, style.font.pointSizeF() * 0.75));
+                painter.setFont(small);
+                drawText(painter, QRectF(x0 - 8, m.y - 8, 16, 16), QString::number(m.number));
+                painter.setFont(style.font);
+            }
+        }
+        for (const NoteBox &note : notes) {
+            painter.setPen(QPen(style.noteBorder, 1));
+            painter.setBrush(style.noteFill);
+            painter.drawRect(note.rect);
+            painter.setPen(style.text);
+            drawText(painter, note.rect, toQString(s.items[note.item].text));
+        }
+    };
+    return drawing;
+}
+
+// --- Pie charts ---
+
+QColor sliceColor(const QColor &accent, size_t index, bool dark)
+{
+    const int hue = (std::max(0, accent.hsvHue()) + int(index) * 137) % 360; // the golden angle apart
+    return QColor::fromHsv(hue, dark ? 120 : 140, dark ? 190 : 225);
+}
+
+Drawing drawPie(const Pie &pie, const MermaidRenderer::Style &style)
+{
+    std::vector<PieSlice> slices;
+    double total = 0;
+    for (const PieSlice &s : pie.slices) {
+        if (s.value > 0) {
+            slices.push_back(s);
+            total += s.value;
+        }
+    }
+    std::stable_sort(slices.begin(), slices.end(), [](const PieSlice &a, const PieSlice &b) { return a.value > b.value; });
+    const QFontMetricsF metrics(style.font);
+    const qreal radius = std::max<qreal>(90, metrics.height() * 6);
+    qreal legendWidth = 0;
+    std::vector<QString> legend;
+    for (const PieSlice &s : slices) {
+        QString text = toQString(s.label);
+        if (pie.showData)
+            text += QStringLiteral(" [%1]").arg(QString::number(s.value, 'g', 10));
+        legend.push_back(text);
+        legendWidth = std::max(legendWidth, metrics.horizontalAdvance(text));
+    }
+    const qreal row = metrics.height() + 6;
+    const qreal legendHeight = row * qreal(slices.size());
+    const qreal height = std::max(2 * radius, legendHeight) + 16;
+    Drawing drawing;
+    drawing.size = {8 + 2 * radius + 30 + 18 + legendWidth + 8, height};
+    const bool dark = style.background.lightnessF() < 0.5;
+    drawing.paint = [=](QPainter &painter) {
+        const QPointF center(8 + radius, height / 2);
+        const QRectF box(center.x() - radius, center.y() - radius, 2 * radius, 2 * radius);
+        qreal angle = 90; // twelve o'clock, then clockwise
+        painter.setFont(style.font);
+        std::vector<std::pair<QPointF, QString>> percents;
+        for (size_t i = 0; i < slices.size(); ++i) {
+            const qreal span = -360.0 * slices[i].value / total;
+            painter.setPen(QPen(style.background, 1.5));
+            painter.setBrush(sliceColor(style.accent, i, dark));
+            if (slices.size() == 1)
+                painter.drawEllipse(box);
+            else
+                painter.drawPie(box, int(angle * 16), int(span * 16));
+            const double share = slices[i].value / total;
+            if (share >= 0.03) {
+                const qreal middle = qDegreesToRadians(angle + span / 2);
+                const QPointF at = center + QPointF(std::cos(middle), -std::sin(middle)) * radius * 0.68;
+                percents.emplace_back(at, QString::number(std::round(share * 1000) / 10, 'f', share >= 0.1 ? 0 : 1) + u'%');
+            }
+            angle += span;
+        }
+        painter.setPen(QColor(dark ? Qt::white : Qt::black));
+        for (const auto &[at, text] : percents)
+            drawText(painter, QRectF(at.x() - 30, at.y() - 10, 60, 20), text);
+        const qreal legendX = center.x() + radius + 30;
+        qreal top = (height - legendHeight) / 2;
+        for (size_t i = 0; i < slices.size(); ++i) {
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(sliceColor(style.accent, i, dark));
+            painter.drawRect(QRectF(legendX, top + (row - 12) / 2, 12, 12));
+            painter.setPen(style.text);
+            drawText(painter, QRectF(legendX + 18, top, legendWidth + 4, row), legend[i], Qt::AlignLeft | Qt::AlignVCenter);
+            top += row;
+        }
+    };
+    return drawing;
+}
+
+Drawing drawingFor(const QString &source, const MermaidRenderer::Style &style)
+{
+    const Diagram diagram = parse(source.toStdU16String());
+    if (diagram.type == DiagramType::Unsupported || diagram.isEmpty())
+        return {};
+    Drawing body;
+    switch (diagram.type) {
+    case DiagramType::Flowchart:
+    case DiagramType::State:
+    case DiagramType::Class:
+        body = drawGraph(diagram.graph, style);
+        break;
+    case DiagramType::Sequence:
+        body = drawSequence(diagram.sequence, style);
+        break;
+    case DiagramType::Pie:
+        body = drawPie(diagram.pie, style);
+        break;
+    case DiagramType::Unsupported:
+        return {};
+    }
+    if (!body.isValid() || diagram.title.empty())
+        return body;
+    // The title above.
+    QFont titleFont = boldFont(style.font);
+    titleFont.setPointSizeF(style.font.pointSizeF() * 1.15);
+    const QString title = toQString(diagram.title);
+    const QSizeF titleSize = textSize(title, titleFont);
+    Drawing titled;
+    const qreal titleHeight = titleSize.height() + 10;
+    titled.size = {std::max(body.size.width(), titleSize.width() + 16), body.size.height() + titleHeight};
+    const qreal shift = (titled.size.width() - body.size.width()) / 2;
+    titled.paint = [=](QPainter &painter) {
+        painter.save();
+        painter.setPen(style.text);
+        painter.setFont(titleFont);
+        drawText(painter, QRectF(0, 4, titled.size.width(), titleSize.height()), title);
+        painter.translate(shift, titleHeight);
+        body.paint(painter);
+        painter.restore();
+    };
+    return titled;
+}
+
+QImage paintImage(const Drawing &drawing, qreal scale, qreal devicePixelRatio)
+{
+    const QSize pixels = (drawing.size * scale * devicePixelRatio).toSize().expandedTo(QSize(1, 1));
+    QImage image(pixels, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    image.setDevicePixelRatio(devicePixelRatio);
+    QPainter painter(&image);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setRenderHint(QPainter::TextAntialiasing);
+    painter.scale(scale, scale);
+    drawing.paint(painter);
+    return image;
+}
+
+} // namespace
+
+QString MermaidRenderer::Style::key() const
+{
+    return font.toString() + u'|' + text.name(QColor::HexArgb) + background.name(QColor::HexArgb)
+        + line.name(QColor::HexArgb) + nodeFill.name(QColor::HexArgb) + nodeBorder.name(QColor::HexArgb)
+        + groupFill.name(QColor::HexArgb) + accent.name(QColor::HexArgb);
+}
+
+MermaidRenderer::Style MermaidRenderer::styleFor(const EditorTheme &theme, const QFont &font, const QColor &background)
+{
+    Style style;
+    style.font = font;
+    style.text = theme.text;
+    style.background = background;
+    style.line = EditorTheme::mix(background, theme.text, 0.6);
+    style.accent = theme.accent;
+    style.nodeFill = EditorTheme::mix(background, theme.accent, 0.12);
+    style.nodeBorder = EditorTheme::mix(background, theme.accent, 0.65);
+    style.groupFill = EditorTheme::mix(background, theme.text, 0.04);
+    style.groupBorder = EditorTheme::mix(background, theme.text, 0.3);
+    const bool dark = background.lightnessF() < 0.5;
+    style.noteFill = EditorTheme::mix(background, QColor(0xff, 0xe0, 0x6b), dark ? 0.25 : 0.45);
+    style.noteBorder = EditorTheme::mix(background, QColor(0xc9, 0xa2, 0x27), 0.8);
+    return style;
+}
+
+MermaidRenderer &MermaidRenderer::instance()
+{
+    static MermaidRenderer renderer;
+    return renderer;
+}
+
+bool MermaidRenderer::canDraw(const QString &source)
+{
+    const Diagram diagram = parse(source.toStdU16String());
+    return diagram.type != DiagramType::Unsupported && !diagram.isEmpty();
+}
+
+const QPixmap &MermaidRenderer::render(const QString &source, const Style &style, QSizeF available, qreal devicePixelRatio)
+{
+    const QString key = QString::number(available.width()) + u'x' + QString::number(available.height()) + u'|'
+        + QString::number(devicePixelRatio) + u'|' + style.key() + u'|' + source;
+    if (const auto found = m_cache.constFind(key); found != m_cache.constEnd())
+        return *found;
+    if (m_cache.size() > 200)
+        m_cache.clear();
+    QPixmap pixmap;
+    const Drawing drawing = drawingFor(source, style);
+    if (drawing.isValid()) {
+        qreal scale = 1;
+        if (available.width() > 0)
+            scale = std::min(scale, available.width() / drawing.size.width());
+        if (available.height() > 0)
+            scale = std::min(scale, available.height() / drawing.size.height());
+        pixmap = QPixmap::fromImage(paintImage(drawing, scale, devicePixelRatio));
+    }
+    return *m_cache.insert(key, pixmap);
+}
+
+QImage MermaidRenderer::image(const QString &source, const Style &style, qreal scale)
+{
+    const Drawing drawing = drawingFor(source, style);
+    return drawing.isValid() ? paintImage(drawing, scale, 1) : QImage();
+}

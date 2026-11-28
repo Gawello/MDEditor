@@ -4,6 +4,7 @@
 #include "editor/CodeHighlighter.h"
 #include "spell/SpellChecker.h"
 #include "editor/LivePreviewHighlighter.h"
+#include "editor/MermaidRenderer.h"
 #include "editor/RemoteImages.h"
 #include "format/CodeFormatters.h"
 #include "format/FormatterRegistry.h"
@@ -151,6 +152,10 @@ MarkdownEditor::MarkdownEditor(QWidget *parent)
     });
     m_highlighter->setImageSizeProvider(
         [this](const QString &target, int requestedWidth) { return imageDisplaySize(target, requestedWidth); });
+    m_highlighter->setDiagramSizeProvider([this](const QString &source) {
+        const QPixmap &drawn = diagram(source);
+        return drawn.isNull() ? QSizeF() : drawn.deviceIndependentSize();
+    });
 
     // Image sizes depend on the text column width: re-layout once resizing settles.
     m_imageRelayout = new QTimer(this);
@@ -277,7 +282,8 @@ void MarkdownEditor::paintLineNumbers(QPaintEvent *event)
             const QTextLayout *layout = block.layout();
             qreal ascent = layout && layout->lineCount() > 0 ? layout->lineAt(0).ascent() : fontMetrics().ascent();
             // A line drawn as an image, embed or formula is one tall glyph: its number goes at the top.
-            if (const auto *data = static_cast<const BlockData *>(block.userData()); data && (data->imageShown || data->mathShown))
+            if (const auto *data = static_cast<const BlockData *>(block.userData());
+                data && (data->imageShown || data->mathShown || data->diagramShown))
                 ascent = fontMetrics().ascent() + imageVerticalPadding;
             const qreal baseline = top + (layout ? layout->position().y() : 0) + ascent;
             painter.drawText(QPointF(right - fontMetrics().horizontalAdvance(QString::number(block.blockNumber() + 1)),
@@ -1251,7 +1257,8 @@ void MarkdownEditor::paintEvent(QPaintEvent *event)
             if (r.top() > area.bottom())
                 break;
             const auto *data = static_cast<BlockData *>(block.userData());
-            if (data && block.isVisible() && (isCode(data->info.type) || md::isFrontmatterType(data->info.type))) {
+            if (data && block.isVisible() && !data->diagramShown && !data->inDiagram
+                && (isCode(data->info.type) || md::isFrontmatterType(data->info.type))) {
                 painter.fillRect(QRectF(offset.x() + margin - 6, r.top(), viewport()->width() - 2 * margin + 12,
                                         r.height()),
                                  m_theme.codeBackground);
@@ -1290,6 +1297,7 @@ void MarkdownEditor::paintEvent(QPaintEvent *event)
         paintFolds(painter, block, r);
         paintEntities(painter, block, *data);
         paintMath(painter, block, *data);
+        paintDiagram(painter, block, *data);
 
         switch (info.type) {
         case BlockType::Quote: {
@@ -1365,8 +1373,10 @@ void MarkdownEditor::resizeEvent(QResizeEvent *event)
 {
     QPlainTextEdit::resizeEvent(event);
     updateMargins();
-    if (m_hasImages && m_imageRelayout && viewport()->width() != m_layoutWidth) {
+    if (m_imageRelayout && ((m_hasImages && viewport()->width() != m_layoutWidth)
+                            || (m_hasDiagrams && viewport()->height() != m_layoutHeight))) {
         m_layoutWidth = viewport()->width();
+        m_layoutHeight = viewport()->height();
         m_imageRelayout->start();
     }
 }
@@ -1818,6 +1828,37 @@ void MarkdownEditor::paintMath(QPainter &painter, const QTextBlock &block, const
         const qreal height = first.isValid() ? first.height() : rect.height();
         painter.drawPixmap(QPointF(x, rect.top() + (height - size.height()) / 2), rendered.pixmap);
     }
+}
+
+const QPixmap &MarkdownEditor::diagram(const QString &source) const
+{
+    // Drawn to fit the column, and the window's height: a line taller than the view can't be scrolled through.
+    m_hasImages = true;
+    m_hasDiagrams = true;
+    const qreal column = viewport()->width() - 2 * document()->documentMargin();
+    const qreal height = viewport()->height() - 2 * imageVerticalPadding - 16;
+    return MermaidRenderer::instance().render(source, MermaidRenderer::styleFor(m_theme, font(), palette().base().color()),
+                                              QSizeF(std::max<qreal>(column, 120), std::max<qreal>(height, 160)),
+                                              devicePixelRatioF());
+}
+
+// A ```mermaid fence drawn on its first line, centered in the text column.
+void MarkdownEditor::paintDiagram(QPainter &painter, const QTextBlock &block, const BlockData &data) const
+{
+    if (!data.diagramShown)
+        return;
+    const QPixmap &drawn = diagram(data.diagram);
+    if (drawn.isNull())
+        return;
+    const QRectF rect = blockBoundingGeometry(block).translated(contentOffset());
+    const qreal margin = document()->documentMargin();
+    const qreal column = viewport()->width() - 2 * margin;
+    const QSizeF size = drawn.deviceIndependentSize();
+    const qreal x = contentOffset().x() + margin + std::max<qreal>(0, (column - size.width()) / 2);
+    const QTextLayout *layout = block.layout();
+    const QTextLine first = layout ? layout->lineAt(0) : QTextLine();
+    const qreal height = first.isValid() ? first.height() : rect.height();
+    painter.drawPixmap(QPointF(x, rect.top() + (height - size.height()) / 2), drawn);
 }
 
 QRectF MarkdownEditor::characterRect(const QTextBlock &block, int position) const

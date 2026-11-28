@@ -27,7 +27,7 @@ any text file can be edited, not just Markdown.
 | Tables with rich editing | ✅ | Row/column menus, sort, alignment, Prettify | | |
 | Code blocks with syntax colors | ✅ | ~22 languages | | |
 | Math (`$…$`, `$$…$$`, MathJax) | 🟡 | MicroTeX covers most LaTeX; no MathJax extensions | P3 | M |
-| Mermaid diagrams | ❌ | Needs a renderer (JS engine or native port) | P2 | L |
+| Mermaid diagrams | 🟡 | Native renderer: flowchart, sequence, state, class, pie (also in PDF/HTML export). Missing: gantt, ER, journey, git graph, mindmap, timeline and the rest; click handlers | P2 | L |
 | Callouts (`> [!type]`, foldable `+`/`-`) | ✅ | Missing: icons, nested callouts, custom types | P2 | S |
 | Comments `%%…%%` | ✅ | | | |
 | Footnotes `[^1]` | ✅ | Superscript, hover text, Ctrl+click to definition | | |

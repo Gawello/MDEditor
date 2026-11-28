@@ -24,6 +24,8 @@ add_library(mdcore STATIC
     src/markdown/NoteScan.cpp
     src/markdown/Completion.cpp
     src/markdown/LinkRewrite.cpp
+    src/markdown/Mermaid.cpp
+    src/markdown/MermaidLayout.cpp
     src/markdown/AutoPair.cpp
     src/markdown/Frontmatter.cpp
     src/markdown/TableEdit.cpp
@@ -81,6 +83,7 @@ if(MDEDITOR_BUILD_APP)
         src/editor/LivePreviewHighlighter.cpp src/editor/LivePreviewHighlighter.h
         src/editor/MarkdownEditor.cpp src/editor/MarkdownEditor.h
         src/editor/MathRenderer.cpp src/editor/MathRenderer.h
+        src/editor/MermaidRenderer.cpp src/editor/MermaidRenderer.h
         src/notes/NoteIndex.cpp src/notes/NoteIndex.h
         src/notes/SearchQuery.cpp src/notes/SearchQuery.h
         src/notes/Templates.cpp src/notes/Templates.h

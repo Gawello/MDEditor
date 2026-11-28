@@ -49,6 +49,9 @@ public:
     std::vector<MathGlyph> math; // inline formulas
     QString mathBlock;           // TeX of a display block drawn on this line ($$ ... $$)
     bool mathShown = false;      // the line is laid out to show `mathBlock`
+    QString diagram;             // the first line of a ```mermaid fence: the diagram's source, drawn there
+    bool diagramShown = false;   // the line is laid out to show `diagram`
+    bool inDiagram = false;      // a line of a fence drawn as a diagram (collapsed)
     QString callout;             // the first line of a callout: its type, lower case
     // Folding belongs to the view, not the text: kept across re-highlighting, unlike everything above.
     bool folded = false;
@@ -67,6 +70,8 @@ struct MathMetrics {
     qreal baseline = 0;
 };
 using MathSizeProvider = std::function<MathMetrics(const QString &tex, bool display)>;
+// Size of a drawn Mermaid diagram; an empty size when it can't be drawn (the code stays).
+using DiagramSizeProvider = std::function<QSizeF(const QString &source)>;
 
 // Obsidian's highlight colors: the emoji written after "==" and the color shown.
 const std::vector<std::pair<QString, QColor>> &highlightColors();
@@ -80,6 +85,10 @@ QTextBlock tableEnd(QTextBlock block);    // last block of the table containing 
 QTextBlock mathBlockStart(QTextBlock block);
 QTextBlock mathBlockEnd(QTextBlock block);
 QTextBlock frontmatterEnd(QTextBlock block); // the closing line of the frontmatter `block` is in
+// ```mermaid fences, drawn as diagrams: whether `block` is a line of one, and its first and last lines.
+bool isDiagramBlock(const QTextBlock &block);
+QTextBlock fenceStart(QTextBlock block);
+QTextBlock fenceEnd(QTextBlock block);
 // The first line of the callout `block` belongs to, or an invalid block when it isn't in one.
 QTextBlock calloutStart(QTextBlock block);
 
@@ -103,6 +112,7 @@ public:
 
     void setImageSizeProvider(ImageSizeProvider provider) { m_imageSize = std::move(provider); }
     void setMathSizeProvider(MathSizeProvider provider) { m_mathSize = std::move(provider); }
+    void setDiagramSizeProvider(DiagramSizeProvider provider) { m_diagramSize = std::move(provider); }
     // The cursor's position in the document, so the word being typed isn't marked as misspelled.
     void setCaretProvider(std::function<int()> provider) { m_caret = std::move(provider); }
 
@@ -119,6 +129,8 @@ private:
     void highlightMathBlock(const QString &text, const md::BlockInfo &info, BlockData *data, bool active);
     void showMath(const QString &text, const md::MathRange &math, int offset);
     void highlightFrontmatter(const QString &text, md::BlockType type, bool active);
+    bool highlightDiagramStart(const QString &text, const md::BlockState &inside, BlockData *data, bool active);
+    bool highlightDiagramLine(const QString &text, BlockData *data, bool active);
     void highlightCallout(const QString &text, const md::BlockInfo &info, BlockData *data, bool active);
     QTextCharFormat tallSlot(qreal height) const;
     QTextCharFormat dimmed(QTextCharFormat format) const;
@@ -130,8 +142,9 @@ private:
     QTextDocument *m_document; // also while detached
     ImageSizeProvider m_imageSize;
     MathSizeProvider m_mathSize;
+    DiagramSizeProvider m_diagramSize;
     std::function<int()> m_caret;
     int m_activeBlock = -1;
-    int m_tableFirst = -1; // block range of the table or math block containing the cursor, if any
+    int m_tableFirst = -1; // block range of the table, math block or diagram containing the cursor, if any
     int m_tableLast = -1;
 };
