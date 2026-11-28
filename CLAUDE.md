@@ -126,7 +126,8 @@ src/app/                MainWindow (tabs, menus, status bar, session), Navigatio
                         FindBar (find/replace, highlights via extraSelections), AppSettings, SettingsDialog,
                         Background (runInBackground, runAndWait), ExternalChangeBar, CloudDrive (rclone),
                         CloudDrivePage, FileActions (rename/move/trash/copy/create via runAndWait, copy path,
-                        show in file manager), Bookmarks (AppSettings `bookmarks`),
+                        show in file manager), Bookmarks (AppSettings `bookmarks`: paths,
+                        "heading:<path>\t<text>", "search:<query>"; `Bookmarks::parse`),
                         RecentFiles, TabCloseButton, TablePicker, SymbolPicker + SymbolSets
 docs/                   plugins.md (plugin API), themes.md (theme JSON), obsidian-features.md (Obsidian feature map and
                         roadmap: update its status column when a feature lands), obsidian-ui-inventory.md (every

@@ -41,7 +41,7 @@ The menu is built from groups; which groups appear depends on what's under the m
 | Selection | Search for “…” (opens search with the selected text) | ✅ |
 | Selection | Extract current selection… (to a new note, leaves a link) | ❌ |
 | Cursor in a section | Rename this heading… (updates links to it) | ❌ |
-| Cursor in a section | Bookmark this heading… | ❌ |
+| Cursor in a section | Bookmark this heading… | ✅ Go → Bookmark Heading Under Cursor, outline right-click |
 | Cursor in a section | Extract this heading… (moves the section to a new note) | ❌ |
 | Internal link `[[…]]` | Open in new tab / Open to the right / Open in new window | 🟡 no new window |
 | Internal link | Edit link (dialog for target and display text) | ❌ |
@@ -116,7 +116,7 @@ The menu is built from groups; which groups appear depends on what's under the m
 | Panel | Controls | MDEditor |
 |---|---|---|
 | Search | Match case, regex via `/…/`, settings: Collapse results, Show more context, Explain search terms, sort (as the explorer); operator hints when empty: `path:` `file:` `tag:` `line:` `section:` `[property]` (also `content:`, `block:`, `task:`, `task-todo:`, `task-done:`, `match-case:`, `ignore-case:`, `OR`, `-`, `"…"`); right-click a result: file menu | 🟡 text, match case, regex, tag results |
-| Bookmarks | Bookmark the active tab, New group, Collapse all, filter; bookmarks for files, folders, searches, headings, blocks, graphs; groups | 🟡 files and folders |
+| Bookmarks | Bookmark the active tab, New group, Collapse all, filter; bookmarks for files, folders, searches, headings, blocks, graphs; groups | 🟡 files, folders, headings, searches |
 | Backlinks | Linked mentions, Unlinked mentions (each with a Link button), Collapse results, Show more context, sort, filter | 🟡 no collapse/context/sort/filter |
 | Outgoing links | Links (resolved and unresolved, with headings), Unlinked mentions | 🟡 no unlinked mentions |
 | Outline | Filter, Auto-scroll to current section, Collapse all; drag headings to move sections | 🟡 no filter, no drag |
@@ -219,7 +219,7 @@ out.
 | Search | Search in all files [Ctrl+Shift+F] | ✅ |
 | Quick switcher | [Ctrl+O] | ✅ |
 | Command palette | [Ctrl+P] | ✅ |
-| Bookmarks | Bookmark…, Bookmark all tabs…, heading / block under cursor…, current search…, Remove bookmark for the current file, Show bookmarks | 🟡 file and folder |
+| Bookmarks | Bookmark…, Bookmark all tabs…, heading / block under cursor…, current search…, Remove bookmark for the current file, Show bookmarks | 🟡 Go → Bookmark Current File / Heading Under Cursor / Current Search |
 | Daily notes | Open today's / next / previous daily note | 🟡 today only |
 | Templates | Insert template, Insert current date / time | 🟡 template |
 | Note composer | Extract this heading…, Extract current selection…, Merge current file with another file… | ✅ |

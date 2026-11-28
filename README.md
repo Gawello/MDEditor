@@ -118,8 +118,9 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   rename, move, delete
 - Split view: two panes side by side or one above the other (View → Split Right / Down); the same note can be
   open in both, edits show in both at once; the layout is restored on the next start
-- Bookmarks above the folder tree (right-click → Bookmark on files, folders and tabs; drag to reorder); drag
-  files and folders in the tree to move them, or Move To…
+- Bookmarks above the folder tree (right-click → Bookmark on files, folders and tabs; drag to reorder), also for
+  headings (right-click in the outline, or Go → Bookmark Heading Under Cursor) and searches (the ☆ in the search
+  panel, or Go → Bookmark Current Search); drag files and folders in the tree to move them, or Move To…
 - Files are saved exactly as typed: UTF-8 BOM and CRLF line endings are preserved, writes are atomic
 - Settings (Ctrl+,): theme, editor font and size, line length, indentation, pasted images folder,
   formatting and plugins

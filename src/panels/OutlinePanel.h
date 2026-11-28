@@ -21,6 +21,9 @@ public:
     QTreeWidget *tree() const { return m_tree; }
     void rebuild();
 
+signals:
+    void bookmarkRequested(const QString &heading);
+
 protected:
     void showEvent(QShowEvent *event) override;
 

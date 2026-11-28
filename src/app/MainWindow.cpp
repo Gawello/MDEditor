@@ -172,6 +172,7 @@ MainWindow::MainWindow(QWidget *parent)
     m_sideBar->addPage(tr("Search"), m_search);
     m_sideBar->addPage(tr("Tags"), m_tagPanel);
     m_sideBar->addPage(tr("All Properties"), m_properties);
+    connect(m_outline, &OutlinePanel::bookmarkRequested, this, [this](const QString &heading) { bookmarkHeading(heading); });
     connect(m_properties, &PropertiesPanel::searchRequested, this, [this](const QString &query) {
         m_sideBar->showPage(m_search);
         m_search->focusSearch(query);
@@ -263,6 +264,18 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_folderPanel, &FolderPanel::newNoteRequested, this, &MainWindow::newNote);
     connect(m_folderPanel, &FolderPanel::newFolderRequested, this, &MainWindow::newFolder);
     connect(m_folderPanel, &FolderPanel::rootRequested, this, &MainWindow::openFolder);
+    connect(m_folderPanel, &FolderPanel::headingRequested, this, [this](const QString &path, const QString &heading) {
+        if (!QFileInfo::exists(path)) { // followLink would create it
+            statusBar()->showMessage(tr("%1 no longer exists").arg(QDir::toNativeSeparators(path)), 5000);
+            return;
+        }
+        followLink(currentTab(), path, heading, false, false);
+    });
+    connect(m_folderPanel, &FolderPanel::searchRequested, this, [this](const QString &query) {
+        m_sideBar->show();
+        m_sideBar->showPage(m_search);
+        m_search->focusSearch(query);
+    });
     connect(m_folderPanel, &FolderPanel::moveRequested, this, &MainWindow::movePath);
     connect(m_folderPanel, &FolderPanel::moveManyRequested, this, &MainWindow::moveMany);
     connect(m_folderPanel, &FolderPanel::deleteManyRequested, this, &MainWindow::deleteMany);
@@ -569,6 +582,28 @@ void MainWindow::createMenus()
                            [this, i] { goToTab(i); });
     }
     tabsMenu->addAction(tr("Go to &Last Tab"), QKeySequence(Qt::CTRL | Qt::Key_9), this, [this] { goToTab(-1); });
+    // Obsidian's bookmark commands; they show in the folder panel's Bookmarks list.
+    go->addSeparator();
+    go->addAction(tr("Bookmark &Current File"), this, [this] {
+        if (!currentTab()->isUntitled())
+            Bookmarks::toggle(currentTab()->filePath());
+    });
+    go->addAction(tr("Bookmark &Heading Under Cursor"), this, [this] {
+        const QString heading = headingAtCursor();
+        if (heading.isEmpty())
+            statusBar()->showMessage(tr("The cursor is in no section with a heading"), 5000);
+        else
+            bookmarkHeading(heading);
+    });
+    go->addAction(tr("Bookmark Current &Search"), this, [this] {
+        const QString query = m_search->text().trimmed();
+        if (query.isEmpty()) {
+            statusBar()->showMessage(tr("Nothing searched yet"), 5000);
+            return;
+        }
+        Bookmarks::add(Bookmarks::searchKey(query));
+        statusBar()->showMessage(tr("Bookmarked the search “%1”").arg(query), 5000);
+    });
     updateHistoryActions();
 
     m_pluginsMenu = menuBar()->addMenu(tr("&Plugins"));
@@ -681,6 +716,33 @@ void MainWindow::reopenClosedTab()
         break;
     }
     m_reopenAction->setEnabled(!m_closedTabs.isEmpty());
+}
+
+QString MainWindow::headingAtCursor() const
+{
+    MarkdownEditor *editor = markdownEditor();
+    if (!editor)
+        return {};
+    const QString text = editor->document()->toPlainText(); // '\n' between lines
+    const int line = editor->textCursor().blockNumber();
+    QString found;
+    for (const md::Heading &heading : md::scanNote(toView(text)).headings) {
+        if (heading.line > line)
+            break;
+        found = QString::fromStdU16String(heading.text);
+    }
+    return found;
+}
+
+void MainWindow::bookmarkHeading(const QString &heading)
+{
+    EditorTab *tab = currentTab();
+    if (!tab || tab->isUntitled()) {
+        statusBar()->showMessage(tr("Save the note first to bookmark its headings"), 5000);
+        return;
+    }
+    Bookmarks::add(Bookmarks::headingKey(tab->filePath(), heading));
+    statusBar()->showMessage(tr("Bookmarked “%1”").arg(heading), 5000);
 }
 
 void MainWindow::goToTab(int index)

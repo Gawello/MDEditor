@@ -2,9 +2,25 @@
 
 #include <QStringList>
 
-// Files and folders the user bookmarked, in the user's order, persisted in AppSettings (`bookmarks`), whose
-// changed() signal tells the folder panel to refresh.
+// Files, folders, headings and searches the user bookmarked, in the user's order, persisted in AppSettings
+// (`bookmarks`), whose changed() signal tells the folder panel to refresh. Each is one string: an absolute path,
+// "heading:<path>\t<heading text>" or "search:<query>" (no absolute path starts like these).
 namespace Bookmarks {
+
+enum class Kind { Path, Heading, Search };
+struct Entry {
+    Kind kind = Kind::Path;
+    QString path;    // Path and Heading
+    QString heading; // Heading: as shown, without the '#' markers
+    QString query;   // Search
+};
+Entry parse(const QString &bookmark);
+QString headingKey(const QString &path, const QString &heading);
+QString searchKey(const QString &query);
+// What the bookmarks list shows.
+QString title(const Entry &entry);
+
+// These take any bookmark string; paths compare as paths.
 
 QStringList list();
 bool contains(const QString &path);

@@ -127,7 +127,7 @@ any text file can be edited, not just Markdown.
 | Explain search, sort results, more context, copy results | ❌ | | P3 | S |
 | Navigation history: Back / Forward (Alt+←/→) | ✅ | Window-wide, across tabs and panes; mouse side buttons | | |
 | Bookmarks: files and folders | ✅ | | | |
-| Bookmarks: searches, headings, graphs, groups | ❌ | | P3 | M |
+| Bookmarks: searches, headings, graphs, groups | 🟡 | Headings (outline right-click, Go menu) and searches (☆ in the search panel, Go menu); no graphs or groups | P3 | M |
 | Outline (table of contents, auto-scroll to the current section) | ✅ | | | |
 | Outline: filter, collapse all, drag a heading to move its section | ❌ | | P3 | M |
 | Tags pane: sort by name / frequency, nested or flat, filter | 🟡 | Sorted list with counts | P3 | S |

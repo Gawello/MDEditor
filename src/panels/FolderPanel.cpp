@@ -225,11 +225,15 @@ FolderPanel::FolderPanel(QWidget *parent)
     m_bookmarks->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     connect(m_bookmarks, &QWidget::customContextMenuRequested, this, &FolderPanel::showBookmarkMenu);
     connect(m_bookmarks, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
-        const QString path = item->data(Qt::UserRole).toString();
-        if (QFileInfo(path).isDir())
-            emit rootRequested(path);
+        const Bookmarks::Entry entry = Bookmarks::parse(item->data(Qt::UserRole).toString());
+        if (entry.kind == Bookmarks::Kind::Search)
+            emit searchRequested(entry.query);
+        else if (entry.kind == Bookmarks::Kind::Heading)
+            emit headingRequested(entry.path, entry.heading);
+        else if (QFileInfo(entry.path).isDir())
+            emit rootRequested(entry.path);
         else
-            emit fileActivated(path);
+            emit fileActivated(entry.path);
     });
     connect(m_bookmarks->model(), &QAbstractItemModel::rowsMoved, this, [this] {
         QStringList order;
@@ -350,14 +354,18 @@ QStringList FolderPanel::selectedPaths() const
 void FolderPanel::refreshBookmarks()
 {
     m_bookmarks->clear();
-    for (const QString &path : Bookmarks::list()) {
-        const QFileInfo info(path);
-        QString name = info.fileName().isEmpty() ? path : info.fileName();
-        name.chop(NotesModel::hiddenSuffix(name).size());
+    for (const QString &bookmark : Bookmarks::list()) {
+        const Bookmarks::Entry entry = Bookmarks::parse(bookmark);
+        QString name = Bookmarks::title(entry);
+        if (entry.kind == Bookmarks::Kind::Path) {
+            const QFileInfo info(entry.path);
+            name = info.fileName().isEmpty() ? entry.path : info.fileName();
+            name.chop(NotesModel::hiddenSuffix(name).size());
+        }
         // No stat here: a bookmark on a disconnected network drive must not hang the window.
         auto *item = new QListWidgetItem(name, m_bookmarks);
-        item->setData(Qt::UserRole, path);
-        item->setToolTip(QDir::toNativeSeparators(path));
+        item->setData(Qt::UserRole, bookmark);
+        item->setToolTip(entry.kind == Bookmarks::Kind::Search ? entry.query : QDir::toNativeSeparators(entry.path));
     }
     const bool any = m_bookmarks->count() > 0;
     m_bookmarksTitle->setVisible(any);
@@ -371,12 +379,15 @@ void FolderPanel::showBookmarkMenu(const QPoint &pos)
     QListWidgetItem *item = m_bookmarks->itemAt(pos);
     if (!item)
         return;
-    const QString path = item->data(Qt::UserRole).toString();
+    const QString bookmark = item->data(Qt::UserRole).toString();
+    const QString path = Bookmarks::parse(bookmark).path;
     QMenu menu(this);
-    menu.addAction(tr("&Remove Bookmark"), this, [path] { Bookmarks::remove(path); });
-    menu.addSeparator();
-    menu.addAction(FileActions::showInFileManagerLabel(), this, [path] { FileActions::showInFileManager(path); });
-    FileActions::addCopyPathMenu(menu.addMenu(tr("Copy &Path")), path, m_root);
+    menu.addAction(tr("&Remove Bookmark"), this, [bookmark] { Bookmarks::remove(bookmark); });
+    if (!path.isEmpty()) {
+        menu.addSeparator();
+        menu.addAction(FileActions::showInFileManagerLabel(), this, [path] { FileActions::showInFileManager(path); });
+        FileActions::addCopyPathMenu(menu.addMenu(tr("Copy &Path")), path, m_root);
+    }
     menu.exec(m_bookmarks->viewport()->mapToGlobal(pos));
 }
 

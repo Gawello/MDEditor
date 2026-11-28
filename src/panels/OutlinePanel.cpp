@@ -6,6 +6,7 @@
 
 #include <QHeaderView>
 #include <QLabel>
+#include <QMenu>
 #include <QTextBlock>
 #include <QTimer>
 #include <QTreeWidget>
@@ -13,6 +14,7 @@
 
 namespace {
 constexpr int lineRole = Qt::UserRole;
+constexpr int headingRole = Qt::UserRole + 1; // the heading's text, empty for an empty heading
 }
 
 OutlinePanel::OutlinePanel(QWidget *parent)
@@ -46,6 +48,17 @@ OutlinePanel::OutlinePanel(QWidget *parent)
         m_editor->setTextCursor(cursor);
         m_editor->centerCursor();
         m_editor->setFocus();
+    });
+    // Right-click a heading: bookmark it (the window knows the file).
+    m_tree->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_tree, &QWidget::customContextMenuRequested, this, [this](const QPoint &pos) {
+        QTreeWidgetItem *item = m_tree->itemAt(pos);
+        const QString heading = item ? item->data(0, headingRole).toString() : QString();
+        if (heading.isEmpty())
+            return;
+        QMenu menu(this);
+        menu.addAction(tr("&Bookmark Heading"), this, [this, heading] { emit bookmarkRequested(heading); });
+        menu.exec(m_tree->viewport()->mapToGlobal(pos));
     });
     rebuild();
 }
@@ -87,6 +100,7 @@ void OutlinePanel::rebuild()
             item->setText(0, title.isEmpty() ? tr("(untitled)") : title);
             item->setToolTip(0, item->text(0));
             item->setData(0, lineRole, heading.line);
+            item->setData(0, headingRole, title);
             stack.append({heading.level, item});
         }
         m_tree->expandAll();

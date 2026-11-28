@@ -53,6 +53,8 @@ public:
     // An explicit close: a pinned tab closes too (Ctrl+W and middle click leave pinned tabs alone).
     bool closeTab(EditorTab *tab);
     void setPinned(EditorTab *tab, bool pinned);
+    QString headingAtCursor() const; // the heading of the section the cursor is in, empty if none
+    void bookmarkHeading(const QString &heading); // of the current note
     // Closes the unpinned tabs of `pane` for which `which(tab)` is true, asking about unsaved changes; stops on Cancel.
     void closeTabs(QTabWidget *pane, const std::function<bool(EditorTab *)> &which);
 

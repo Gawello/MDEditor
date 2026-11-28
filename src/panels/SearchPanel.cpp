@@ -1,6 +1,8 @@
 #include "panels/SearchPanel.h"
 
+#include "app/AppSettings.h"
 #include "app/Background.h"
+#include "app/Bookmarks.h"
 #include "editor/MarkdownEditor.h"
 #include "notes/NoteIndex.h"
 #include "notes/SearchQuery.h"
@@ -65,6 +67,21 @@ SearchPanel::SearchPanel(NoteIndex *index, QWidget *parent)
     options->addWidget(m_case);
     options->addWidget(m_regex);
     options->addStretch();
+    // Obsidian's "Bookmark current search": the star shows whether this query is bookmarked.
+    m_bookmark = new QToolButton(this);
+    m_bookmark->setObjectName(QStringLiteral("bookmarkSearch"));
+    m_bookmark->setAutoRaise(true);
+    options->addWidget(m_bookmark);
+    connect(m_bookmark, &QToolButton::clicked, this, [this] {
+        if (!text().trimmed().isEmpty())
+            Bookmarks::toggle(Bookmarks::searchKey(text().trimmed()));
+    });
+    connect(m_field, &QLineEdit::textChanged, this, &SearchPanel::updateBookmark);
+    connect(&AppSettings::instance(), &AppSettings::changed, this, [this](const QString &key) {
+        if (key == QLatin1String(AppSettings::bookmarksKey))
+            updateBookmark();
+    });
+    updateBookmark();
     m_scopeRow = new QWidget(this);
     m_scopeLabel = new QLabel(m_scopeRow);
     m_scopeLabel->setForegroundRole(QPalette::PlaceholderText);
@@ -218,6 +235,20 @@ QList<SearchPanel::FileMatches> SearchPanel::run(const QStringList &files, const
             results << found;
     }
     return results;
+}
+
+QString SearchPanel::text() const
+{
+    return m_field->text();
+}
+
+void SearchPanel::updateBookmark()
+{
+    const QString query = text().trimmed();
+    const bool marked = !query.isEmpty() && Bookmarks::contains(Bookmarks::searchKey(query));
+    m_bookmark->setEnabled(!query.isEmpty());
+    m_bookmark->setText(marked ? QStringLiteral("★") : QStringLiteral("☆"));
+    m_bookmark->setToolTip(marked ? tr("Remove the bookmark for this search") : tr("Bookmark this search"));
 }
 
 void SearchPanel::search()

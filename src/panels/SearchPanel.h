@@ -11,6 +11,7 @@ class NoteIndex;
 class QCheckBox;
 class QLabel;
 class QLineEdit;
+class QToolButton;
 class QTreeWidget;
 
 // Search in the open folder (Ctrl+Shift+F): every text file, in the background, results grouped by file.
@@ -45,6 +46,7 @@ public:
     QString scope() const { return m_scope; }
     void showTag(const QString &tag);
     void search();
+    QString text() const; // the query as typed
     bool searching() const { return m_watcher.isRunning(); }
     QTreeWidget *results() const { return m_results; }
 
@@ -57,6 +59,7 @@ signals:
 
 private:
     void showResults(const QList<FileMatches> &results, bool truncated);
+    void updateBookmark();
 
     NoteIndex *m_index;
     QString m_scope;
@@ -65,6 +68,7 @@ private:
     QLineEdit *m_field;
     QCheckBox *m_case;
     QCheckBox *m_regex;
+    QToolButton *m_bookmark;
     QLabel *m_status;
     QTreeWidget *m_results;
     QFutureWatcher<QList<FileMatches>> m_watcher;

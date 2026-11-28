@@ -5,18 +5,23 @@
 #include "app/MainWindow.h"
 #include "document/Document.h"
 #include "editor/MarkdownEditor.h"
+#include "panels/FolderPanel.h"
+#include "panels/SearchPanel.h"
 
 #include <QAction>
 #include <QDir>
 #include <QApplication>
 #include <QFile>
 #include <QKeyEvent>
+#include <QListWidget>
 #include <QMap>
 #include <QMenuBar>
 #include <QMenu>
+#include <QSettings>
 #include <QTemporaryDir>
 #include <QTextBlock>
 #include <QTextLayout>
+#include <QToolButton>
 
 #include <iostream>
 #include <memory>
@@ -267,6 +272,104 @@ TEST_CASE(bookmarks_follow_moves_and_deletes)
     CHECK(Bookmarks::list() == QStringList{at(QStringLiteral("a.md"))});
     Bookmarks::toggle(at(QStringLiteral("a.md")));
     CHECK(Bookmarks::list().isEmpty());
+}
+
+TEST_CASE(bookmarks_of_headings_and_searches)
+{
+    const QString base = QDir::cleanPath(QDir::temp().absoluteFilePath(QStringLiteral("notes")));
+    const QString note = base + QStringLiteral("/sub/a.md");
+    Bookmarks::setOrder({});
+    const QString heading = Bookmarks::headingKey(note, QStringLiteral("Plan # 2"));
+    const QString search = Bookmarks::searchKey(QStringLiteral("tag:#x OR \"y z\""));
+    Bookmarks::add(note);
+    Bookmarks::add(heading);
+    Bookmarks::add(search);
+    Bookmarks::add(heading); // once only
+    CHECK(Bookmarks::list() == (QStringList{note, heading, search}));
+
+    const Bookmarks::Entry entry = Bookmarks::parse(heading);
+    CHECK(entry.kind == Bookmarks::Kind::Heading && entry.path == note && entry.heading == QStringLiteral("Plan # 2"));
+    CHECK(Bookmarks::title(entry) == QStringLiteral("a › Plan # 2"));
+    CHECK(Bookmarks::parse(search).kind == Bookmarks::Kind::Search);
+    CHECK(Bookmarks::parse(search).query == QStringLiteral("tag:#x OR \"y z\""));
+    CHECK(Bookmarks::parse(note).kind == Bookmarks::Kind::Path);
+    // The file and its heading are separate bookmarks.
+    Bookmarks::remove(note);
+    CHECK(Bookmarks::contains(heading) && !Bookmarks::contains(note));
+
+    // A heading follows its note; a search has no file to follow.
+    Bookmarks::moved(base + QStringLiteral("/sub"), base + QStringLiteral("/other"));
+    const QString moved = Bookmarks::headingKey(base + QStringLiteral("/other/a.md"), QStringLiteral("Plan # 2"));
+    CHECK(Bookmarks::list() == (QStringList{moved, search}));
+    Bookmarks::removed(base + QStringLiteral("/other/a.md"));
+    CHECK(Bookmarks::list() == QStringList{search});
+    Bookmarks::toggle(search);
+    CHECK(Bookmarks::list().isEmpty());
+}
+
+TEST_CASE(bookmarks_of_headings_and_searches_from_the_window)
+{
+    QTemporaryDir dir;
+    const QString a = dir.filePath(QStringLiteral("a.md"));
+    const QString b = dir.filePath(QStringLiteral("b.md"));
+    writeFile(a, "# Top\n\nintro\n\n## Second part\n\ntext here\nmore\n");
+    writeFile(b, "# B\n");
+    Bookmarks::setOrder({});
+    QSettings().remove(QStringLiteral("session"));
+    QSettings().remove(QStringLiteral("window"));
+    MainWindow window;
+    window.show();
+    CHECK(window.openFile(a));
+    const auto action = [&](const QString &text) {
+        for (QAction *candidate : window.findChildren<QAction *>()) {
+            if (plain(candidate->text()) == text)
+                return candidate;
+        }
+        return static_cast<QAction *>(nullptr);
+    };
+    const auto current = [&] {
+        for (EditorTab *tab : window.findChildren<EditorTab *>()) {
+            if (tab->isVisible())
+                return tab;
+        }
+        return static_cast<EditorTab *>(nullptr);
+    };
+    putCursor(*current()->editor(), 6, 2); // "text here"
+    action(QStringLiteral("Bookmark Heading Under Cursor"))->trigger();
+    CHECK(Bookmarks::list() == QStringList{Bookmarks::headingKey(a, QStringLiteral("Second part"))});
+    putCursor(*current()->editor(), 0, 0);
+    action(QStringLiteral("Bookmark Heading Under Cursor"))->trigger();
+    CHECK(Bookmarks::list().size() == 2);
+
+    // The search panel's star bookmarks the query as typed.
+    auto *search = window.findChild<SearchPanel *>();
+    search->focusSearch(QStringLiteral("text"));
+    auto *star = search->findChild<QToolButton *>(QStringLiteral("bookmarkSearch"));
+    CHECK(star && star->isEnabled() && star->text() == QStringLiteral("☆"));
+    star->click();
+    CHECK(Bookmarks::contains(Bookmarks::searchKey(QStringLiteral("text"))) && star->text() == QStringLiteral("★"));
+
+    // Clicking them in the folder panel: the note at the heading, the search run again.
+    CHECK(window.openFile(b));
+    auto *list = window.findChild<FolderPanel *>()->findChild<QListWidget *>();
+    CHECK(list && list->count() == 3);
+    CHECK(list->item(0)->text() == QStringLiteral("a › Second part"));
+    CHECK(list->item(2)->text() == QStringLiteral("Search: text"));
+    emit list->itemClicked(list->item(0));
+    CHECK(current()->filePath() == a && current()->editor()->textCursor().blockNumber() == 4);
+    search->focusSearch(QStringLiteral("other"));
+    emit list->itemClicked(list->item(2));
+    CHECK(search->text() == QStringLiteral("text"));
+
+    // A heading bookmark of a deleted note opens nothing (following a link would create it).
+    const QString gone = dir.filePath(QStringLiteral("gone.md"));
+    Bookmarks::add(Bookmarks::headingKey(gone, QStringLiteral("X")));
+    emit list->itemClicked(list->item(3));
+    CHECK(!QFile::exists(gone));
+    Bookmarks::setOrder({});
+    for (EditorTab *tab : window.findChildren<EditorTab *>())
+        tab->editor()->document()->setModified(false);
+    window.close();
 }
 
 TEST_CASE(file_actions_move_into_another_folder)
