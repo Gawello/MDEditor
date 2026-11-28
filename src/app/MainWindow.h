@@ -12,6 +12,7 @@
 #include <optional>
 
 class EditorTab;
+class PopoutWindow;
 class FolderPanel;
 class MarkdownEditor;
 class QMenu;
@@ -64,6 +65,10 @@ public:
     // Closes the unpinned tabs of `pane` for which `which(tab)` is true, asking about unsaved changes; stops on Cancel.
     void closeTabs(QTabWidget *pane, const std::function<bool(EditorTab *)> &which);
     void moveToPane(EditorTab *tab, QTabWidget *target);
+    // Pop-out windows: a pane of its own in a new window.
+    void moveToNewWindow(EditorTab *tab);
+    void openInNewWindow(EditorTab *tab); // another view of the same file
+    QList<PopoutWindow *> popouts() const;
 
 protected:
     void changeEvent(QEvent *event) override;
@@ -139,6 +144,7 @@ private:
     struct Layout {
         QList<QStringList> panes, pinned; // the files of each pane, in m_panes order
         QVariantMap tree;                 // how the panes are split: see paneTree
+        QVariantList windows;             // pop-outs: {"pane": index, "geometry": bytes}
         int currentPane = 0;
         QByteArray splitter;
         QString current, folder, sidePage;
@@ -153,6 +159,9 @@ private:
     QVariantMap paneTree(QSplitter *splitter) const;
     void arrangePanes(const QVariantMap &tree, QSplitter *splitter, const QList<QTabWidget *> &panes);
     void insertPane(QTabWidget *pane, QTabWidget *next, Qt::Orientation orientation);
+    QTabWidget *createPopout(const QByteArray &geometry = {});
+    PopoutWindow *popoutOf(QTabWidget *pane) const; // null for a pane in this window
+    bool closePopout(PopoutWindow *window);         // closes its tabs, asking about unsaved changes
     void populateWorkspacesMenu();
     QMenu *m_workspacesMenu = nullptr;
     QString m_workspace; // the last one saved or opened

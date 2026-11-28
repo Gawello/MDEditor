@@ -16,6 +16,7 @@
 #include "app/TabCloseButton.h"
 #include "app/TablePicker.h"
 #include "app/PaletteDialog.h"
+#include "app/PopoutWindow.h"
 #include "app/UpdateController.h"
 #include "document/Encodings.h"
 #include "editor/EditorTheme.h"
@@ -552,6 +553,13 @@ void MainWindow::createMenus()
     view->addSeparator();
     view->addAction(tr("Split &Right"), this, [this] { splitTab(currentTab(), Qt::Horizontal); });
     view->addAction(tr("Split &Down"), this, [this] { splitTab(currentTab(), Qt::Vertical); });
+    // Full names: the command palette lists them without their menu.
+    view->addAction(tr("Move Tab to New Window"), this, [this] {
+        QMetaObject::invokeMethod(this, [this] { moveToNewWindow(currentTab()); }, Qt::QueuedConnection);
+    });
+    view->addAction(tr("Open Tab in New Window"), this, [this] {
+        QMetaObject::invokeMethod(this, [this] { openInNewWindow(currentTab()); }, Qt::QueuedConnection);
+    });
     view->addSeparator();
     view->addAction(tr("&Toggle Fold"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_BracketLeft), this, [this] {
         if (MarkdownEditor *editor = markdownEditor())
@@ -1013,14 +1021,23 @@ void MainWindow::restoreSession(const QStringList &files)
 void MainWindow::openTabs(const Layout &layout)
 {
     // The panes first, arranged as they were; each starts with an empty tab that its first file reuses.
+    QMap<int, QByteArray> windows; // pane index -> pop-out geometry
+    for (const QVariant &window : layout.windows) {
+        const QVariantMap map = window.toMap();
+        if (const int index = map.value(QStringLiteral("pane")).toInt(); index > 0)
+            windows.insert(index, map.value(QStringLiteral("geometry")).toByteArray());
+    }
     QList<QTabWidget *> panes{m_panes.front()};
+    QList<QTabWidget *> here{m_panes.front()}; // in this window: null for pop-outs
     while (panes.size() < layout.panes.size()) {
-        QTabWidget *pane = createPane();
+        const int index = int(panes.size());
+        QTabWidget *pane = windows.contains(index) ? createPopout(windows.value(index)) : createPane();
         addTab(pane);
         panes << pane;
+        here << (windows.contains(index) ? nullptr : pane);
     }
     if (panes.size() > 1) {
-        arrangePanes(layout.tree, m_paneSplitter, panes);
+        arrangePanes(layout.tree, m_paneSplitter, here);
         m_panes = panes;
     }
 
@@ -1159,6 +1176,8 @@ void MainWindow::closeEvent(QCloseEvent *event)
         if (it.key() != u"folderPanel" && it.key() != u"sideBar" && it.key() != u"sidePage" && it.key() != u"splitter")
             settings.setValue(QStringLiteral("session/") + it.key(), it.value()); // those four are window/ keys
     }
+    for (PopoutWindow *window : popouts())
+        window->hide();
     event->accept();
 }
 
@@ -1180,6 +1199,10 @@ MainWindow::Layout MainWindow::captureLayout() const
     }
     layout.panes.front() << m_pendingFiles; // the drive didn't connect: keep them for the next time
     layout.tree = paneTree(m_paneSplitter);
+    for (PopoutWindow *window : popouts()) {
+        layout.windows << QVariantMap{{QStringLiteral("pane"), int(m_panes.indexOf(window->pane()))},
+                                      {QStringLiteral("geometry"), window->saveGeometry()}};
+    }
     layout.current = currentTab()->filePath();
     layout.currentPane = int(m_panes.indexOf(m_tabs));
     layout.folder = m_pendingFolder.isEmpty() ? m_folderPanel->rootPath() : m_pendingFolder;
@@ -1201,6 +1224,7 @@ QVariantMap MainWindow::Layout::toMap() const
         pinnedList << files;
     return {{QStringLiteral("panes"), paneList},           {QStringLiteral("pinnedPanes"), pinnedList},
             {QStringLiteral("paneTree"), tree},            {QStringLiteral("currentPane"), currentPane},
+            {QStringLiteral("windows"), windows},
             {QStringLiteral("files"), panes.value(0)}, // read by older versions
             {QStringLiteral("current"), current},          {QStringLiteral("folder"), folder},
             {QStringLiteral("splitter"), splitter},        {QStringLiteral("folderPanel"), folderPanel},
@@ -1216,6 +1240,7 @@ MainWindow::Layout MainWindow::Layout::fromMap(const QVariantMap &map)
         for (const QVariant &files : map.value(QStringLiteral("pinnedPanes")).toList())
             layout.pinned << files.toStringList();
         layout.tree = map.value(QStringLiteral("paneTree")).toMap();
+        layout.windows = map.value(QStringLiteral("windows")).toList();
         layout.currentPane = map.value(QStringLiteral("currentPane")).toInt();
     } else { // saved by a version with at most two panes
         layout.panes << map.value(QStringLiteral("files")).toStringList();
@@ -1420,6 +1445,10 @@ void MainWindow::activate(EditorTab *tab)
         return;
     setCurrentPane(pane);
     pane->setCurrentWidget(tab);
+    if (QWidget *window = pane->window(); window != this && window->isVisible() && !window->isActiveWindow()) {
+        window->raise();
+        window->activateWindow();
+    }
     tab->setFocus();
 }
 
@@ -1472,7 +1501,7 @@ void MainWindow::arrangePanes(const QVariantMap &tree, QSplitter *splitter, cons
     };
     place(tree, splitter);
     for (QTabWidget *pane : panes) {
-        if (!placed.contains(pane))
+        if (pane && !placed.contains(pane))
             splitter->addWidget(pane);
     }
 }
@@ -1513,6 +1542,86 @@ QTabWidget *MainWindow::createPane()
     m_panes << pane; // the caller puts it in place (insertPane)
     pane->setStyleSheet(m_panes.front()->styleSheet()); // styled like the first
     return pane;
+}
+
+QTabWidget *MainWindow::createPopout(const QByteArray &geometry)
+{
+    QTabWidget *pane = createPane();
+    auto *window = new PopoutWindow(pane, this);
+    // The menu commands' shortcuts work in there too: a window shortcut fires in every window its action is in.
+    std::function<void(QMenu *)> collect = [&](QMenu *menu) {
+        for (QAction *action : menu->actions()) {
+            if (action->menu())
+                collect(action->menu());
+            else if (!action->isSeparator() && !action->shortcuts().isEmpty())
+                window->addAction(action);
+        }
+    };
+    for (QAction *top : menuBar()->actions()) {
+        if (top->menu() && top->menu() != m_pluginsMenu)
+            collect(top->menu());
+    }
+    const QPointer<PopoutWindow> guard(window);
+    connect(window, &PopoutWindow::closeRequested, this, [this, guard] {
+        QMetaObject::invokeMethod(this, [this, guard] {
+            if (guard)
+                closePopout(guard);
+        }, Qt::QueuedConnection);
+    });
+    connect(pane, &QTabWidget::currentChanged, window, [window, pane] {
+        if (auto *tab = qobject_cast<EditorTab *>(pane->currentWidget()))
+            window->setWindowTitle(QStringLiteral("%1 - MDEditor").arg(tab->displayName()));
+    });
+    if (geometry.isEmpty() || !window->restoreGeometry(geometry))
+        window->move(pos() + QPoint(60, 60));
+    window->show();
+    return pane;
+}
+
+PopoutWindow *MainWindow::popoutOf(QTabWidget *pane) const
+{
+    return pane ? qobject_cast<PopoutWindow *>(pane->window()) : nullptr;
+}
+
+QList<PopoutWindow *> MainWindow::popouts() const
+{
+    QList<PopoutWindow *> windows;
+    for (QTabWidget *pane : m_panes) {
+        if (PopoutWindow *window = popoutOf(pane))
+            windows << window;
+    }
+    return windows;
+}
+
+bool MainWindow::closePopout(PopoutWindow *window)
+{
+    QTabWidget *pane = window->pane();
+    while (pane->count() > 0) {
+        if (!closeTab(qobject_cast<EditorTab *>(pane->widget(0)))) // Cancel keeps the rest
+            return false;
+    }
+    return true;
+}
+
+void MainWindow::moveToNewWindow(EditorTab *tab)
+{
+    if (!paneOf(tab))
+        return;
+    QTabWidget *pane = createPopout();
+    moveToPane(tab, pane);
+    activate(tab);
+}
+
+void MainWindow::openInNewWindow(EditorTab *tab)
+{
+    if (!paneOf(tab))
+        return;
+    QTabWidget *pane = createPopout();
+    EditorTab *copy = addTab(pane);
+    if (!tab->isUntitled())
+        tab->openTwin(copy);
+    updateTabTitle(copy);
+    activate(copy);
 }
 
 // Puts `pane` beside `next`: in its splitter when that runs the same way, else in a new one in its place.
@@ -1597,7 +1706,20 @@ void MainWindow::removePaneIfEmpty(QTabWidget *pane)
 {
     if (!pane || pane->count() > 0)
         return;
-    if (m_panes.size() == 1) {
+    if (PopoutWindow *window = popoutOf(pane)) { // a pop-out goes with its last tab
+        m_panes.removeOne(pane);
+        if (m_tabs == pane)
+            m_tabs = nullptr;
+        setCurrentPane(m_panes.front());
+        window->hide();
+        window->deleteLater();
+        activateWindow();
+        if (EditorTab *tab = currentTab())
+            tab->setFocus();
+        return;
+    }
+    const auto here = [this](QTabWidget *candidate) { return !popoutOf(candidate); };
+    if (std::count_if(m_panes.cbegin(), m_panes.cend(), here) == 1) { // the last pane of this window stays
         addTab(pane);
         return;
     }
@@ -1605,7 +1727,10 @@ void MainWindow::removePaneIfEmpty(QTabWidget *pane)
     m_panes.removeOne(pane);
     if (m_tabs == pane)
         m_tabs = nullptr;
-    setCurrentPane(m_panes.value(std::max<qsizetype>(0, index - 1)));
+    QTabWidget *next = m_panes.value(std::max<qsizetype>(0, index - 1));
+    setCurrentPane(popoutOf(next) ? m_panes.front() : next);
+    // This window's panes come first (the first one holds the corner buttons), pop-outs after them.
+    std::stable_partition(m_panes.begin(), m_panes.end(), here);
     if (QWidget *corner = pane->cornerWidget(Qt::TopRightCorner)) {
         // The table and symbol buttons live in the first pane; keep them when it closes.
         corner->setParent(m_panes.front());
@@ -1920,6 +2045,8 @@ void MainWindow::updateTabTitle(EditorTab *tab)
     if (auto *button = qobject_cast<TabCloseButton *>(pane->tabBar()->tabButton(index, QTabBar::RightSide)))
         button->setModified(tab->isModified());
     pane->setTabToolTip(index, tab->isUntitled() ? QString() : QDir::toNativeSeparators(tab->filePath()));
+    if (PopoutWindow *window = popoutOf(pane); window && pane->currentWidget() == tab)
+        window->setWindowTitle(QStringLiteral("%1 - MDEditor").arg(tab->displayName()));
 }
 
 void MainWindow::updateWindowTitle()
@@ -2819,7 +2946,16 @@ void MainWindow::showTabMenu(QTabWidget *pane, const QPoint &pos)
             if (guard)
                 moveToOtherPane(guard);
         }));
-    } else if (m_panes.size() > 2) {
+    }
+    menu.addAction(tr("Mo&ve to New Window"), this, later([this, guard] {
+        if (guard)
+            moveToNewWindow(guard);
+    }));
+    menu.addAction(tr("Open in New Window"), this, later([this, guard] {
+        if (guard)
+            openInNewWindow(guard);
+    }));
+    if (m_panes.size() > 2) {
         QMenu *move = menu.addMenu(tr("Move to Pan&e"));
         for (qsizetype i = 0; i < m_panes.size(); ++i) {
             QPointer<QTabWidget> target = m_panes[i];

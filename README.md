@@ -118,7 +118,8 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   preview, copy path, reveal in the folder panel, show in the file manager, open in the default app, bookmark,
   rename, move, delete
 - Split view: any number of panes side by side and one above the other (View → Split Right / Down, also within a
-  split); the same note can be open in several, edits show in all at once; the layout is restored on the next start
+  split); the same note can be open in several, edits show in all at once; the layout is restored on the next start.
+  A tab can also go to a window of its own (tab menu or View → Move Tab to New Window / Open Tab in New Window)
 - Bookmarks above the folder tree (right-click → Bookmark on files, folders and tabs; drag to reorder), also for
   headings (right-click in the outline, or Go → Bookmark Heading Under Cursor) and searches (the ☆ in the search
   panel, or Go → Bookmark Current Search); drag files and folders in the tree to move them, or Move To…

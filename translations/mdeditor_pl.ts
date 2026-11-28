@@ -1005,6 +1005,14 @@
         <translation>Podziel w &amp;dół</translation>
     </message>
     <message>
+        <source>Move Tab to New Window</source>
+        <translation>Przenieś kartę do nowego okna</translation>
+    </message>
+    <message>
+        <source>Open Tab in New Window</source>
+        <translation>Otwórz kartę w nowym oknie</translation>
+    </message>
+    <message>
         <source>&amp;Toggle Fold</source>
         <translation>Zwiń/rozwiń &amp;sekcję</translation>
     </message>
@@ -1489,6 +1497,14 @@ Umieść tam notatki, aby używać ich jako szablonów, albo wybierz inny folder
             <numerusform>%n znaki</numerusform>
             <numerusform>%n znaków</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Mo&amp;ve to New Window</source>
+        <translation>Przenieś do no&amp;wego okna</translation>
+    </message>
+    <message>
+        <source>Open in New Window</source>
+        <translation>Otwórz w nowy&amp;m oknie</translation>
     </message>
     <message>
         <source>Move to Pan&amp;e</source>

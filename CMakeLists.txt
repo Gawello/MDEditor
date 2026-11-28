@@ -60,6 +60,7 @@ if(MDEDITOR_BUILD_APP)
         src/notes/Snapshots.cpp src/notes/Snapshots.h
         src/notes/PropertyTypes.cpp src/notes/PropertyTypes.h
         src/app/PaletteDialog.cpp src/app/PaletteDialog.h
+        src/app/PopoutWindow.cpp src/app/PopoutWindow.h
         src/app/RecentFiles.cpp src/app/RecentFiles.h
         src/app/SymbolPicker.cpp src/app/SymbolPicker.h
         src/app/SymbolSets.cpp src/app/SymbolSets.h

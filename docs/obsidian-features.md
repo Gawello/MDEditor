@@ -174,7 +174,7 @@ any text file can be edited, not just Markdown.
 | Pinned tabs | ✅ | Tab menu Pin/Unpin, File → Toggle Pin Tab; a pin instead of the close button (click unpins); Ctrl+W, middle click and Close Others/All skip them; never reused; kept in the session | | |
 | Stacked tabs | ❌ | | P3 | M |
 | Linked panes (one follows the other) | ❌ | | P3 | M |
-| Pop-out windows | ❌ | | P2 | M |
+| Pop-out windows | ✅ | Tab menu / View: Move Tab to New Window, Open Tab in New Window; menu shortcuts work there; restored with the session and workspaces | | |
 | Left and right sidebars with tabs | ✅ | Folder panel + bookmarks left; outline, search, tags right | | |
 | Drag views between sidebars | ❌ | | P3 | M |
 | Workspaces (save and restore layouts) | ✅ | File → Workspaces: save, open, delete; panes and their tabs, pins, current tab, folder, panels | | |

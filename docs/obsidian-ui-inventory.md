@@ -197,7 +197,7 @@ out.
 | Focus on last note, Focus on tab group left/right/above/below | ❌ |
 | Split right, Split down | ✅ |
 | Toggle pin, Toggle stacked tabs | 🟡 Toggle pin (File → Toggle Pin Tab) |
-| New window, Move current tab to new window, Open current tab in new window, Close window [Ctrl+Shift+W], Toggle window always on top | ❌ |
+| New window, Move current tab to new window, Open current tab in new window, Close window [Ctrl+Shift+W], Toggle window always on top | 🟡 Move / Open Tab in New Window (View menu, tab menu) |
 | Rename file [F2], Move current file to another folder, Make a copy, Delete current file, Show trash | 🟡 no "show trash" |
 | Copy file path (from system root / from vault folder), Copy Obsidian URL | 🟡 absolute path |
 | Open in default app, Show in system explorer, Reveal current file in navigation | ✅ |

@@ -1,11 +1,13 @@
 #include "TestHarness.h"
 #include "app/EditorTab.h"
 #include "app/MainWindow.h"
+#include "app/PopoutWindow.h"
 #include "editor/MarkdownEditor.h"
 
 #include <QAction>
 #include <QApplication>
 #include <QFile>
+#include <QPointer>
 #include <QSettings>
 #include <QSplitter>
 #include <QTabWidget>
@@ -307,5 +309,79 @@ TEST_CASE(tabs_move_between_several_panes)
     for (EditorTab *view : window.findChildren<EditorTab *>())
         view->editor()->document()->setModified(false);
     window.close();
+    QSettings().remove(QStringLiteral("session"));
+}
+
+TEST_CASE(popout_windows)
+{
+    QTemporaryDir dir;
+    const QString a = dir.filePath(QStringLiteral("a.md"));
+    const QString b = dir.filePath(QStringLiteral("b.md"));
+    writeFile(a, "alpha\n");
+    writeFile(b, "beta\n");
+    QSettings().remove(QStringLiteral("session"));
+    QSettings().remove(QStringLiteral("window"));
+    {
+        MainWindow window;
+        window.show();
+        CHECK(window.openFile(a));
+        CHECK(window.openFile(b));
+        auto *tabB = window.findChildren<EditorTab *>().constLast();
+        CHECK(tabB->filePath() == b);
+
+        window.moveToNewWindow(tabB);
+        CHECK(window.popouts().size() == 1);
+        PopoutWindow *popout = window.popouts().value(0);
+        CHECK(popout && popout->pane()->indexOf(tabB) == 0 && popout->isVisible());
+        CHECK(popout && !popout->testAttribute(Qt::WA_QuitOnClose));
+        CHECK(popout && popout->windowTitle().startsWith(QStringLiteral("b.md")));
+        // The menu shortcuts work in there: Ctrl+W is among its actions.
+        bool closeTab = false;
+        for (QAction *action : popout->actions())
+            closeTab = closeTab || QString(action->text()).remove(u'&') == QStringLiteral("Close Tab");
+        CHECK(closeTab);
+
+        // Another view of a in a second window: edits go both ways.
+        EditorTab *tabA = nullptr;
+        for (EditorTab *tab : window.findChildren<EditorTab *>()) {
+            if (tab->filePath() == a)
+                tabA = tab;
+        }
+        window.openInNewWindow(tabA);
+        CHECK(window.popouts().size() == 2);
+        EditorTab *copy = tabA->twin();
+        CHECK(copy && copy->window() != &window && copy->window() != popout);
+        type(copy->editor(), 0, QStringLiteral("x"));
+        CHECK(tabA->editor()->markdown() == QStringLiteral("xalpha\n"));
+        tabA->editor()->document()->setModified(false);
+        for (EditorTab *tab : tabA->twins())
+            tab->editor()->document()->setModified(false);
+        window.close(); // the session keeps the pop-outs
+        CHECK(!popout->isVisible());
+    }
+    {
+        MainWindow window;
+        window.show();
+        window.restoreSession({});
+        CHECK(window.popouts().size() == 2);
+        int bInPopout = 0;
+        for (PopoutWindow *popout : window.popouts()) {
+            for (int i = 0; i < popout->pane()->count(); ++i)
+                bInPopout += qobject_cast<EditorTab *>(popout->pane()->widget(i))->filePath() == b;
+        }
+        CHECK(bInPopout == 1);
+
+        // Closing a pop-out closes its tabs and the window; the main window keeps its pane.
+        PopoutWindow *first = window.popouts().value(0);
+        const QPointer<PopoutWindow> guard(first);
+        first->close(); // asks the main window, queued
+        QCoreApplication::processEvents();
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        CHECK(!guard && window.popouts().size() == 1);
+        CHECK(!panes(window).isEmpty());
+        for (EditorTab *tab : window.findChildren<EditorTab *>())
+            tab->editor()->document()->setModified(false);
+        window.close();
+    }
     QSettings().remove(QStringLiteral("session"));
 }

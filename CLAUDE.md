@@ -145,6 +145,7 @@ src/panels/             SideBar (right: OutlinePanel, FilePropertiesPanel, Backl
 src/notes/PropertyTypes property types chosen by the user (AppSettings `notes/propertyTypes`, JSON, Obsidian's type names)
 src/notes/NoteEdits     changing closed notes byte-faithfully (background); Completions: [[/# suggestions
 src/app/Translation     UI language: translators from `:/translations/*.qm`, `source()` for language-independent ids
+src/app/PopoutWindow    a pane of tabs in a window of its own (Obsidian's pop-out window)
 src/app/PaletteDialog   quick switcher / command palette / template picker: fuzzy list, frameless modal dialog
 src/spell/SpellChecker  Hunspell dictionaries (several languages at once), background loading, user words
 third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the local patch) + tinyxml2, Hunspell
@@ -173,6 +174,11 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
   nested map), `currentPane`; `Layout::fromMap` still reads the older `files`/`files2`/`splitVertical`. The session
   and workspaces (`workspaces`: name → `Layout::toMap`) share `MainWindow::Layout`: `captureLayout` and `openTabs`
   (which opens each file with `openInPane`: a copy of a tab open elsewhere, else from disk).
+- Pop-out windows (`PopoutWindow`): a pane in a top-level child window, still in `m_panes` (after this window's panes:
+  `removePaneIfEmpty` keeps them last, the first pane holds the corner buttons), never in the splitter tree. The
+  menu actions with shortcuts are added to it (a window shortcut fires in every window its action is in). Its close
+  button asks `closePopout` (closes the tabs, asking); its last tab going removes it; `WA_QuitOnClose` is off and
+  `closeEvent` hides them, or the application wouldn't quit. Session/workspace key `windows`: pane index + geometry.
 - Pinned tabs (`EditorTab::isPinned`, `MainWindow::setPinned`): `closeTab` is the explicit close and closes them;
   Ctrl+W, middle click and `closeTabs` (Close Others/Right/All) skip them; `isPristine` is false, so they're never
   reused. Tab buttons come from `installTabButton` (the `TabCloseButton` paints a pin, a click unpins).
