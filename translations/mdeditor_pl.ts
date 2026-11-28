@@ -757,6 +757,10 @@
         <translation>Ostatnio otwie&amp;rane</translation>
     </message>
     <message>
+        <source>Wor&amp;kspaces</source>
+        <translation>O&amp;bszary robocze</translation>
+    </message>
+    <message>
         <source>Open &amp;Folder…</source>
         <translation>Otwórz &amp;folder…</translation>
     </message>
@@ -1141,6 +1145,34 @@
 %2</source>
         <translation>Nie można otworzyć %1:
 %2</translation>
+    </message>
+    <message>
+        <source>Saved the workspace “%1”</source>
+        <translation>Zapisano obszar roboczy „%1”</translation>
+    </message>
+    <message>
+        <source>Opened the workspace “%1”</source>
+        <translation>Otwarto obszar roboczy „%1”</translation>
+    </message>
+    <message>
+        <source>&amp;Save Workspace…</source>
+        <translation>&amp;Zapisz obszar roboczy…</translation>
+    </message>
+    <message>
+        <source>Save Workspace</source>
+        <translation>Zapisz obszar roboczy</translation>
+    </message>
+    <message>
+        <source>Workspace name:</source>
+        <translation>Nazwa obszaru roboczego:</translation>
+    </message>
+    <message>
+        <source>Replace the workspace “%1”?</source>
+        <translation>Zastąpić obszar roboczy „%1”?</translation>
+    </message>
+    <message>
+        <source>&amp;Delete Workspace</source>
+        <translation>&amp;Usuń obszar roboczy</translation>
     </message>
     <message>
         <source>Open Folder</source>

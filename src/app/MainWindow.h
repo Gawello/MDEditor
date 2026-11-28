@@ -43,6 +43,12 @@ public:
 
     // Opens `files` if given, otherwise restores the tabs of the previous session.
     void restoreSession(const QStringList &files);
+    // Workspaces: named layouts (tabs of both panes, pins, the current tab, open folder, panels).
+    static constexpr auto workspacesKey = "workspaces"; // QSettings: name -> layout map
+    static QStringList workspaces();
+    void saveWorkspace(const QString &name);
+    bool loadWorkspace(const QString &name); // false: no such workspace, or Cancel on unsaved changes
+    void deleteWorkspace(const QString &name);
     bool openFile(const QString &path);
     void openFolder(const QString &path);
     // A few seconds after startup, if enabled in Settings (Help → Check for Updates works any time).
@@ -129,6 +135,20 @@ private:
     void populateRecentMenu();
     void showTablePicker(const QPoint &globalPos, bool alignRight);
     void openPendingDriveItems();
+    struct Layout {
+        QStringList files, files2, pinned, pinned2; // per pane
+        bool vertical = false;
+        QByteArray paneSplitter, splitter;
+        QString current, folder, sidePage;
+        bool folderPanel = true, sideBar = false;
+        QVariantMap toMap() const;
+        static Layout fromMap(const QVariantMap &map);
+    };
+    Layout captureLayout() const;
+    void openTabs(const Layout &layout); // the files of both panes, pins, the current tab
+    void populateWorkspacesMenu();
+    QMenu *m_workspacesMenu = nullptr;
+    QString m_workspace; // the last one saved or opened
     QIcon tableIcon() const;
     QIcon symbolIcon() const;
     void toggleSymbolPicker();

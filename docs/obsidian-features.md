@@ -177,7 +177,7 @@ any text file can be edited, not just Markdown.
 | Pop-out windows | ❌ | | P2 | M |
 | Left and right sidebars with tabs | ✅ | Folder panel + bookmarks left; outline, search, tags right | | |
 | Drag views between sidebars | ❌ | | P3 | M |
-| Workspaces (save and restore layouts) | ❌ | | P3 | M |
+| Workspaces (save and restore layouts) | ✅ | File → Workspaces: save, open, delete; tabs of both panes, pins, current tab, folder, panels | | |
 | Tab title bar / breadcrumbs, "editing mode" in the status bar | ❌ | | P3 | S |
 | Ribbon (icon bar) | ➖ | Menus and the palette cover it | | |
 | Full screen / focus mode | ❌ | | P3 | S |

@@ -166,7 +166,8 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
 - Panes: `MainWindow::m_panes` holds one or two QTabWidgets in `m_paneSplitter`; `m_tabs` is the current one
   (follows the focus and tab-bar clicks). Loop over `allTabs()`, never one pane, for anything about files. A pane
   left empty is removed (the first pane's corner buttons move over); the last one gets a new tab instead.
-  Session keys `session/files2`, `splitVertical`, `paneSplitter`, `pinned`/`pinned2`.
+  Session keys `session/files2`, `splitVertical`, `paneSplitter`, `pinned`/`pinned2`. The session and workspaces
+  (`workspaces`: name → `Layout::toMap`) share `MainWindow::Layout`: `captureLayout` and `openTabs`.
 - Pinned tabs (`EditorTab::isPinned`, `MainWindow::setPinned`): `closeTab` is the explicit close and closes them;
   Ctrl+W, middle click and `closeTabs` (Close Others/Right/All) skip them; `isPristine` is false, so they're never
   reused. Tab buttons come from `installTabButton` (the `TabCloseButton` paints a pin, a click unpins).

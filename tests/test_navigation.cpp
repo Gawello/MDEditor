@@ -407,3 +407,46 @@ TEST_CASE(pinned_tabs)
     }
     closeQuietly(window);
 }
+
+TEST_CASE(workspaces_save_and_open_layouts)
+{
+    Notes notes;
+    QSettings().remove(QStringLiteral("session"));
+    QSettings().remove(QStringLiteral("window"));
+    QSettings().remove(QLatin1String(MainWindow::workspacesKey));
+    MainWindow window;
+    window.show();
+    CHECK(window.openFile(notes.a));
+    CHECK(window.openFile(notes.b));
+    window.setPinned(current(window), true); // b
+    moveCursor(window, 12);
+    window.saveWorkspace(QStringLiteral("Writing"));
+    CHECK(MainWindow::workspaces() == QStringList{QStringLiteral("Writing")});
+
+    // Something else open: loading closes it.
+    CHECK(window.openFile(notes.c));
+    CHECK(window.openFile(notes.d));
+    window.saveWorkspace(QStringLiteral("Other & more"));
+    CHECK(MainWindow::workspaces() == (QStringList{QStringLiteral("Other & more"), QStringLiteral("Writing")}));
+
+    CHECK(window.loadWorkspace(QStringLiteral("Writing")));
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QTabWidget *tabs = pane(window);
+    CHECK(tabs->count() == 2);
+    CHECK(qobject_cast<EditorTab *>(tabs->widget(0))->filePath() == notes.a);
+    CHECK(qobject_cast<EditorTab *>(tabs->widget(1))->filePath() == notes.b);
+    CHECK(!qobject_cast<EditorTab *>(tabs->widget(0))->isPinned());
+    CHECK(qobject_cast<EditorTab *>(tabs->widget(1))->isPinned());
+    CHECK(currentPath(window) == notes.b);
+    CHECK(window.findChildren<EditorTab *>().size() == 2); // the others are gone
+
+    CHECK(window.loadWorkspace(QStringLiteral("Other & more")));
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    CHECK(pane(window)->count() == 4 && currentPath(window) == notes.d);
+    CHECK(!window.loadWorkspace(QStringLiteral("Missing")));
+
+    window.deleteWorkspace(QStringLiteral("Other & more"));
+    CHECK(MainWindow::workspaces() == QStringList{QStringLiteral("Writing")});
+    QSettings().remove(QLatin1String(MainWindow::workspacesKey));
+    closeQuietly(window);
+}

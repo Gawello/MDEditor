@@ -366,6 +366,8 @@ void MainWindow::createMenus()
     });
     m_recentMenu = file->addMenu(tr("Open &Recent"));
     connect(m_recentMenu, &QMenu::aboutToShow, this, &MainWindow::populateRecentMenu);
+    m_workspacesMenu = file->addMenu(tr("Wor&kspaces"));
+    connect(m_workspacesMenu, &QMenu::aboutToShow, this, &MainWindow::populateWorkspacesMenu);
     file->addAction(tr("Open &Folder…"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_O), this,
                     &MainWindow::openFolderDialog);
     file->addSeparator();
@@ -999,21 +1001,37 @@ void MainWindow::restoreSession(const QStringList &files)
         return;
     }
 
-    const QStringList previous = settings.value("session/files").toStringList();
-    const QString current = settings.value("session/current").toString();
+    Layout layout;
+    layout.files = settings.value("session/files").toStringList();
+    layout.files2 = settings.value("session/files2").toStringList();
+    layout.pinned = settings.value("session/pinned").toStringList();
+    layout.pinned2 = settings.value("session/pinned2").toStringList();
+    layout.vertical = settings.value("session/splitVertical").toBool();
+    layout.paneSplitter = settings.value("session/paneSplitter").toByteArray();
+    layout.current = settings.value("session/current").toString();
+    openTabs(layout);
+    m_cloudDrive->start();
+}
+
+void MainWindow::openTabs(const Layout &layout)
+{
+    const QStringList &previous = layout.files;
+    const QString &current = layout.current;
+    // Items on Google Drive wait for the mount unless it's up already.
+    const bool driveUp = m_cloudDrive->state() == CloudDrive::State::Connected;
     for (const QString &path : previous) {
-        if (m_cloudDrive->contains(path))
+        if (!driveUp && m_cloudDrive->contains(path))
             m_pendingFiles << path;
         else if (QFileInfo::exists(path))
             openFile(path);
     }
     // A second pane: its files, opened there (as twins where the first pane has them too).
-    const QStringList second = settings.value("session/files2").toStringList();
+    const QStringList &second = layout.files2;
     if (!second.isEmpty()) {
-        const auto orientation = settings.value("session/splitVertical").toBool() ? Qt::Vertical : Qt::Horizontal;
+        const auto orientation = layout.vertical ? Qt::Vertical : Qt::Horizontal;
         QTabWidget *first = m_tabs;
         for (const QString &path : second) {
-            if (m_cloudDrive->contains(path) || !QFileInfo::exists(path))
+            if ((!driveUp && m_cloudDrive->contains(path)) || !QFileInfo::exists(path))
                 continue;
             setCurrentPane(first);
             if (!openFile(path))
@@ -1031,12 +1049,12 @@ void MainWindow::restoreSession(const QStringList &files)
                     && second.contains(tab->filePath()))
                     moveToOtherPane(tab);
             }
-            m_paneSplitter->restoreState(settings.value("session/paneSplitter").toByteArray());
+            m_paneSplitter->restoreState(layout.paneSplitter);
         }
         setCurrentPane(first);
     }
     for (int i = 0; i < m_panes.size() && i < 2; ++i) {
-        const QStringList pinned = settings.value(i == 0 ? "session/pinned" : "session/pinned2").toStringList();
+        const QStringList &pinned = i == 0 ? layout.pinned : layout.pinned2;
         QTabWidget *pane = m_panes[i];
         for (int t = 0; t < pane->count(); ++t) {
             auto *tab = qobject_cast<EditorTab *>(pane->widget(t));
@@ -1047,7 +1065,6 @@ void MainWindow::restoreSession(const QStringList &files)
     m_pendingCurrent = current;
     if (EditorTab *tab = findTab(current))
         activate(tab);
-    m_cloudDrive->start();
 }
 void MainWindow::openPendingDriveItems()
 {
@@ -1123,7 +1140,27 @@ void MainWindow::closeEvent(QCloseEvent *event)
         }
     }
 
-    const auto filesOf = [](QTabWidget *pane, bool pinnedOnly = false) {
+    const Layout layout = captureLayout();
+    QSettings settings;
+    settings.setValue("window/geometry", saveGeometry());
+    settings.setValue("window/splitter", layout.splitter);
+    settings.setValue("window/folderPanel", layout.folderPanel);
+    settings.setValue("window/sideBar", layout.sideBar);
+    settings.setValue("window/sidePage", layout.sidePage);
+    settings.setValue("session/files", layout.files);
+    settings.setValue("session/files2", layout.files2);
+    settings.setValue("session/pinned", layout.pinned);
+    settings.setValue("session/pinned2", layout.pinned2);
+    settings.setValue("session/splitVertical", layout.vertical);
+    settings.setValue("session/paneSplitter", layout.paneSplitter);
+    settings.setValue("session/current", layout.current);
+    settings.setValue("session/folder", layout.folder);
+    event->accept();
+}
+
+MainWindow::Layout MainWindow::captureLayout() const
+{
+    const auto filesOf = [](QTabWidget *pane, bool pinnedOnly) {
         QStringList files;
         for (int i = 0; i < pane->count(); ++i) {
             const auto *tab = qobject_cast<EditorTab *>(pane->widget(i));
@@ -1132,24 +1169,155 @@ void MainWindow::closeEvent(QCloseEvent *event)
         }
         return files;
     };
-    QStringList files = filesOf(m_panes.front());
-    files << m_pendingFiles; // the drive didn't connect this time: keep them for the next one
+    Layout layout;
+    layout.files = filesOf(m_panes.front(), false) + m_pendingFiles; // the drive didn't connect: keep them
+    layout.pinned = filesOf(m_panes.front(), true);
+    if (m_panes.size() > 1) {
+        layout.files2 = filesOf(m_panes[1], false);
+        layout.pinned2 = filesOf(m_panes[1], true);
+    }
+    layout.vertical = m_paneSplitter->orientation() == Qt::Vertical;
+    layout.paneSplitter = m_paneSplitter->saveState();
+    layout.current = currentTab()->filePath();
+    layout.folder = m_pendingFolder.isEmpty() ? m_folderPanel->rootPath() : m_pendingFolder;
+    layout.splitter = m_splitter->saveState();
+    layout.folderPanel = m_folderPanel->isVisible();
+    layout.sideBar = m_sideBar->isVisible();
+    layout.sidePage = m_sideBar->currentPage()->objectName();
+    return layout;
+}
 
+// --- Workspaces (Obsidian's core plugin): named layouts of tabs, panes and panels ------------------
+
+QVariantMap MainWindow::Layout::toMap() const
+{
+    return {{QStringLiteral("files"), files},           {QStringLiteral("files2"), files2},
+            {QStringLiteral("pinned"), pinned},         {QStringLiteral("pinned2"), pinned2},
+            {QStringLiteral("vertical"), vertical},     {QStringLiteral("paneSplitter"), paneSplitter},
+            {QStringLiteral("current"), current},       {QStringLiteral("folder"), folder},
+            {QStringLiteral("splitter"), splitter},     {QStringLiteral("folderPanel"), folderPanel},
+            {QStringLiteral("sideBar"), sideBar},       {QStringLiteral("sidePage"), sidePage}};
+}
+
+MainWindow::Layout MainWindow::Layout::fromMap(const QVariantMap &map)
+{
+    Layout layout;
+    layout.files = map.value(QStringLiteral("files")).toStringList();
+    layout.files2 = map.value(QStringLiteral("files2")).toStringList();
+    layout.pinned = map.value(QStringLiteral("pinned")).toStringList();
+    layout.pinned2 = map.value(QStringLiteral("pinned2")).toStringList();
+    layout.vertical = map.value(QStringLiteral("vertical")).toBool();
+    layout.paneSplitter = map.value(QStringLiteral("paneSplitter")).toByteArray();
+    layout.current = map.value(QStringLiteral("current")).toString();
+    layout.folder = map.value(QStringLiteral("folder")).toString();
+    layout.splitter = map.value(QStringLiteral("splitter")).toByteArray();
+    layout.folderPanel = map.value(QStringLiteral("folderPanel"), true).toBool();
+    layout.sideBar = map.value(QStringLiteral("sideBar")).toBool();
+    layout.sidePage = map.value(QStringLiteral("sidePage")).toString();
+    return layout;
+}
+
+QStringList MainWindow::workspaces()
+{
+    QStringList names = QSettings().value(QLatin1String(workspacesKey)).toMap().keys();
+    names.sort(Qt::CaseInsensitive);
+    return names;
+}
+
+void MainWindow::saveWorkspace(const QString &name)
+{
     QSettings settings;
-    settings.setValue("window/geometry", saveGeometry());
-    settings.setValue("window/splitter", m_splitter->saveState());
-    settings.setValue("window/folderPanel", m_folderPanel->isVisible());
-    settings.setValue("window/sideBar", m_sideBar->isVisible());
-    settings.setValue("window/sidePage", m_sideBar->currentPage()->objectName());
-    settings.setValue("session/files", files);
-    settings.setValue("session/files2", m_panes.size() > 1 ? filesOf(m_panes[1]) : QStringList());
-    settings.setValue("session/pinned", filesOf(m_panes.front(), true));
-    settings.setValue("session/pinned2", m_panes.size() > 1 ? filesOf(m_panes[1], true) : QStringList());
-    settings.setValue("session/splitVertical", m_paneSplitter->orientation() == Qt::Vertical);
-    settings.setValue("session/paneSplitter", m_paneSplitter->saveState());
-    settings.setValue("session/current", currentTab()->filePath());
-    settings.setValue("session/folder", m_pendingFolder.isEmpty() ? m_folderPanel->rootPath() : m_pendingFolder);
-    event->accept();
+    QVariantMap all = settings.value(QLatin1String(workspacesKey)).toMap();
+    all.insert(name, captureLayout().toMap());
+    settings.setValue(QLatin1String(workspacesKey), all);
+    m_workspace = name;
+    statusBar()->showMessage(tr("Saved the workspace “%1”").arg(name), 5000);
+}
+
+void MainWindow::deleteWorkspace(const QString &name)
+{
+    QSettings settings;
+    QVariantMap all = settings.value(QLatin1String(workspacesKey)).toMap();
+    all.remove(name);
+    settings.setValue(QLatin1String(workspacesKey), all);
+    if (m_workspace == name)
+        m_workspace.clear();
+}
+
+bool MainWindow::loadWorkspace(const QString &name)
+{
+    const QVariantMap all = QSettings().value(QLatin1String(workspacesKey)).toMap();
+    if (!all.contains(name))
+        return false;
+    const Layout layout = Layout::fromMap(all.value(name).toMap());
+
+    // The open tabs go first, asking about unsaved changes like closing the window does.
+    QList<EditorTab *> asked;
+    for (EditorTab *tab : allTabs()) {
+        if (asked.contains(tab->twin()))
+            continue;
+        asked << tab;
+        if (!maybeSave(tab))
+            return false;
+    }
+    for (EditorTab *tab : allTabs())
+        discardTab(tab); // the last one leaves an empty tab behind, which the first file reuses
+    m_pendingFiles.clear();
+
+    rememberPosition();
+    ++m_quietHistory;
+    const auto record = qScopeGuard([this] {
+        --m_quietHistory;
+        noteShown(true);
+    });
+    m_splitter->restoreState(layout.splitter);
+    m_folderPanel->setVisible(layout.folderPanel);
+    m_sideBar->setVisible(layout.sideBar);
+    if (QWidget *page = m_sideBar->findChild<QWidget *>(layout.sidePage))
+        m_sideBar->showPage(page);
+    if (!layout.folder.isEmpty() && m_cloudDrive->contains(layout.folder)
+        && m_cloudDrive->state() != CloudDrive::State::Connected)
+        m_pendingFolder = layout.folder;
+    else if (!layout.folder.isEmpty() && QFileInfo(layout.folder).isDir())
+        openFolder(layout.folder);
+    openTabs(layout);
+    m_workspace = name;
+    statusBar()->showMessage(tr("Opened the workspace “%1”").arg(name), 5000);
+    return true;
+}
+
+void MainWindow::populateWorkspacesMenu()
+{
+    m_workspacesMenu->clear();
+    m_workspacesMenu->addAction(tr("&Save Workspace…"), this, [this] {
+        QMetaObject::invokeMethod(this, [this] {
+            bool ok = false;
+            const QString name = QInputDialog::getText(this, tr("Save Workspace"), tr("Workspace name:"),
+                                                       QLineEdit::Normal, m_workspace, &ok).trimmed();
+            if (!ok || name.isEmpty())
+                return;
+            if (workspaces().contains(name) && name != m_workspace
+                && QMessageBox::question(this, tr("Save Workspace"), tr("Replace the workspace “%1”?").arg(name))
+                       != QMessageBox::Yes)
+                return;
+            saveWorkspace(name);
+        }, Qt::QueuedConnection);
+    });
+    const QStringList names = workspaces();
+    if (names.isEmpty())
+        return;
+    m_workspacesMenu->addSeparator();
+    for (const QString &name : names) {
+        QAction *open = m_workspacesMenu->addAction(QString(name).replace(u'&', QStringLiteral("&&")), this, [this, name] {
+            QMetaObject::invokeMethod(this, [this, name] { loadWorkspace(name); }, Qt::QueuedConnection);
+        });
+        open->setCheckable(true);
+        open->setChecked(name == m_workspace);
+    }
+    m_workspacesMenu->addSeparator();
+    QMenu *remove = m_workspacesMenu->addMenu(tr("&Delete Workspace"));
+    for (const QString &name : names)
+        remove->addAction(QString(name).replace(u'&', QStringLiteral("&&")), this, [this, name] { deleteWorkspace(name); });
 }
 void MainWindow::dragEnterEvent(QDragEnterEvent *event)
 {
