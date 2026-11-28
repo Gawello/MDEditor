@@ -383,8 +383,14 @@ void MainWindow::createMenus()
     file->addAction(tr("&Google Drive…"), this, [this] { showSettings(QStringLiteral("Google Drive")); });
     file->addAction(tr("Se&ttings…"), QKeySequence(Qt::CTRL | Qt::Key_Comma), this, [this] { showSettings(); });
     file->addSeparator();
-    file->addAction(tr("&Close Tab"), QKeySequence(Qt::CTRL | Qt::Key_W), this,
-                    [this] { closeTab(currentTab()); });
+    file->addAction(tr("&Close Tab"), QKeySequence(Qt::CTRL | Qt::Key_W), this, [this] {
+        if (currentTab()->isPinned())
+            statusBar()->showMessage(tr("The tab is pinned: unpin it, or close it from its menu"), 5000);
+        else
+            closeTab(currentTab());
+    });
+    // Full name: the command palette lists it without its menu.
+    file->addAction(tr("Toggle Pin Tab"), this, [this] { setPinned(currentTab(), !currentTab()->isPinned()); });
     m_reopenAction = file->addAction(tr("Reopen Closed Ta&b"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_T), this,
                                      &MainWindow::reopenClosedTab);
     m_reopenAction->setEnabled(false);
@@ -669,6 +675,8 @@ void MainWindow::reopenClosedTab()
         if (!opened)
             continue;
         placeCursor(closed.position);
+        if (closed.pinned)
+            setPinned(currentTab(), true);
         noteShown(true);
         break;
     }
@@ -965,6 +973,15 @@ void MainWindow::restoreSession(const QStringList &files)
         }
         setCurrentPane(first);
     }
+    for (int i = 0; i < m_panes.size() && i < 2; ++i) {
+        const QStringList pinned = settings.value(i == 0 ? "session/pinned" : "session/pinned2").toStringList();
+        QTabWidget *pane = m_panes[i];
+        for (int t = 0; t < pane->count(); ++t) {
+            auto *tab = qobject_cast<EditorTab *>(pane->widget(t));
+            if (tab && pinned.contains(tab->filePath()))
+                setPinned(tab, true);
+        }
+    }
     m_pendingCurrent = current;
     if (EditorTab *tab = findTab(current))
         activate(tab);
@@ -1044,11 +1061,11 @@ void MainWindow::closeEvent(QCloseEvent *event)
         }
     }
 
-    const auto filesOf = [this](QTabWidget *pane) {
+    const auto filesOf = [](QTabWidget *pane, bool pinnedOnly = false) {
         QStringList files;
         for (int i = 0; i < pane->count(); ++i) {
             const auto *tab = qobject_cast<EditorTab *>(pane->widget(i));
-            if (tab && !tab->isUntitled())
+            if (tab && !tab->isUntitled() && (!pinnedOnly || tab->isPinned()))
                 files << tab->filePath();
         }
         return files;
@@ -1064,6 +1081,8 @@ void MainWindow::closeEvent(QCloseEvent *event)
     settings.setValue("window/sidePage", m_sideBar->currentPage()->objectName());
     settings.setValue("session/files", files);
     settings.setValue("session/files2", m_panes.size() > 1 ? filesOf(m_panes[1]) : QStringList());
+    settings.setValue("session/pinned", filesOf(m_panes.front(), true));
+    settings.setValue("session/pinned2", m_panes.size() > 1 ? filesOf(m_panes[1], true) : QStringList());
     settings.setValue("session/splitVertical", m_paneSplitter->orientation() == Qt::Vertical);
     settings.setValue("session/paneSplitter", m_paneSplitter->saveState());
     settings.setValue("session/current", currentTab()->filePath());
@@ -1096,7 +1115,9 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
             const auto *mouse = static_cast<QMouseEvent *>(event);
             const int index = pane->tabBar()->tabAt(mouse->position().toPoint());
             if (mouse->button() == Qt::MiddleButton && index >= 0) {
-                closeTab(qobject_cast<EditorTab *>(pane->widget(index)));
+                auto *tab = qobject_cast<EditorTab *>(pane->widget(index));
+                if (tab && !tab->isPinned())
+                    closeTab(tab);
                 return true;
             }
         }
@@ -1227,9 +1248,7 @@ void MainWindow::moveToOtherPane(EditorTab *tab)
     TabCloseButton *button = qobject_cast<TabCloseButton *>(source->tabBar()->tabButton(source->indexOf(tab), QTabBar::RightSide));
     source->removeTab(source->indexOf(tab));
     const int index = target->addTab(tab, tab->displayName());
-    auto *closeButton = new TabCloseButton(target->tabBar());
-    connect(closeButton, &TabCloseButton::clicked, this, [this, tab] { closeTab(tab); });
-    target->tabBar()->setTabButton(index, QTabBar::RightSide, closeButton);
+    installTabButton(target, index, tab);
     if (button)
         button->deleteLater();
     updateTabTitle(tab);
@@ -1352,9 +1371,7 @@ EditorTab *MainWindow::addTab(QTabWidget *pane)
             [this](const QString &message) { statusBar()->showMessage(message, 8000); });
 
     const int index = pane->addTab(tab, QString());
-    auto *closeButton = new TabCloseButton(pane->tabBar());
-    connect(closeButton, &TabCloseButton::clicked, this, [this, tab] { closeTab(tab); });
-    pane->tabBar()->setTabButton(index, QTabBar::RightSide, closeButton);
+    installTabButton(pane, index, tab);
 
     setCurrentPane(pane);
     pane->setCurrentIndex(index);
@@ -1364,7 +1381,30 @@ EditorTab *MainWindow::addTab(QTabWidget *pane)
     return tab;
 }
 
-// The window always keeps at least one tab.
+void MainWindow::installTabButton(QTabWidget *pane, int index, EditorTab *tab)
+{
+    auto *button = new TabCloseButton(pane->tabBar());
+    button->setPinned(tab->isPinned());
+    connect(button, &TabCloseButton::clicked, this, [this, tab] {
+        if (tab->isPinned())
+            setPinned(tab, false);
+        else
+            closeTab(tab);
+    });
+    pane->tabBar()->setTabButton(index, QTabBar::RightSide, button);
+}
+
+void MainWindow::setPinned(EditorTab *tab, bool pinned)
+{
+    QTabWidget *pane = paneOf(tab);
+    if (!pane)
+        return;
+    tab->setPinned(pinned);
+    if (auto *button = qobject_cast<TabCloseButton *>(pane->tabBar()->tabButton(pane->indexOf(tab), QTabBar::RightSide)))
+        button->setPinned(pinned);
+}
+
+// The window always keeps at least one tab. An explicit close closes a pinned tab too.
 bool MainWindow::closeTab(EditorTab *tab)
 {
     QTabWidget *pane = paneOf(tab);
@@ -1374,7 +1414,8 @@ bool MainWindow::closeTab(EditorTab *tab)
     if (!tab->twin() && !maybeSave(tab))
         return false;
     if (!tab->isUntitled()) {
-        m_closedTabs.append({tab->filePath(), tab->editor()->textCursor().position(), int(m_panes.indexOf(pane))});
+        m_closedTabs.append({tab->filePath(), tab->editor()->textCursor().position(), int(m_panes.indexOf(pane)),
+                             tab->isPinned()});
         if (m_closedTabs.size() > maxClosedTabs)
             m_closedTabs.removeFirst();
         if (m_reopenAction)
@@ -2344,8 +2385,8 @@ void MainWindow::closeTabs(QTabWidget *pane, const std::function<bool(EditorTab 
     for (int i = pane->count() - 1; i >= 0; --i)
         tabs << qobject_cast<EditorTab *>(pane->widget(i));
     for (const QPointer<EditorTab> &tab : tabs) {
-        if (tab && which(tab) && !closeTab(tab))
-            return; // Cancel stops the whole operation
+        if (tab && !tab->isPinned() && which(tab) && !closeTab(tab))
+            return; // Cancel stops the whole operation (pinned tabs stay, as in Obsidian)
     }
 }
 void MainWindow::discardTab(EditorTab *tab)
@@ -2395,6 +2436,11 @@ void MainWindow::showTabMenu(QTabWidget *pane, const QPoint &pos)
         if (where)
             closeTabs(where, [](EditorTab *) { return true; });
     }));
+    menu.addSeparator();
+    menu.addAction(tab->isPinned() ? tr("Unpin") : tr("Pin"), this, [this, guard] {
+        if (guard)
+            setPinned(guard, !guard->isPinned());
+    });
     menu.addSeparator();
 
     menu.addAction(tr("Split Ri&ght"), this, [this, guard] {

@@ -29,6 +29,10 @@ public:
     bool isModified() const;
     // Untitled, unmodified and empty: opening a file may reuse this tab.
     bool isPristine() const;
+    // Obsidian's pinned tabs: kept when tabs are closed in bulk (Close Others/All), Ctrl+W and middle click,
+    // and never reused for another file.
+    bool isPinned() const { return m_pinned; }
+    void setPinned(bool pinned) { m_pinned = pinned; }
 
     enum class SaveResult {
         Saved,
@@ -94,6 +98,7 @@ private:
     MarkdownEditor *m_editor;
     QPointer<EditorTab> m_twin;
     bool m_mirroring = false;
+    bool m_pinned = false;
     void handleDiskCheck();
     void keepMyVersion();
     QString waitLabel() const;

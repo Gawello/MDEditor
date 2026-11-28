@@ -2,6 +2,7 @@
 #include "app/EditorTab.h"
 #include "app/MainWindow.h"
 #include "app/NavigationHistory.h"
+#include "app/TabCloseButton.h"
 #include "editor/MarkdownEditor.h"
 #include "panels/SearchPanel.h"
 
@@ -10,6 +11,7 @@
 #include <QFile>
 #include <QMouseEvent>
 #include <QSettings>
+#include <QTabBar>
 #include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTextBlock>
@@ -328,5 +330,80 @@ TEST_CASE(back_crosses_split_panes)
     back->trigger(); // nothing before a
     CHECK(qobject_cast<EditorTab *>(left->currentWidget())->filePath() == notes.a);
     CHECK(window.findChildren<EditorTab *>().size() == 4); // Back never opens duplicates
+    closeQuietly(window);
+}
+
+TEST_CASE(pinned_tabs)
+{
+    Notes notes;
+    QSettings().remove(QStringLiteral("session"));
+    QSettings().remove(QStringLiteral("window"));
+    {
+        MainWindow window;
+        window.show();
+        CHECK(window.openFile(notes.a));
+        CHECK(window.openFile(notes.b));
+        CHECK(window.openFile(notes.c));
+        QTabWidget *tabs = pane(window);
+        auto tabAt = [tabs](int i) { return qobject_cast<EditorTab *>(tabs->widget(i)); };
+
+        // Pin a: Ctrl+W, middle click and Close All leave it open.
+        action(window, QStringLiteral("Go to Tab 1"))->trigger();
+        action(window, QStringLiteral("Toggle Pin Tab"))->trigger();
+        CHECK(tabAt(0)->isPinned());
+        auto *button = qobject_cast<TabCloseButton *>(tabs->tabBar()->tabButton(0, QTabBar::RightSide));
+        CHECK(button && button->isPinned());
+        action(window, QStringLiteral("Close Tab"))->trigger();
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        CHECK(tabs->count() == 3);
+
+        const QPoint middle = tabs->tabBar()->tabRect(0).center();
+        QMouseEvent release(QEvent::MouseButtonRelease, middle, tabs->tabBar()->mapToGlobal(middle), Qt::MiddleButton,
+                            Qt::NoButton, Qt::NoModifier);
+        QApplication::sendEvent(tabs->tabBar(), &release);
+        CHECK(tabs->count() == 3);
+
+        window.closeTabs(tabs, [](EditorTab *) { return true; });
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        CHECK(tabs->count() == 1 && tabAt(0)->filePath() == notes.a);
+
+        // A pinned tab is never reused for another file, even an empty one.
+        CHECK(window.openFile(notes.b));
+        CHECK(tabs->count() == 2);
+        CHECK(window.openFile(notes.c));
+        CHECK(tabs->count() == 3);
+        action(window, QStringLiteral("Go to Tab 3"))->trigger();
+        action(window, QStringLiteral("Toggle Pin Tab"))->trigger(); // c pinned too
+
+        // The pin button unpins; then the button closes again.
+        button = qobject_cast<TabCloseButton *>(tabs->tabBar()->tabButton(2, QTabBar::RightSide));
+        button->click();
+        CHECK(!tabAt(2)->isPinned() && !button->isPinned() && tabs->count() == 3);
+        button->click();
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        CHECK(tabs->count() == 2);
+        action(window, QStringLiteral("Go to Tab 2"))->trigger();
+        action(window, QStringLiteral("Toggle Pin Tab"))->trigger(); // b pinned
+
+        // An explicit close (the tab menu's Close) closes a pinned tab; reopening pins it again.
+        CHECK(window.closeTab(tabAt(1)));
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        CHECK(tabs->count() == 1);
+        action(window, QStringLiteral("Reopen Closed Tab"))->trigger();
+        CHECK(currentPath(window) == notes.b && current(window)->isPinned());
+        closeQuietly(window);
+    }
+    // The session keeps the pins.
+    MainWindow window;
+    window.show();
+    window.restoreSession({});
+    QTabWidget *tabs = pane(window);
+    CHECK(tabs->count() == 2);
+    for (int i = 0; i < tabs->count(); ++i) {
+        auto *tab = qobject_cast<EditorTab *>(tabs->widget(i));
+        CHECK(tab->isPinned());
+        auto *button = qobject_cast<TabCloseButton *>(tabs->tabBar()->tabButton(i, QTabBar::RightSide));
+        CHECK(button && button->isPinned());
+    }
     closeQuietly(window);
 }

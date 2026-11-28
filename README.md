@@ -106,7 +106,9 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   open, or only the current note and its neighbors (to a chosen depth). Settings beside it: a filter (path words or
   `tag:x`), tags, attachments and not-yet-created notes as nodes, orphans, arrows, and the four forces
 - Word and character count in the status bar (of the selection, if any)
-- Tabs (Ctrl+N new, Ctrl+W or middle click to close, Ctrl+Tab to switch); open tabs are restored on the next start
+- Tabs (Ctrl+N new, Ctrl+W or middle click to close, Ctrl+Tab to switch); open tabs are restored on the next start.
+  Pinned tabs (tab menu → Pin) show a pin instead of the close button and stay open through Ctrl+W, middle
+  click and Close Others / All
 - File → Open Recent with the last 10 files
 - Optional folder panel (Ctrl+Shift+E) to browse any folder, without indexing anything. Its right-click menu
   creates notes and folders, makes a copy, moves, renames (also F2, in place), deletes to the trash (also Del),

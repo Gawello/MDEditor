@@ -50,6 +50,11 @@ public:
     // Obsidian's note composer, on the current note. `name` empty: asks for one.
     bool extractToNote(bool heading, const QString &name = {});
     bool mergeInto(const QString &target, bool ask = true); // target empty: asks which
+    // An explicit close: a pinned tab closes too (Ctrl+W and middle click leave pinned tabs alone).
+    bool closeTab(EditorTab *tab);
+    void setPinned(EditorTab *tab, bool pinned);
+    // Closes the unpinned tabs of `pane` for which `which(tab)` is true, asking about unsaved changes; stops on Cancel.
+    void closeTabs(QTabWidget *pane, const std::function<bool(EditorTab *)> &which);
 
 protected:
     void changeEvent(QEvent *event) override;
@@ -75,9 +80,6 @@ private:
     EditorTab *findTab(const QString &path) const; // the current pane's first
     void activate(EditorTab *tab);
     EditorTab *addTab(QTabWidget *pane = nullptr);
-    bool closeTab(EditorTab *tab);
-    // Closes the tabs of `pane` for which `which(tab)` is true, asking about unsaved changes; stops on Cancel.
-    void closeTabs(QTabWidget *pane, const std::function<bool(EditorTab *)> &which);
     void discardTab(EditorTab *tab); // no questions: its file is gone
     void showTabMenu(QTabWidget *pane, const QPoint &pos);
     void renameTab(EditorTab *tab);
@@ -120,6 +122,7 @@ private:
     bool resolveConflict(EditorTab *tab, const QString &path);
     bool maybeSave(EditorTab *tab);
     void updateTabTitle(EditorTab *tab);
+    void installTabButton(QTabWidget *pane, int index, EditorTab *tab); // close button (a pin when pinned)
     void updateWindowTitle();
     void populateRecentMenu();
     void showTablePicker(const QPoint &globalPos, bool alignRight);
@@ -213,6 +216,7 @@ private:
         QString path;
         int position = 0;
         int pane = 0;
+        bool pinned = false;
     };
     QList<ClosedTab> m_closedTabs; // most recent last
     static constexpr int maxClosedTabs = 20;

@@ -164,7 +164,10 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
 - Panes: `MainWindow::m_panes` holds one or two QTabWidgets in `m_paneSplitter`; `m_tabs` is the current one
   (follows the focus and tab-bar clicks). Loop over `allTabs()`, never one pane, for anything about files. A pane
   left empty is removed (the first pane's corner buttons move over); the last one gets a new tab instead.
-  Session keys `session/files2`, `splitVertical`, `paneSplitter`.
+  Session keys `session/files2`, `splitVertical`, `paneSplitter`, `pinned`/`pinned2`.
+- Pinned tabs (`EditorTab::isPinned`, `MainWindow::setPinned`): `closeTab` is the explicit close and closes them;
+  Ctrl+W, middle click and `closeTabs` (Close Others/Right/All) skip them; `isPristine` is false, so they're never
+  reused. Tab buttons come from `installTabButton` (the `TabCloseButton` paints a pin, a click unpins).
 - The same file in both panes = two `EditorTab` twins (`openTwin`): separate documents (live preview depends on
   each view's cursor), every edit mirrored through `contentsChange` (format-only changes are skipped by comparing
   text), and `shareFileState` copies the `Document` after save/reload/encoding changes so neither sees the other's

@@ -175,7 +175,7 @@ bool EditorTab::isModified() const
 
 bool EditorTab::isPristine() const
 {
-    return isUntitled() && !isModified() && m_editor->document()->isEmpty();
+    return !m_pinned && isUntitled() && !isModified() && m_editor->document()->isEmpty();
 }
 
 QString EditorTab::waitLabel() const

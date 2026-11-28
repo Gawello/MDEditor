@@ -171,7 +171,7 @@ any text file can be edited, not just Markdown.
 | "Open linked view" for a note: its local graph, backlinks, outline, properties beside it | ❌ | | P3 | S |
 | Status bar: backlink and property counts, editing mode switch | 🟡 | Words, encoding and line endings shown | P3 | S |
 | Window always on top | ❌ | | P3 | S |
-| Pinned tabs | ❌ | | P3 | S |
+| Pinned tabs | ✅ | Tab menu Pin/Unpin, File → Toggle Pin Tab; a pin instead of the close button (click unpins); Ctrl+W, middle click and Close Others/All skip them; never reused; kept in the session | | |
 | Stacked tabs | ❌ | | P3 | M |
 | Linked panes (one follows the other) | ❌ | | P3 | M |
 | Pop-out windows | ❌ | | P2 | M |

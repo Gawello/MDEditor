@@ -19,6 +19,15 @@ void TabCloseButton::setModified(bool modified)
     update();
 }
 
+void TabCloseButton::setPinned(bool pinned)
+{
+    if (pinned == m_pinned)
+        return;
+    m_pinned = pinned;
+    setToolTip(pinned ? tr("Unpin") : tr("Close"));
+    update();
+}
+
 void TabCloseButton::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
@@ -40,6 +49,18 @@ void TabCloseButton::paintEvent(QPaintEvent *)
         painter.setPen(Qt::NoPen);
         painter.setBrush(color);
         painter.drawEllipse(r.center(), 3.5, 3.5);
+        return;
+    }
+
+    if (m_pinned) {
+        // A push pin, tilted: round head, a short body, the needle.
+        painter.translate(r.center());
+        painter.rotate(45);
+        painter.setPen(QPen(color, 1.3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        painter.setBrush(Qt::NoBrush);
+        painter.drawRect(QRectF(-2.5, -5.5, 5, 4));
+        painter.drawLine(QPointF(-4, -1.5), QPointF(4, -1.5));
+        painter.drawLine(QPointF(0, -1.5), QPointF(0, 5));
         return;
     }
 
