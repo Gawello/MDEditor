@@ -55,12 +55,15 @@ struct Fixture {
     void checkDisk()
     {
         bool finished = false;
-        QObject::connect(&tab, &EditorTab::diskCheckFinished, &tab, [&] { finished = true; });
+        // Disconnected at the end: the lambda points at this call's `finished`.
+        const QMetaObject::Connection connection =
+            QObject::connect(&tab, &EditorTab::diskCheckFinished, &tab, [&] { finished = true; });
         tab.checkDisk();
         QElapsedTimer timer;
         timer.start();
         while (!finished && timer.elapsed() < 5000)
             QApplication::processEvents(QEventLoop::AllEvents, 10);
+        QObject::disconnect(connection);
         CHECK(finished);
     }
     ExternalChangeBar *bar() const { return tab.findChild<ExternalChangeBar *>(); }

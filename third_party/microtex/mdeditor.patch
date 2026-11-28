@@ -37,3 +37,20 @@ index 2d1a8a4..806a066 100644
    _painter->drawText(QPointF(x, y), text);
  }
  
+diff --git a/src/latex.cpp b/src/latex.cpp
+index 0dbb516..bdf168d 100644
+--- a/src/latex.cpp
++++ b/src/latex.cpp
+@@ -53,10 +53,8 @@ string LaTeX::queryResourceLocation(string& custom_path) {
+   // to potential paths.
+   char* home = getenv("HOME");
+   if (home != NULL && strcmp(home, "") != 0) {
+-    char* userdata_fallback;
+-    asprintf(&userdata_fallback, "%s/.local/share/clatexmath/", home);
+-    paths.push(string(userdata_fallback));
+-    delete userdata_fallback;
++    // MDEditor: was asprintf() + delete (malloc freed with delete).
++    paths.push(string(home) + "/.local/share/clatexmath/");
+   }
+   paths.push("/usr/share/clatexmath/");
+   paths.push("/usr/local/share/clatexmath/");

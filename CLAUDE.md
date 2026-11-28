@@ -63,6 +63,10 @@ cmake --build --preset core; ctest --preset core          # parser only, no Qt n
 
 - Parser/formatter logic: add cases to `tests/test_*.cpp`. The tests use the tiny harness in
   `tests/TestHarness.h` (`TEST_CASE`, `CHECK`), not Qt Test, so they build without Qt.
+- Memory errors: an AddressSanitizer build finds what crashes only now and then on CI:
+  `cmake -S . -B build/asan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="-fsanitize=address -fno-omit-frame-pointer"
+  -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address`, then `ASAN_OPTIONS=detect_leaks=0 QT_QPA_PLATFORM=offscreen
+  build/asan/tests/app_tests` (not under `stdbuf`, which preloads a library ASan refuses). It ran clean last.
 - `app_tests <part of a name>` runs only the matching tests. Tests that open a `MainWindow` remove the `session`
   and `window` settings first: an earlier test's sidebar state would otherwise carry over.
 - App-level tests (`tests/test_plugins.cpp`, `app_tests`) use the same harness with a QApplication and their
