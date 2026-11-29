@@ -229,7 +229,7 @@ out.
 | Workspaces | Save layout, Load workspace layout, Manage, Save and load another | 🟡 File → Workspaces: Save Workspace…, open one, Delete Workspace |
 | Canvas | Create new canvas, Convert to file…, Export as image, Jump to group | ❌ |
 | Bases | Create new base, Insert new base, Add item, Add view, Switch view…, Copy table to clipboard | ❌ |
-| Slides | Start presentation | ❌ |
+| Slides | Start presentation | ✅ View → Start Presentation |
 | Audio recorder | Start / stop recording audio | ❌ |
 | Web viewer | Open web viewer, Focus address bar, Search the web, Show history, Save to vault, Toggle reader mode, Zoom in/out/reset | ❌ |
 | Format converter | Frontmatter migration | ➖ |

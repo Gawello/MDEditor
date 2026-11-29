@@ -13,6 +13,7 @@
 
 class EditorTab;
 class PopoutWindow;
+class PresentationWindow;
 class FolderPanel;
 class MarkdownEditor;
 class QMenu;
@@ -69,6 +70,8 @@ public:
     void moveToNewWindow(EditorTab *tab);
     void openInNewWindow(EditorTab *tab); // another view of the same file
     QList<PopoutWindow *> popouts() const;
+    // Obsidian's Slides: the note full screen, a slide at a time, from the slide the cursor is in.
+    PresentationWindow *startPresentation(EditorTab *tab);
 
 protected:
     void changeEvent(QEvent *event) override;

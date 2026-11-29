@@ -154,6 +154,9 @@ src/notes/PropertyTypes property types chosen by the user (AppSettings `notes/pr
 src/notes/NoteEdits     changing closed notes byte-faithfully (background); Completions: [[/# suggestions
 src/app/Translation     UI language: translators from `:/translations/*.qm`, `source()` for language-independent ids
 src/app/PopoutWindow    a pane of tabs in a window of its own (Obsidian's pop-out window)
+src/app/PresentationWindow  Slides: md::splitSlides (src/markdown/Slides, Qt-free: `---` not under a paragraph line,
+                        outside fences, front matter dropped), each slide drawn by Export::document with a large font;
+                        full screen with the screen's geometry set too (no window manager ignores full screen)
 src/pdf/                PdfPages (availability, #page=N anchors, a page as an image for embeds), PdfViewer (QPdfView,
                         toolbar, outline, search; #ifdef MDEDITOR_HAS_PDF inside, so it always compiles)
 src/app/PaletteDialog   quick switcher / command palette / template picker: fuzzy list, frameless modal dialog

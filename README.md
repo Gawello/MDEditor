@@ -40,6 +40,9 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   (actors, notes, loop/alt/opt/par blocks, activations, autonumber), state diagrams (composite states, forks),
   class diagrams (members, relations, cardinalities) and pie charts. Click the diagram to edit its source. Other
   diagram types stay code. Diagrams go into PDF and HTML exports as images
+- Presentations (View → Start Presentation, or the tab's menu): the note full screen, one slide at a time, slides
+  separated by `---` lines; arrows, Space, Page Up/Down, Home/End or a click move between them, Esc ends (back in the
+  note at the last slide shown). Images, tables and diagrams are drawn
 - Syntax colors for code files and fenced code blocks (C/C++, C#, Java/Kotlin, JS/TS, Python, Go, Rust, SQL,
   shell, PowerShell, PHP, Ruby, Lua, CMake, Makefile, JSON, YAML, INI/TOML, CSS, XML/HTML, diff, Mermaid)
 - Any encoding: UTF-8/16 with or without BOM and legacy code pages (Windows-1250 etc.) are detected and saved

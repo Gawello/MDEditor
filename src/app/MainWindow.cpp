@@ -17,6 +17,7 @@
 #include "app/TablePicker.h"
 #include "app/PaletteDialog.h"
 #include "app/PopoutWindow.h"
+#include "app/PresentationWindow.h"
 #include "app/UpdateController.h"
 #include "document/Encodings.h"
 #include "editor/EditorTheme.h"
@@ -65,6 +66,7 @@
 #include <QScopeGuard>
 #include <QPushButton>
 #include <QScrollBar>
+#include <QScreen>
 #include <QSettings>
 #include <QLineEdit>
 #include <QSpinBox>
@@ -547,6 +549,12 @@ void MainWindow::createMenus()
     connect(view, &QMenu::aboutToShow, reading, [this, reading] {
         reading->setChecked(currentTab() && currentTab()->isReading());
         reading->setEnabled(markdownEditor() != nullptr);
+    });
+    QAction *presentation = view->addAction(tr("Start Presentation"), this, [this] {
+        QMetaObject::invokeMethod(this, [this] { startPresentation(currentTab()); }, Qt::QueuedConnection);
+    });
+    connect(view, &QMenu::aboutToShow, presentation, [this, presentation] {
+        presentation->setEnabled(markdownEditor() != nullptr);
     });
     QAction *lineNumbers = view->addAction(tr("Line Numb&ers"), this, [] {
         AppSettings &settings = AppSettings::instance();
@@ -2835,6 +2843,43 @@ void MainWindow::setReading(EditorTab *tab, bool reading)
     tab->showReader(Export::document(tab->editor()->markdown(), options));
 }
 
+PresentationWindow *MainWindow::startPresentation(EditorTab *tab)
+{
+    if (!tab || !tab->editor()->markdownMode() || tab->pdfViewer())
+        return nullptr;
+    MarkdownEditor *editor = tab->editor();
+    std::vector<md::Slide> slides = md::splitSlides(editor->document()->toPlainText().toStdU16String());
+    const int start = md::slideAt(slides, editor->textCursor().blockNumber());
+    const Export::Options base = exportOptions(tab);
+    auto renderer = [base](const QString &markdown, const QFont &font, qreal width) {
+        Export::Options options = base;
+        options.title.clear();
+        options.font = font;
+        options.pageWidth = width;
+        return Export::document(markdown, options);
+    };
+    auto *window = new PresentationWindow(slides, start, renderer, this);
+    // Back in the note at the slide shown last.
+    connect(window, &PresentationWindow::ended, this, [this, guard = QPointer<EditorTab>(tab), slides](int slide) {
+        if (!guard || slide < 0 || size_t(slide) >= slides.size())
+            return;
+        const QTextBlock block = guard->editor()->document()->findBlockByNumber(slides[size_t(slide)].firstLine);
+        if (block.isValid()) {
+            QTextCursor cursor(block);
+            guard->editor()->setTextCursor(cursor);
+            guard->editor()->centerCursor();
+        }
+        activate(guard);
+    });
+    // The screen the note is on; the geometry too, for window managers (or none) that ignore full screen.
+    if (QScreen *screen = this->screen())
+        window->setGeometry(screen->geometry());
+    window->showFullScreen();
+    window->activateWindow();
+    window->setFocus();
+    return window;
+}
+
 Export::Options MainWindow::exportOptions(EditorTab *tab) const
 {
     const QString name = tab->isUntitled() ? tr("Untitled") : QFileInfo(tab->filePath()).completeBaseName();
@@ -2992,6 +3037,12 @@ void MainWindow::showTabMenu(QTabWidget *pane, const QPoint &pos)
         if (guard)
             openInNewWindow(guard);
     }));
+    if (tab->editor()->markdownMode() && !tab->pdfViewer()) {
+        menu.addAction(tr("Start Presentation"), this, later([this, guard] {
+            if (guard)
+                startPresentation(guard);
+        }));
+    }
     if (m_panes.size() > 2) {
         QMenu *move = menu.addMenu(tr("Move to Pan&e"));
         for (qsizetype i = 0; i < m_panes.size(); ++i) {

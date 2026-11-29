@@ -985,6 +985,10 @@
         <translation>Tryb &amp;czytania</translation>
     </message>
     <message>
+        <source>Start Presentation</source>
+        <translation>Rozpocznij prezentację</translation>
+    </message>
+    <message>
         <source>Line Numb&amp;ers</source>
         <translation>&amp;Numery wierszy</translation>
     </message>
@@ -2450,6 +2454,25 @@ Usunąć trwale? Tego nie da się cofnąć.</translation>
     <message>
         <source>Cannot write to %1.</source>
         <translation>Nie można zapisywać w %1.</translation>
+    </message>
+</context>
+<context>
+    <name>PresentationWindow</name>
+    <message>
+        <source>Presentation</source>
+        <translation>Prezentacja</translation>
+    </message>
+    <message>
+        <source>Previous Slide</source>
+        <translation>Poprzedni slajd</translation>
+    </message>
+    <message>
+        <source>Next Slide</source>
+        <translation>Następny slajd</translation>
+    </message>
+    <message>
+        <source>End Presentation (Esc)</source>
+        <translation>Zakończ prezentację (Esc)</translation>
     </message>
 </context>
 <context>

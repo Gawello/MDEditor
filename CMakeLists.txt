@@ -25,6 +25,7 @@ add_library(mdcore STATIC
     src/markdown/Completion.cpp
     src/markdown/LinkRewrite.cpp
     src/markdown/Mermaid.cpp
+    src/markdown/Slides.cpp
     src/markdown/MermaidLayout.cpp
     src/markdown/AutoPair.cpp
     src/markdown/Frontmatter.cpp
@@ -63,6 +64,7 @@ if(MDEDITOR_BUILD_APP)
         src/notes/PropertyTypes.cpp src/notes/PropertyTypes.h
         src/app/PaletteDialog.cpp src/app/PaletteDialog.h
         src/app/PopoutWindow.cpp src/app/PopoutWindow.h
+        src/app/PresentationWindow.cpp src/app/PresentationWindow.h
         src/app/RecentFiles.cpp src/app/RecentFiles.h
         src/app/SymbolPicker.cpp src/app/SymbolPicker.h
         src/app/SymbolSets.cpp src/app/SymbolSets.h
