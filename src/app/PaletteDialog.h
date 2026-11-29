@@ -9,6 +9,7 @@
 class QLabel;
 class QLineEdit;
 class QListWidget;
+class QMenu;
 
 // Obsidian's quick switcher and command palette: a search field over a list, at the top of the window.
 // Typing filters fuzzily; Enter runs the selected item after the dialog has closed.
@@ -33,6 +34,9 @@ public:
     // filters them. Returning nothing keeps the usual items.
     using Scope = std::function<std::optional<std::pair<QList<Item>, QString>>(const QString &query)>;
     void setScope(Scope scope) { m_scope = std::move(scope); }
+    // Right-click on an item: entries for it (the command palette's Pin Command).
+    using ContextMenu = std::function<void(QMenu *menu, const Item &item)>;
+    void setContextMenu(ContextMenu contextMenu) { m_contextMenu = std::move(contextMenu); }
     // Shows the dialog and runs the chosen item; false if nothing was chosen.
     bool choose();
 
@@ -56,5 +60,6 @@ private:
     QList<Item> m_shown;
     Fallback m_fallback;
     Scope m_scope;
+    ContextMenu m_contextMenu;
     int m_chosen = -1;
 };

@@ -295,3 +295,49 @@ TEST_CASE(canvas_snaps_exports_and_converts_cards)
     CHECK(readFile(path).contains("\"type\":\"file\",\"x\":40"));
     window.close();
 }
+
+TEST_CASE(canvas_align_and_arrange_like_obsidian)
+{
+    CanvasView view;
+    view.resize(800, 600);
+    // a at (0,0) 100x50, b at (300,20) 50x100, c at (120,200) 80x40
+    CHECK(view.setSource(QStringLiteral(
+        "{\"nodes\":[{\"id\":\"a\",\"type\":\"text\",\"text\":\"a\",\"x\":0,\"y\":0,\"width\":100,\"height\":50},"
+        "{\"id\":\"b\",\"type\":\"text\",\"text\":\"b\",\"x\":300,\"y\":20,\"width\":50,\"height\":100},"
+        "{\"id\":\"c\",\"type\":\"text\",\"text\":\"c\",\"x\":120,\"y\":200,\"width\":80,\"height\":40}],\"edges\":[]}")));
+    const QString original = QString::fromStdU16String(canvas::write(view.model()));
+    const auto rect = [&](const char *id) {
+        for (const canvas::Node &n : view.model().nodes) {
+            if (n.id == QString::fromLatin1(id).toStdU16String())
+                return QRectF(n.x, n.y, n.width, n.height);
+        }
+        return QRectF();
+    };
+    const QStringList all{QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c")};
+    // The box around them: (0,0)-(350,240).
+    view.arrange(all, CanvasView::Arrange::Right);
+    CHECK(rect("a").x() == 250 && rect("b").x() == 300 && rect("c").x() == 270);
+    view.setSource(original);
+    view.arrange(all, CanvasView::Arrange::Middle);
+    CHECK(rect("a").y() == 95 && rect("b").y() == 70 && rect("c").y() == 100);
+    view.setSource(original);
+    // Rows: a and b overlap vertically (b starts above a's bottom), c is a row of its own.
+    view.arrange(all, CanvasView::Arrange::Row);
+    CHECK(rect("a").topLeft() == QPointF(0, 0) && rect("b").topLeft() == QPointF(120, 0) && rect("c").topLeft() == QPointF(190, 0));
+    view.setSource(original);
+    view.arrange(all, CanvasView::Arrange::Grid);
+    CHECK(rect("a").topLeft() == QPointF(0, 0) && rect("b").topLeft() == QPointF(120, 0));
+    CHECK(rect("c").topLeft() == QPointF(0, 120)); // below the taller of the first row, 20 apart
+    view.setSource(original);
+    // Equal gaps: widths 100 + 80 + 50 in 350 → 60 between; the outer cards stay.
+    view.arrange(all, CanvasView::Arrange::DistributeHorizontally);
+    CHECK(rect("a").x() == 0 && rect("c").x() == 160 && rect("b").x() == 300);
+    view.setSource(original);
+    view.arrange(all, CanvasView::Arrange::JustifyVertically);
+    CHECK(rect("a").y() == 0 && rect("a").height() == 240 && rect("c").height() == 240);
+    view.setSource(original);
+    // One group: what's inside it, in the group's box 20 px in.
+    const QString group = view.addGroup(QRectF(-40, -40, 450, 330), QStringLiteral("G"));
+    view.arrange({group}, CanvasView::Arrange::Left);
+    CHECK(rect("a").x() == -20 && rect("b").x() == -20 && rect("c").x() == -20);
+}

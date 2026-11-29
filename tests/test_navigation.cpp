@@ -755,3 +755,43 @@ TEST_CASE(quick_switcher_lists_headings)
         editor->document()->setModified(false);
     }
 }
+
+TEST_CASE(command_palette_puts_pinned_commands_first)
+{
+    QSettings().remove(QStringLiteral("session"));
+    QSettings().remove(QStringLiteral("window"));
+    AppSettings::instance().setValue(QStringLiteral("palette/pinned"), QStringList{QStringLiteral("View › Calendar")});
+    MainWindow window;
+    window.show();
+    QAction *palette = nullptr;
+    for (QAction *a : window.findChildren<QAction *>()) {
+        if (QString(a->text()).section(u'\t', 0, 0).remove(u'&').startsWith(QStringLiteral("Command Palette")))
+            palette = a;
+    }
+    CHECK(palette != nullptr);
+    if (!palette)
+        return;
+    QString first, detail;
+    auto *timer = new QTimer;
+    timer->setInterval(10);
+    QObject::connect(timer, &QTimer::timeout, [timer, &first, &detail] {
+        PaletteDialog *dialog = nullptr;
+        for (QWidget *w : QApplication::topLevelWidgets())
+            dialog = w->isVisible() && qobject_cast<PaletteDialog *>(w) ? static_cast<PaletteDialog *>(w) : dialog;
+        if (!dialog)
+            return;
+        timer->stop();
+        timer->deleteLater();
+        if (dialog->list()->count() > 0) {
+            first = dialog->list()->item(0)->text();
+            detail = dialog->list()->item(0)->data(Qt::UserRole + 1).toString();
+        }
+        dialog->reject();
+    });
+    timer->start();
+    palette->trigger();
+    QApplication::processEvents();
+    CHECK(first == QStringLiteral("Calendar"));
+    CHECK(detail.startsWith(QStringLiteral("📌")));
+    QSettings().remove(QStringLiteral("palette/pinned"));
+}

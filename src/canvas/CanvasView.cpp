@@ -36,6 +36,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <optional>
 
 namespace {
@@ -817,6 +818,129 @@ void CanvasView::setNodeRect(const QString &id, const QRectF &rect)
     commit();
 }
 
+void CanvasView::arrange(const QStringList &ids, Arrange how)
+{
+    // The cards and the box they're arranged in: a single group arranges what's inside it (20 px in).
+    std::vector<canvas::Node *> nodes;
+    QRectF box;
+    const canvas::Node *only = ids.size() == 1 ? node(ids.first()) : nullptr;
+    if (only && only->type == u"group") {
+        const QRectF group = rectOf(*only);
+        for (canvas::Node &n : m_canvas.nodes) {
+            if (n.id != only->id && group.contains(rectOf(n)))
+                nodes.push_back(&n);
+        }
+        box = group.adjusted(20, 20, -20, -20);
+    } else {
+        for (const QString &id : ids) {
+            if (canvas::Node *n = m_canvas.node(us(id))) {
+                nodes.push_back(n);
+                box |= rectOf(*n);
+            }
+        }
+    }
+    if (nodes.size() < 2 && !(only && only->type == u"group" && !nodes.empty()))
+        return;
+    const double spacing = 20; // Obsidian's grid spacing
+    switch (how) {
+    case Arrange::Left:
+    case Arrange::Center:
+    case Arrange::Right:
+    case Arrange::Top:
+    case Arrange::Middle:
+    case Arrange::Bottom:
+        for (canvas::Node *n : nodes) {
+            if (how == Arrange::Left)
+                n->x = box.left();
+            else if (how == Arrange::Right)
+                n->x = box.right() - n->width;
+            else if (how == Arrange::Center)
+                n->x = std::round((box.left() + box.right() - n->width) / 2);
+            else if (how == Arrange::Top)
+                n->y = box.top();
+            else if (how == Arrange::Bottom)
+                n->y = box.bottom() - n->height;
+            else
+                n->y = std::round((box.top() + box.bottom() - n->height) / 2);
+        }
+        break;
+    case Arrange::Row:
+    case Arrange::Column:
+    case Arrange::Grid: {
+        // Rows: cards starting above the bottom of the row so far belong to it; each row left to right.
+        std::sort(nodes.begin(), nodes.end(), [](const canvas::Node *a, const canvas::Node *b) { return a->y < b->y; });
+        std::vector<std::vector<canvas::Node *>> rows;
+        double bottom = -std::numeric_limits<double>::infinity();
+        for (canvas::Node *n : nodes) {
+            if (n->y < bottom) {
+                rows.back().push_back(n);
+                bottom = std::min(bottom, n->y + n->height);
+            } else {
+                rows.push_back({n});
+                bottom = n->y + n->height;
+            }
+        }
+        for (auto &row : rows)
+            std::sort(row.begin(), row.end(), [](const canvas::Node *a, const canvas::Node *b) { return a->x < b->x; });
+        if (how == Arrange::Grid) {
+            double y = box.top();
+            for (auto &row : rows) {
+                row[0]->x = box.left();
+                row[0]->y = y;
+                double tallest = row[0]->height;
+                for (size_t i = 1; i < row.size(); ++i) {
+                    row[i]->x = row[i - 1]->x + row[i - 1]->width + spacing;
+                    row[i]->y = y;
+                    tallest = std::max(tallest, row[i]->height);
+                }
+                y += tallest + spacing;
+            }
+        } else {
+            std::vector<canvas::Node *> order;
+            for (auto &row : rows)
+                order.insert(order.end(), row.begin(), row.end());
+            for (size_t i = 1; i < order.size(); ++i) {
+                const canvas::Node *previous = order[i - 1];
+                order[i]->x = how == Arrange::Row ? previous->x + previous->width + spacing : previous->x;
+                order[i]->y = how == Arrange::Row ? previous->y : previous->y + previous->height + spacing;
+            }
+        }
+        break;
+    }
+    case Arrange::DistributeHorizontally:
+    case Arrange::DistributeVertically: {
+        const bool horizontal = how == Arrange::DistributeHorizontally;
+        double total = 0;
+        for (const canvas::Node *n : nodes)
+            total += horizontal ? n->width : n->height;
+        std::sort(nodes.begin(), nodes.end(), [horizontal](const canvas::Node *a, const canvas::Node *b) {
+            return horizontal ? (a->x != b->x ? a->x < b->x : a->y < b->y) : (a->y != b->y ? a->y < b->y : a->x < b->x);
+        });
+        const double gap = ((horizontal ? box.width() : box.height()) - total) / double(nodes.size() - 1);
+        for (size_t i = 1; i + 1 < nodes.size(); ++i) {
+            if (horizontal)
+                nodes[i]->x = std::round(nodes[i - 1]->x + nodes[i - 1]->width + gap);
+            else
+                nodes[i]->y = std::round(nodes[i - 1]->y + nodes[i - 1]->height + gap);
+        }
+        break;
+    }
+    case Arrange::JustifyHorizontally:
+    case Arrange::JustifyVertically:
+        for (canvas::Node *n : nodes) {
+            if (how == Arrange::JustifyHorizontally) {
+                n->x = box.left();
+                n->width = box.width();
+            } else {
+                n->y = box.top();
+                n->height = box.height();
+            }
+        }
+        break;
+    }
+    commit();
+}
+
 void CanvasView::setColor(const QStringList &ids, const QString &color)
 {
     for (const QString &id : ids) {
@@ -1243,6 +1367,28 @@ void CanvasView::showNodeMenu(CanvasNodeItem *item, const QPoint &globalPos)
             }
             addGroup(bounds.adjusted(-40, -40, 40, 40));
         });
+    // Align: several cards, or what's in one group.
+    QStringList cards;
+    for (const QString &selected : ids) {
+        if (node(selected))
+            cards << selected;
+    }
+    if (cards.size() > 1 || n->type == u"group") {
+        QMenu *align = menu.addMenu(tr("&Align"));
+        const std::pair<Arrange, QString> entries[] = {
+            {Arrange::Left, tr("Align Left")},           {Arrange::Center, tr("Align Center")},
+            {Arrange::Right, tr("Align Right")},         {Arrange::Top, tr("Align Top")},
+            {Arrange::Middle, tr("Align Middle")},       {Arrange::Bottom, tr("Align Bottom")},
+            {Arrange::Row, tr("Arrange in a Row")},      {Arrange::Column, tr("Arrange in a Column")},
+            {Arrange::Grid, tr("Arrange in a Grid")},    {Arrange::DistributeHorizontally, tr("Distribute Horizontal Spacing")},
+            {Arrange::DistributeVertically, tr("Distribute Vertical Spacing")},
+            {Arrange::JustifyHorizontally, tr("Justify Horizontally")}, {Arrange::JustifyVertically, tr("Justify Vertically")}};
+        for (const auto &[how, text] : entries) {
+            if (how == Arrange::Top || how == Arrange::Row || how == Arrange::DistributeHorizontally || how == Arrange::JustifyHorizontally)
+                align->addSeparator();
+            align->addAction(text, this, [this, cards, how] { arrange(cards, how); });
+        }
+    }
     menu.addAction(tr("&Zoom to Selection"), this, [this, ids] {
         QRectF bounds;
         for (const QString &selected : ids) {

@@ -238,3 +238,69 @@ TEST_CASE(query_blocks_show_search_results)
         index->update(more, QStringLiteral("apple crumble\n"));
     CHECK(waitFor([&] { return height(2) > two; }));
 }
+
+#include <QTextBlock>
+#include <QTextBrowser>
+#include <QTextList>
+
+TEST_CASE(base_list_view_like_obsidian)
+{
+    QTemporaryDir dir;
+    writeFile(dir.filePath(QStringLiteral("Dune.md")), "---\nauthor: Herbert\nrating: 5\n---\n");
+    writeFile(dir.filePath(QStringLiteral("Emma.md")), "---\nrating: 3\n---\n");
+    const QString basePath = dir.filePath(QStringLiteral("List.base"));
+    writeFile(basePath, "filters:\n  and:\n    - rating > 0\nviews:\n  - type: list\n    name: L\n    order:\n"
+                        "      - file.name\n      - author\n      - rating\n    separator: \" | \"\n");
+    QSettings().remove(QStringLiteral("session"));
+    QSettings().remove(QStringLiteral("window"));
+    MainWindow window;
+    window.resize(900, 600);
+    window.show();
+    window.openFolder(dir.path());
+    CHECK(window.openFile(basePath));
+    BaseView *base = nullptr;
+    for (EditorTab *candidate : window.findChildren<EditorTab *>())
+        base = candidate->baseView() ? candidate->baseView() : base;
+    CHECK(base != nullptr);
+    if (!base)
+        return;
+    CHECK(waitFor([&] { return base->hasContext() && base->result().total == 2; }));
+    CHECK(base->result().type == u"list");
+    auto *list = base->findChild<QTextBrowser *>(QStringLiteral("baseList"));
+    CHECK(list && list->isVisible());
+    if (!list)
+        return;
+    // Empty properties are left out; the separator comes from the view.
+    QStringList lines = list->toPlainText().split(u'\n', Qt::SkipEmptyParts);
+    for (QString &line : lines)
+        line = line.trimmed();
+    CHECK(lines.size() == 2);
+    CHECK(lines.value(0).endsWith(QStringLiteral("Dune | Herbert | 5")));
+    CHECK(lines.value(1).endsWith(QStringLiteral("Emma | 3")));
+    CHECK(list->toHtml().contains(QStringLiteral("href=\"#")));
+
+    // Properties nested under the first, numbered; Emma has no author: only her rating is nested.
+    EditorTab *tab = nullptr;
+    for (EditorTab *candidate : window.findChildren<EditorTab *>())
+        tab = candidate->baseView() == base ? candidate : tab;
+    CHECK(tab != nullptr);
+    if (tab) {
+        tab->editor()->replaceAll(QStringLiteral("filters:\n  and:\n    - rating > 0\nviews:\n  - type: list\n    name: L\n"
+                                                 "    order:\n      - file.name\n      - author\n      - rating\n"
+                                                 "    markers: number\n    indentProperties: true\n"));
+        CHECK(waitFor([&] { return list->toPlainText().contains(QStringLiteral("Herbert\n")); }));
+        lines = list->toPlainText().split(u'\n', Qt::SkipEmptyParts);
+        for (QString &line : lines)
+            line = line.trimmed();
+        CHECK(lines.size() == 5); // Dune, Herbert, 5, Emma, 3
+        // Numbered items, with their properties in a nested list.
+        QTextBlock dune = list->document()->firstBlock();
+        while (dune.isValid() && dune.text().trimmed() != QStringLiteral("Dune"))
+            dune = dune.next();
+        CHECK(dune.isValid() && dune.textList() && dune.textList()->format().style() == QTextListFormat::ListDecimal);
+        const QTextBlock herbert = dune.next();
+        CHECK(herbert.textList() && herbert.textList() != dune.textList() && herbert.textList()->format().indent() > dune.textList()->format().indent());
+        tab->editor()->document()->setModified(false);
+    }
+    window.close();
+}

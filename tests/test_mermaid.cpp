@@ -77,9 +77,9 @@ TEST_CASE(mermaid_diagram_types)
     CHECK(parse(u"pie\n\"a\": 1").type == DiagramType::Pie);
     CHECK(parse(u"stateDiagram-v2\n[*] --> A").type == DiagramType::State);
     CHECK(parse(u"classDiagram\nA <|-- B").type == DiagramType::Class);
-    const Diagram journey = parse(u"journey\ntitle x");
-    CHECK(journey.type == DiagramType::Unsupported);
-    CHECK(journey.typeName == u"journey");
+    const Diagram sankey = parse(u"sankey-beta\na,b,1");
+    CHECK(sankey.type == DiagramType::Unsupported);
+    CHECK(sankey.typeName == u"sankey-beta");
     CHECK(parse(u"").isEmpty());
     // Front matter, comments and directives before the type.
     const Diagram titled = parse(u"---\ntitle: Flow\n---\n%%{init: {'theme':'dark'}}%%\n%% note\ngraph TD\nA-->B");
@@ -580,4 +580,101 @@ TEST_CASE(mermaid_er_mindmap_and_timeline)
     // Nothing to draw: empty.
     CHECK(parse(u"gantt\ntitle x\n").isEmpty());
     CHECK(parse(u"timeline\n").isEmpty());
+}
+
+TEST_CASE(mermaid_journey_and_quadrant)
+{
+    const Diagram journey = parse(u"journey\n"
+                                  u"    title My working day\n"
+                                  u"    section Go to work\n"
+                                  u"      Make tea: 5: Me\n"
+                                  u"      Go upstairs: 3: Me\n"
+                                  u"      Do work: 1: Me, Cat\n"
+                                  u"    section Go home\n"
+                                  u"      Go downstairs: 7: Me\n"
+                                  u"      Sit down: x: Me\n"
+                                  u"      Rest: 4\n");
+    CHECK(journey.type == DiagramType::Journey);
+    CHECK(journey.title == u"My working day");
+    CHECK(journey.journey.sections == (std::vector<std::u16string>{u"Go to work", u"Go home"}));
+    CHECK(journey.journey.tasks.size() == 5); // "x" isn't a score
+    CHECK(journey.journey.tasks[2].name == u"Do work" && journey.journey.tasks[2].score == 1);
+    CHECK(journey.journey.tasks[2].actors == (std::vector<std::u16string>{u"Me", u"Cat"}));
+    CHECK(journey.journey.tasks[3].score == 5 && journey.journey.tasks[3].section == 1); // clamped
+    CHECK(journey.journey.tasks[4].actors.empty());
+    CHECK(journey.journey.actors == (std::vector<std::u16string>{u"Me", u"Cat"}));
+
+    const Diagram chart = parse(u"quadrantChart\n"
+                                u"    title Reach and engagement of campaigns\n"
+                                u"    x-axis Low Reach --> High Reach\n"
+                                u"    y-axis Low Engagement\n"
+                                u"    quadrant-1 We should expand\n"
+                                u"    quadrant-3 Re-evaluate\n"
+                                u"    Campaign A: [0.3, 0.6]\n"
+                                u"    Campaign: B: [0.45, 1.23] radius: 10\n"
+                                u"    Broken: [a, 0.2]\n");
+    CHECK(chart.type == DiagramType::Quadrant);
+    CHECK(chart.quadrant.xLow == u"Low Reach" && chart.quadrant.xHigh == u"High Reach");
+    CHECK(chart.quadrant.yLow == u"Low Engagement" && chart.quadrant.yHigh.empty());
+    CHECK(chart.quadrant.quadrants[0] == u"We should expand" && chart.quadrant.quadrants[1].empty());
+    CHECK(chart.quadrant.quadrants[2] == u"Re-evaluate");
+    CHECK(chart.quadrant.points.size() == 2);
+    CHECK(chart.quadrant.points[0].label == u"Campaign A" && chart.quadrant.points[0].x == 0.3 && chart.quadrant.points[0].y == 0.6);
+    CHECK(chart.quadrant.points[1].label == u"Campaign: B" && chart.quadrant.points[1].y == 1.0); // clamped
+    CHECK(!chart.isEmpty() && !journey.isEmpty() && parse(u"journey\n title x\n").isEmpty());
+}
+
+TEST_CASE(mermaid_xy_chart)
+{
+    const Diagram chart = parse(u"xychart-beta\n"
+                                u"    title \"Sales Revenue\"\n"
+                                u"    x-axis [jan, feb, \"mar\"]\n"
+                                u"    y-axis \"Revenue (in $)\" 4000 --> 11000\n"
+                                u"    bar [5000, 6000, 7500]\n"
+                                u"    line \"Trend\" [5000, 6500.5, -1]\n");
+    CHECK(chart.type == DiagramType::XyChart);
+    CHECK(chart.title == u"Sales Revenue");
+    CHECK(chart.xy.categories == (std::vector<std::u16string>{u"jan", u"feb", u"mar"}));
+    CHECK(chart.xy.xTitle.empty());
+    CHECK(chart.xy.yTitle == u"Revenue (in $)" && chart.xy.yRange && chart.xy.yMin == 4000 && chart.xy.yMax == 11000);
+    CHECK(chart.xy.series.size() == 2);
+    CHECK(!chart.xy.series[0].line && chart.xy.series[0].values == (std::vector<double>{5000, 6000, 7500}));
+    CHECK(chart.xy.series[1].line && chart.xy.series[1].title == u"Trend");
+    CHECK(chart.xy.series[1].values == (std::vector<double>{5000, 6500.5, -1}));
+
+    const Diagram numeric = parse(u"xychart\n x-axis Year 2000 --> 2004\n y-axis Count\n line [1, 2, 3, 4, 5]\n");
+    CHECK(numeric.type == DiagramType::XyChart && numeric.xy.categories.empty());
+    CHECK(numeric.xy.xTitle == u"Year" && numeric.xy.xMin == 2000 && numeric.xy.xMax == 2004);
+    CHECK(numeric.xy.yTitle == u"Count" && !numeric.xy.yRange);
+    CHECK(parse(u"xychart-beta\n title x\n").isEmpty());
+}
+
+TEST_CASE(mermaid_git_graph)
+{
+    const Diagram graph = parse(u"gitGraph\n"
+                                u"   commit id: \"Alpha\"\n"
+                                u"   commit tag: \"v1.0\"\n"
+                                u"   branch develop\n"
+                                u"   checkout develop\n"
+                                u"   commit type: HIGHLIGHT\n"
+                                u"   commit id: \"fix\"\n"
+                                u"   checkout main\n"
+                                u"   merge develop tag: \"v1.1\"\n"
+                                u"   branch hotfix\n"
+                                u"   cherry-pick id: \"fix\"\n"
+                                u"   merge nowhere\n"
+                                u"   checkout main\n"
+                                u"   commit type: REVERSE\n");
+    CHECK(graph.type == DiagramType::GitGraph);
+    const GitGraph &git = graph.git;
+    CHECK(git.branches == (std::vector<std::u16string>{u"main", u"develop", u"hotfix"}));
+    CHECK(git.commits.size() == 7);
+    CHECK(git.commits[0].id == u"Alpha" && git.commits[0].parent == -1);
+    CHECK(git.commits[1].tag == u"v1.0" && git.commits[1].id.empty() && git.commits[1].parent == 0);
+    CHECK(git.commits[2].branch == 1 && git.commits[2].parent == 1 && git.commits[2].kind == GitCommit::Kind::Highlight);
+    CHECK(git.commits[4].kind == GitCommit::Kind::Merge && git.commits[4].branch == 0);
+    CHECK(git.commits[4].parent == 1 && git.commits[4].mergeParent == 3 && git.commits[4].tag == u"v1.1");
+    CHECK(git.commits[5].kind == GitCommit::Kind::CherryPick && git.commits[5].branch == 2);
+    CHECK(git.commits[5].parent == 4 && git.commits[5].mergeParent == 3 && git.commits[5].id.empty());
+    CHECK(git.commits[6].kind == GitCommit::Kind::Reverse && git.commits[6].parent == 4);
 }

@@ -10,7 +10,7 @@
 
 namespace mermaid {
 
-enum class DiagramType { Unsupported, Flowchart, Sequence, Pie, State, Class, Gantt, Er, Mindmap, Timeline };
+enum class DiagramType { Unsupported, Flowchart, Sequence, Pie, State, Class, Gantt, Er, Mindmap, Timeline, Journey, Quadrant, XyChart, GitGraph };
 
 enum class Direction { TopDown, BottomUp, LeftRight, RightLeft };
 
@@ -128,6 +128,64 @@ struct Timeline {
     std::vector<TimelinePeriod> periods;
 };
 
+// User journeys: tasks scored 1 (bad) to 5 (good), with the people taking part, in sections.
+struct JourneyTask {
+    std::u16string name;
+    int score = 3;
+    std::vector<std::u16string> actors;
+    int section = -1;
+};
+
+struct Journey {
+    std::vector<std::u16string> sections;
+    std::vector<JourneyTask> tasks;
+    std::vector<std::u16string> actors; // everyone, in order of appearance
+};
+
+// Quadrant charts: points in [0, 1] x [0, 1] with labelled axes and quadrants.
+struct QuadrantPoint {
+    std::u16string label;
+    double x = 0;
+    double y = 0;
+};
+
+struct Quadrant {
+    std::u16string xLow, xHigh, yLow, yHigh;
+    std::u16string quadrants[4]; // quadrant-1 (top right), -2 (top left), -3 (bottom left), -4 (bottom right)
+    std::vector<QuadrantPoint> points;
+};
+
+// XY charts: bars and lines over categories (or a numeric x range).
+struct XySeries {
+    bool line = false; // else bars
+    std::u16string title;
+    std::vector<double> values;
+};
+
+struct XyChart {
+    std::u16string xTitle, yTitle;
+    std::vector<std::u16string> categories; // empty: numbered from xMin to xMax
+    double xMin = 0, xMax = 0;
+    bool yRange = false; // y-axis "title" min --> max given
+    double yMin = 0, yMax = 0;
+    std::vector<XySeries> series;
+};
+
+// Git graphs: commits in the order written, on branches (lanes); merges have two parents.
+struct GitCommit {
+    std::u16string id;  // as given (empty: none, shown without a label)
+    std::u16string tag;
+    int branch = 0;
+    int parent = -1;    // the commit before it on its branch (or where the branch started)
+    int mergeParent = -1;
+    enum class Kind { Normal, Reverse, Highlight, Merge, CherryPick } kind = Kind::Normal;
+};
+
+struct GitGraph {
+    std::vector<std::u16string> branches; // "main" first
+    std::vector<GitCommit> commits;
+};
+
 struct Diagram {
     DiagramType type = DiagramType::Unsupported;
     std::u16string typeName; // the first word ("graph", "gantt"), also for unsupported types
@@ -137,6 +195,10 @@ struct Diagram {
     Pie pie;
     Gantt gantt;
     Timeline timeline;
+    Journey journey;
+    Quadrant quadrant;
+    XyChart xy;
+    GitGraph git;
 
     bool isEmpty() const;
 };

@@ -5,6 +5,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMenu>
 #include <QPainter>
 #include <QStyledItemDelegate>
 #include <QVBoxLayout>
@@ -98,6 +99,17 @@ PaletteDialog::PaletteDialog(QWidget *window, const QString &placeholder, const 
     layout->addWidget(m_hint);
 
     connect(m_search, &QLineEdit::textChanged, this, &PaletteDialog::filter);
+    m_list->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_list, &QWidget::customContextMenuRequested, this, [this](const QPoint &pos) {
+        const int row = m_list->row(m_list->itemAt(pos));
+        if (!m_contextMenu || row < 0 || row >= m_shown.size())
+            return;
+        QMenu menu(this);
+        m_contextMenu(&menu, m_shown[row]);
+        if (!menu.isEmpty())
+            menu.exec(m_list->viewport()->mapToGlobal(pos));
+        m_search->setFocus();
+    });
     connect(m_list, &QListWidget::itemClicked, this, [this] { accept(); });
 
     if (window) {

@@ -142,7 +142,8 @@ src/markdown/NoteScan   Qt-free: a note's headings, tags (inline + frontmatter),
                         foldEnd. Completion: what's being typed ([[note, [[note#heading, #tag)
 src/markdown/Frontmatter Qt-free typed properties: parse (lists, quoting, nested = `complex`), infer/convert types, and
                         edits that rewrite one property's lines only (set, remove, rename, sort, clear, copy, paste)
-src/markdown/Mermaid    Qt-free Mermaid: parse (flowchart, sequence, state, class, ER, mind map: graphs; Gantt, timeline, pie) and MermaidLayout.cpp's layered
+src/markdown/Mermaid    Qt-free Mermaid: parse (flowchart, sequence, state, class, ER, mind map: graphs; Gantt, timeline, journey,
+                        quadrant, XY chart, git graph, pie) and MermaidLayout.cpp's layered
                         graph layout (ranks doubled so edge labels get a rank of their own, barycenter ordering with
                         groups kept together, isotonic straightening, sibling groups pushed apart)
 src/notes/NoteIndex     every file under the open folder + NoteScan of each note, built off the GUI thread, refreshed

@@ -38,6 +38,14 @@ public:
     };
 
     explicit SearchPanel(NoteIndex *index, QWidget *parent = nullptr);
+
+    // Obsidian's result order (AppSettings "search/sort"); times are read from the disk, so off the GUI thread.
+    enum class Sort { NameAscending, NameDescending, ModifiedNewest, ModifiedOldest, CreatedNewest, CreatedOldest };
+    static void sortResults(QList<FileMatches> &results, Sort sort);
+    Sort sort() const;
+    void setSort(Sort sort);
+    // "Copy search results": a list of links to the files found, one per line.
+    QString resultsAsMarkdown() const;
     ~SearchPanel() override;
 
     void focusSearch(const QString &text = {}); // selects the field; with text, searches for it
@@ -59,6 +67,7 @@ signals:
 
 private:
     void showResults(const QList<FileMatches> &results, bool truncated);
+    void showMenu();
     void updateBookmark();
 
     NoteIndex *m_index;
@@ -69,6 +78,8 @@ private:
     QCheckBox *m_case;
     QCheckBox *m_regex;
     QToolButton *m_bookmark;
+    QToolButton *m_more;
+    QList<FileMatches> m_shown;
     QLabel *m_status;
     QTreeWidget *m_results;
     QFutureWatcher<QList<FileMatches>> m_watcher;

@@ -40,17 +40,18 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   (shapes, labeled and dotted/thick links, subgraphs, `classDef`/`style` colors, any direction), sequence diagrams
   (actors, notes, loop/alt/opt/par blocks, activations, autonumber), state diagrams (composite states, forks),
   class diagrams (members, relations, cardinalities), entity relationship diagrams, Gantt charts (sections, dates,
-  durations, `after`, done/active/crit, milestones), mind maps, timelines and pie charts. Click the diagram to edit its source. Other
+  durations, `after`, done/active/crit, milestones), mind maps, timelines, user journeys, quadrant charts, XY (bar and
+  line) charts, git graphs and pie charts. Click the diagram to edit its source. Other
   diagram types stay code. Diagrams go into PDF and HTML exports as images
 - Canvas (`.canvas`, the JSON Canvas format Obsidian uses, so boards open in both apps): File → New Canvas or the
   folder panel's New Canvas. Text cards in Markdown, cards for notes (their text), images, PDFs and web links,
   groups, arrows with labels and colors. Double-click the background for a card, a card to edit or open it; drag
   cards to move them, their corner to resize, a dot on a side to draw an arrow; right-click for colors, groups and
   more; drop files from the folder panel or the desktop. The wheel scrolls, Ctrl+wheel zooms, Shift+1 fits it all,
-  the middle button or Space+drag pans. Cards snap to a 20 px grid (background menu), a text card can become a note
+  the middle button or Space+drag pans. Cards snap to a 20 px grid (background menu), Align lines several cards up (or spaces them evenly), a text card can become a note
   (Convert to File…), and the whole board can be saved as a PNG (Export as Image…). Undo, saving and split views work as for notes; the file is written the way
   Obsidian writes it, changing only what was edited
-- Bases (`.base`, Obsidian's format): tables and cards of the open folder's files, chosen by filters
+- Bases (`.base`, Obsidian's format): tables, cards and lists of the open folder's files, chosen by filters
   (`file.hasTag("book")`, `pages > 300`, and / or / not), with formulas, sorting, grouping, a limit and column
   summaries (Average, Sum, Min, Max, Median, Earliest, Checked, …). The expression language follows Obsidian's
   (`file.*`, note properties, `formula.*`, string / number / date / list methods, date arithmetic like
@@ -131,11 +132,13 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
 - Quick switcher (Ctrl+O): type part of a name to open any file in the folder, or Shift+Enter to create the note;
   `Note#` lists that note's headings, `#` the current note's;
   the file dialog is Ctrl+Alt+O. Command palette (Ctrl+P): every menu command by name
+  (right-click one to pin it to the top)
 - Go → Back / Forward (Alt+← / Alt+→, Ctrl+Alt+← / →, or the mouse's side buttons) through the notes and places
   visited, across tabs and panes; File → Reopen Closed Tab (Ctrl+Shift+T); Ctrl+1…8 go to a tab, Ctrl+9 to the last
 - Right sidebar (Ctrl+Shift+B): Outline of the current note (Ctrl+Shift+L), Search in the folder (Ctrl+Shift+F, match
   case, regular expressions, and Obsidian's syntax: `"phrase"`, `-word`, `OR`, `path:`, `file:`, `tag:`, `line:(…)`,
-  `section:(…)`, `block:(…)`, `task:`, `task-todo:`, `task-done:`, `match-case:`, `[property]`, `[property:value]`);
+  `section:(…)`, `block:(…)`, `task:`, `task-todo:`, `task-done:`, `match-case:`, `[property]`, `[property:value]`;
+  ⋯ sorts results by name or time, collapses them, or copies them as a list of links);
   File Properties edits the note's front matter as typed fields (text, list, number, checkbox, date, date & time,
   tags; Ctrl+; adds one, the type menu changes the type for every note); All Properties lists the front matter keys
   and values in use, a click searching for them; Tags with their note counts, nested `#tags/like/this` included

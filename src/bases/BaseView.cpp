@@ -16,6 +16,7 @@
 #include <QScrollArea>
 #include <QStackedWidget>
 #include <QTableWidget>
+#include <QTextBrowser>
 #include <QToolButton>
 
 #include <algorithm>
@@ -117,6 +118,7 @@ BaseView::BaseView(QWidget *parent)
     auto *addMenu = new QMenu(addView);
     addMenu->addAction(tr("&Table"), this, [this] { this->addView(QStringLiteral("table")); });
     addMenu->addAction(tr("&Cards"), this, [this] { this->addView(QStringLiteral("cards")); });
+    addMenu->addAction(tr("&List"), this, [this] { this->addView(QStringLiteral("list")); });
     addView->setMenu(addMenu);
     m_count = new QLabel(bar);
     m_count->setForegroundRole(QPalette::PlaceholderText);
@@ -152,8 +154,18 @@ BaseView::BaseView(QWidget *parent)
     m_cards = new QScrollArea(m_stack);
     m_cards->setWidgetResizable(true);
     m_cards->setFrameShape(QFrame::NoFrame);
+    m_list = new QTextBrowser(m_stack);
+    m_list->setObjectName(QStringLiteral("baseList"));
+    m_list->setFrameShape(QFrame::NoFrame);
+    m_list->setOpenLinks(false);
+    connect(m_list, &QTextBrowser::anchorClicked, this, [this](const QUrl &url) {
+        const QString path = pathOf(url.fragment().toInt());
+        if (!path.isEmpty())
+            emit openFileRequested(path);
+    });
     m_stack->addWidget(m_table);
     m_stack->addWidget(m_cards);
+    m_stack->addWidget(m_list);
     layout->addWidget(m_stack, 1);
 
     connect(m_views, &QComboBox::activated, this, &BaseView::setCurrentView);
@@ -275,6 +287,9 @@ void BaseView::refresh()
     if (m_result.type == u"cards") {
         fillCards();
         m_stack->setCurrentWidget(m_cards);
+    } else if (m_result.type == u"list") {
+        fillList();
+        m_stack->setCurrentWidget(m_list);
     } else {
         fillTable();
         m_stack->setCurrentWidget(m_table);
@@ -440,6 +455,76 @@ void BaseView::fillCards()
     m_cards->setWidget(content);
 }
 
+const json::Value *BaseView::viewOption(std::u16string_view key) const
+{
+    const json::Value *views = m_base.find(u"views");
+    if (!views || views->type != json::Value::Type::Array || m_view < 0 || size_t(m_view) >= views->array.size())
+        return nullptr;
+    return views->array[size_t(m_view)].find(key);
+}
+
+// Obsidian's list view: each file a list item, its properties in the view's order, empty ones left out. Either on
+// one line joined by the separator, or (indentProperties) the first on the item and the rest nested under it.
+void BaseView::fillList()
+{
+    const json::Value *markers = viewOption(u"markers");
+    const QString marker = markers && markers->type == json::Value::Type::String
+                                   && (markers->string == u"number" || markers->string == u"none")
+                               ? qs(markers->string)
+                               : QStringLiteral("bullet");
+    const json::Value *indentOption = viewOption(u"indentProperties");
+    const bool indent = indentOption && (indentOption->boolean || indentOption->string == u"true");
+    const json::Value *separatorOption = viewOption(u"separator");
+    const QString separator = separatorOption && separatorOption->type == json::Value::Type::String && !separatorOption->string.empty()
+                                  ? qs(separatorOption->string)
+                                  : QStringLiteral(", ");
+    const QString muted = palette().color(QPalette::PlaceholderText).name();
+    const bool grouped = m_result.groups.size() > 1 || (!m_result.groups.empty() && m_result.groups[0].key.type != bases::Value::Type::Null);
+    QString html;
+    for (const bases::Group &group : m_result.groups) {
+        if (grouped) {
+            const QString key = qs(bases::display(group.key, *m_context));
+            html += QStringLiteral("<h4>%1</h4>").arg((key.isEmpty() ? tr("(empty)") : key).toHtmlEscaped());
+        }
+        html += marker == u"number" ? QStringLiteral("<ol>") : marker == u"bullet" ? QStringLiteral("<ul>") : QStringLiteral("<div>");
+        for (const bases::Row &row : group.rows) {
+            QStringList cells;
+            for (size_t c = 0; c < m_result.columns.size(); ++c) {
+                const bases::Value &value = row.cells[c];
+                const std::u16string &id = m_result.columns[c].id;
+                // A note's name without ".md", as in the table.
+                const bool noteName = id == u"file.name" && MarkdownEditor::isMarkdownFile(pathOf(row.file));
+                const QString text = noteName ? qs(m_context->files[size_t(row.file)].basename) : qs(bases::display(value, *m_context));
+                if (text.isEmpty()) {
+                    if (c == 0 && indent)
+                        break; // Obsidian leaves out an item whose first property is empty
+                    continue;
+                }
+                // Files and links open their file.
+                int target = value.type == bases::Value::Type::File || value.type == bases::Value::Type::Link ? value.file : -1;
+                if (id == u"file.name" || id == u"file.basename" || id == u"file.path")
+                    target = row.file;
+                cells << (target >= 0 ? QStringLiteral("<a href='#%1'>%2</a>").arg(target).arg(text.toHtmlEscaped())
+                                      : text.toHtmlEscaped());
+            }
+            if (cells.isEmpty())
+                continue;
+            const QString open = marker == u"none" ? QStringLiteral("<p style='margin:2px 0'>") : QStringLiteral("<li>");
+            const QString close = marker == u"none" ? QStringLiteral("</p>") : QStringLiteral("</li>");
+            if (indent) {
+                html += open + cells.first();
+                if (cells.size() > 1)
+                    html += QStringLiteral("<ul type='circle'><li>") + cells.mid(1).join(QStringLiteral("</li><li>")) + QStringLiteral("</li></ul>");
+                html += close;
+            } else {
+                html += open + cells.join(QStringLiteral("<span style='color:%1'>%2</span>").arg(muted, separator.toHtmlEscaped())) + close;
+            }
+        }
+        html += marker == u"number" ? QStringLiteral("</ol>") : marker == u"bullet" ? QStringLiteral("</ul>") : QStringLiteral("</div>");
+    }
+    m_list->setHtml(html);
+}
+
 // --- Editing the base ---
 
 json::Value *BaseView::viewObject()
@@ -533,7 +618,7 @@ void BaseView::addView(const QString &type)
     json::Value &views = entry(m_base, u"views", array());
     json::Value view = object();
     view.object.emplace_back(u"type", str(type));
-    const QString name = type == u"cards" ? tr("Cards") : tr("Table");
+    const QString name = type == u"cards" ? tr("Cards") : type == u"list" ? tr("List") : tr("Table");
     QString unique = name;
     const std::vector<std::u16string> names = bases::viewNames(m_base);
     for (int n = 2; std::find(names.begin(), names.end(), us(unique)) != names.end(); ++n)

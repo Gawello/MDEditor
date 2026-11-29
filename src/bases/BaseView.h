@@ -51,6 +51,8 @@ signals:
 private:
     void refresh();
     void fillTable();
+    void fillList();
+    const json::Value *viewOption(std::u16string_view key) const;
     void fillCards();
     void commit();
     json::Value *viewObject(); // the current view's settings, created if the file has none
@@ -75,4 +77,5 @@ private:
     QStackedWidget *m_stack;
     QTableWidget *m_table;
     QScrollArea *m_cards;
+    class QTextBrowser *m_list;
 };

@@ -111,3 +111,65 @@ TEST_CASE(property_search_and_panel)
     emit tree->itemClicked(tree->topLevelItem(0)->child(0), 0);
     CHECK(asked == "[status:draft]");
 }
+
+#include "app/AppSettings.h"
+
+#include <QApplication>
+#include <QClipboard>
+#include <QDateTime>
+#include <QLineEdit>
+#include <QSettings>
+
+TEST_CASE(search_results_sorted_and_copied)
+{
+    QTemporaryDir dir;
+    const auto write = [&dir](const QString &name, int ageSeconds) {
+        const QString path = QDir::cleanPath(dir.filePath(name));
+        QFile file(path);
+        CHECK(file.open(QIODevice::WriteOnly));
+        file.write("apple\n");
+        file.close();
+        CHECK(file.open(QIODevice::ReadWrite));
+        file.setFileTime(QDateTime::currentDateTime().addSecs(-ageSeconds), QFileDevice::FileModificationTime);
+        return path;
+    };
+    const QString b = write(QStringLiteral("b.md"), 10);
+    const QString a = write(QStringLiteral("a.md"), 1000);
+    const QString c = write(QStringLiteral("C.md"), 100);
+    QList<SearchPanel::FileMatches> results{{c, {}}, {a, {}}, {b, {}}};
+    const auto order = [&] {
+        QStringList names;
+        for (const auto &r : results)
+            names << QFileInfo(r.path).completeBaseName();
+        return names.join(u',');
+    };
+    SearchPanel::sortResults(results, SearchPanel::Sort::NameAscending);
+    CHECK(order() == QStringLiteral("a,b,C"));
+    SearchPanel::sortResults(results, SearchPanel::Sort::NameDescending);
+    CHECK(order() == QStringLiteral("C,b,a"));
+    SearchPanel::sortResults(results, SearchPanel::Sort::ModifiedNewest);
+    CHECK(order() == QStringLiteral("b,C,a"));
+    SearchPanel::sortResults(results, SearchPanel::Sort::ModifiedOldest);
+    CHECK(order() == QStringLiteral("a,C,b"));
+
+    // The panel: results in the chosen order, copied as links.
+    NoteIndex index;
+    index.setRoot(dir.path());
+    QElapsedTimer wait;
+    wait.start();
+    while ((index.scanning() || index.files().size() < 3) && wait.elapsed() < 5000)
+        QCoreApplication::processEvents();
+    AppSettings::instance().setValue(QStringLiteral("notes/wikiLinks"), true);
+    SearchPanel panel(&index);
+    panel.setSort(SearchPanel::Sort::ModifiedNewest);
+    panel.findChild<QLineEdit *>()->setText(QStringLiteral("apple"));
+    panel.search();
+    auto *tree = panel.findChild<QTreeWidget *>();
+    wait.restart();
+    while (tree->topLevelItemCount() < 3 && wait.elapsed() < 5000)
+        QCoreApplication::processEvents();
+    CHECK(tree->topLevelItemCount() == 3 && tree->topLevelItem(0)->text(0).startsWith(QStringLiteral("b.md")));
+    CHECK(panel.resultsAsMarkdown() == QStringLiteral("- [[b]]\n- [[C]]\n- [[a]]"));
+    panel.setSort(SearchPanel::Sort::NameAscending);
+    QSettings().remove(QStringLiteral("search/sort"));
+}

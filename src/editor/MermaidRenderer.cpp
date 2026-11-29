@@ -1179,6 +1179,492 @@ Drawing drawTimeline(const Timeline &timeline, const MermaidRenderer::Style &sty
     return drawing;
 }
 
+// --- User journeys ---
+
+Drawing drawJourney(const Journey &journey, const MermaidRenderer::Style &style)
+{
+    const QFontMetricsF metrics(style.font);
+    const qreal lineHeight = metrics.height();
+    const qreal taskWidth = 130;
+    const qreal gap = 12;
+    // Who takes part, as a legend on the left.
+    qreal legendWidth = 0;
+    for (const std::u16string &actor : journey.actors)
+        legendWidth = std::max(legendWidth, metrics.horizontalAdvance(toQString(actor)) + 28);
+    const auto boxHeight = [metrics, taskWidth](const QString &text) {
+        return std::ceil(metrics.boundingRect(QRectF(0, 0, taskWidth - 16, 1000), Qt::TextWordWrap, text).height()) + 12;
+    };
+    qreal taskHeight = lineHeight + 12;
+    for (const JourneyTask &task : journey.tasks)
+        taskHeight = std::max(taskHeight, boxHeight(toQString(task.name)));
+    const bool sections = !journey.sections.empty();
+    const qreal sectionHeight = sections ? lineHeight + 8 : 0;
+    const qreal taskTop = sectionHeight + (sections ? 8 : 0);
+    const qreal dotsTop = taskTop + taskHeight + 6;
+    const qreal scoreTop = dotsTop + (journey.actors.empty() ? 0 : 14) + 10;
+    const qreal step = 28; // between scores
+    const qreal left = legendWidth + gap;
+    const qreal width = left + qreal(journey.tasks.size()) * (taskWidth + gap);
+    const qreal axisY = scoreTop + 5 * step;
+    Drawing drawing;
+    drawing.size = {width + 8, axisY + 12};
+    const auto copy = std::make_shared<Journey>(journey);
+    drawing.paint = [=](QPainter &painter) {
+        const Journey &j = *copy;
+        const bool dark = style.background.lightnessF() < 0.5;
+        painter.setFont(style.font);
+        const auto actorColor = [&](const std::u16string &actor) {
+            const auto at = std::find(j.actors.begin(), j.actors.end(), actor);
+            return sliceColor(style.accent, size_t(at - j.actors.begin()) + 3, dark);
+        };
+        for (size_t a = 0; a < j.actors.size(); ++a) {
+            const qreal y = taskTop + qreal(a) * (lineHeight + 4);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(actorColor(j.actors[a]));
+            painter.drawEllipse(QPointF(8, y + lineHeight / 2), 6, 6);
+            painter.setPen(style.text);
+            drawText(painter, QRectF(20, y, legendWidth, lineHeight), toQString(j.actors[a]), Qt::AlignLeft | Qt::AlignVCenter);
+        }
+        for (int sec = 0; sec < int(j.sections.size()); ++sec) {
+            int first = -1, last = -1;
+            for (size_t i = 0; i < j.tasks.size(); ++i) {
+                if (j.tasks[i].section == sec) {
+                    first = first < 0 ? int(i) : first;
+                    last = int(i);
+                }
+            }
+            if (first < 0)
+                continue;
+            const QRectF r(left + first * (taskWidth + gap), 0, (last - first + 1) * (taskWidth + gap) - gap, sectionHeight);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(sliceColor(style.accent, size_t(sec), dark));
+            painter.drawRoundedRect(r, 4, 4);
+            painter.setPen(dark ? Qt::black : Qt::white);
+            drawText(painter, r, toQString(j.sections[size_t(sec)]));
+        }
+        // The axis: how the journey goes on.
+        painter.setPen(QPen(style.line, 1.5));
+        painter.drawLine(QPointF(left - gap / 2, axisY), QPointF(width, axisY));
+        drawArrow(painter, QPointF(width + 6, axisY), QPointF(width - 10, axisY), Arrow::Normal, style, 1.5);
+        for (size_t i = 0; i < j.tasks.size(); ++i) {
+            const JourneyTask &task = j.tasks[i];
+            const qreal x = left + qreal(i) * (taskWidth + gap);
+            const QColor color = sliceColor(style.accent, size_t(task.section >= 0 ? task.section : 0), dark);
+            const QRectF box(x, taskTop, taskWidth, taskHeight);
+            QColor tint = color;
+            tint.setAlphaF(0.25f);
+            painter.setPen(QPen(color, 1.2));
+            painter.setBrush(tint);
+            painter.drawRoundedRect(box, 5, 5);
+            painter.setPen(style.text);
+            painter.drawText(box.adjusted(8, 6, -8, -6), Qt::AlignCenter | Qt::TextWordWrap, toQString(task.name));
+            for (size_t a = 0; a < task.actors.size(); ++a) {
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(actorColor(task.actors[a]));
+                painter.drawEllipse(QPointF(x + 8 + qreal(a) * 14, dotsTop + 5), 5, 5);
+            }
+            // The score as a face: higher is happier.
+            const QPointF face(box.center().x(), scoreTop + (5 - task.score) * step + step / 2);
+            QPen dashed(style.line, 1);
+            dashed.setDashPattern({2, 3});
+            painter.setPen(dashed);
+            painter.drawLine(QPointF(face.x(), box.bottom()), QPointF(face.x(), axisY));
+            const qreal r = 11;
+            const QColor mood = task.score >= 4 ? QColor(0x4c, 0xb0, 0x5a) : task.score <= 2 ? QColor(0xe0, 0x5a, 0x5a)
+                                                                                            : QColor(0xe0, 0xb0, 0x30);
+            painter.setPen(QPen(mood.darker(140), 1.2));
+            painter.setBrush(mood);
+            painter.drawEllipse(face, r, r);
+            painter.setBrush(mood.darker(220));
+            painter.setPen(Qt::NoPen);
+            painter.drawEllipse(face + QPointF(-4, -3), 1.6, 1.6);
+            painter.drawEllipse(face + QPointF(4, -3), 1.6, 1.6);
+            painter.setPen(QPen(mood.darker(220), 1.4));
+            painter.setBrush(Qt::NoBrush);
+            const QRectF mouth(face.x() - 5, face.y() - 1, 10, 7);
+            if (task.score >= 4)
+                painter.drawArc(mouth, 200 * 16, 140 * 16); // a smile
+            else if (task.score <= 2)
+                painter.drawArc(mouth.translated(0, 5), 20 * 16, 140 * 16); // a frown
+            else
+                painter.drawLine(QPointF(face.x() - 4, face.y() + 4), QPointF(face.x() + 4, face.y() + 4));
+        }
+    };
+    return drawing;
+}
+
+// --- Quadrant charts ---
+
+Drawing drawQuadrant(const Quadrant &chart, const MermaidRenderer::Style &style)
+{
+    const QFontMetricsF metrics(style.font);
+    const qreal lineHeight = metrics.height();
+    const qreal side = 420;
+    const qreal leftMargin = lineHeight + 10; // the y axis' labels, turned
+    const qreal bottomMargin = lineHeight + 10;
+    Drawing drawing;
+    drawing.size = {leftMargin + side + 4, side + bottomMargin + 4};
+    const auto copy = std::make_shared<Quadrant>(chart);
+    drawing.paint = [=](QPainter &painter) {
+        const Quadrant &q = *copy;
+        const bool dark = style.background.lightnessF() < 0.5;
+        painter.setFont(style.font);
+        const QRectF plot(leftMargin, 0, side, side);
+        const qreal half = side / 2;
+        // quadrant-1 top right, -2 top left, -3 bottom left, -4 bottom right
+        const QRectF areas[4] = {QRectF(plot.left() + half, plot.top(), half, half), QRectF(plot.topLeft(), QSizeF(half, half)),
+                                 QRectF(plot.left(), plot.top() + half, half, half),
+                                 QRectF(plot.left() + half, plot.top() + half, half, half)};
+        for (int i = 0; i < 4; ++i) {
+            QColor fill = style.accent;
+            fill.setAlphaF(float(dark ? 0.18 + 0.08 * i : 0.10 + 0.06 * i));
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(fill);
+            painter.drawRect(areas[i]);
+            painter.setPen(style.text);
+            painter.setFont(boldFont(style.font));
+            painter.drawText(areas[i].adjusted(8, 8, -8, -8), Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap,
+                             toQString(q.quadrants[i]));
+            painter.setFont(style.font);
+        }
+        painter.setPen(QPen(style.background, 2));
+        painter.drawLine(QPointF(plot.left() + half, plot.top()), QPointF(plot.left() + half, plot.bottom()));
+        painter.drawLine(QPointF(plot.left(), plot.top() + half), QPointF(plot.right(), plot.top() + half));
+        // Axis labels: low at the start of each half, high at the other.
+        painter.setPen(style.text);
+        const QRectF xAxis(plot.left(), plot.bottom() + 4, side, lineHeight);
+        if (q.xHigh.empty()) {
+            drawText(painter, xAxis, toQString(q.xLow));
+        } else {
+            drawText(painter, QRectF(xAxis.left(), xAxis.top(), half, lineHeight), toQString(q.xLow));
+            drawText(painter, QRectF(xAxis.left() + half, xAxis.top(), half, lineHeight), toQString(q.xHigh));
+        }
+        painter.save();
+        painter.translate(0, plot.bottom());
+        painter.rotate(-90);
+        if (q.yHigh.empty()) {
+            drawText(painter, QRectF(0, 2, side, lineHeight), toQString(q.yLow));
+        } else {
+            drawText(painter, QRectF(0, 2, half, lineHeight), toQString(q.yLow));
+            drawText(painter, QRectF(half, 2, half, lineHeight), toQString(q.yHigh));
+        }
+        painter.restore();
+        // The points, labelled below.
+        for (const QuadrantPoint &point : q.points) {
+            const QPointF at(plot.left() + point.x * side, plot.bottom() - point.y * side);
+            painter.setPen(QPen(style.background, 1.5));
+            painter.setBrush(style.accent.darker(dark ? 80 : 120));
+            painter.drawEllipse(at, 6, 6);
+            painter.setPen(style.text);
+            const QString label = toQString(point.label);
+            const qreal w = metrics.horizontalAdvance(label) + 4;
+            QRectF text(at.x() - w / 2, at.y() + 8, w, lineHeight);
+            text.moveLeft(std::clamp(text.left(), plot.left(), plot.right() - w));
+            if (text.bottom() > plot.bottom())
+                text.moveBottom(at.y() - 8);
+            drawText(painter, text, label);
+        }
+    };
+    return drawing;
+}
+
+// --- XY charts ---
+
+// About `count` round steps covering [low, high]: 1, 2 or 5 times a power of ten.
+double niceStep(double low, double high, int count)
+{
+    const double raw = (high - low) / std::max(1, count);
+    if (raw <= 0)
+        return 1;
+    const double power = std::pow(10.0, std::floor(std::log10(raw)));
+    for (const double m : {1.0, 2.0, 5.0, 10.0}) {
+        if (m * power >= raw)
+            return m * power;
+    }
+    return 10 * power;
+}
+
+QString numberText(double value)
+{
+    return QString::number(value, 'g', 10);
+}
+
+Drawing drawXyChart(const XyChart &chart, const MermaidRenderer::Style &style)
+{
+    const QFontMetricsF metrics(style.font);
+    const qreal lineHeight = metrics.height();
+    size_t count = chart.categories.size();
+    double low = 0, high = 0;
+    bool first = true;
+    for (const XySeries &series : chart.series) {
+        count = std::max(count, series.values.size());
+        for (const double v : series.values) {
+            low = first ? v : std::min(low, v);
+            high = first ? v : std::max(high, v);
+            first = false;
+        }
+    }
+    if (chart.yRange) {
+        low = chart.yMin;
+        high = chart.yMax;
+    } else {
+        low = std::min(0.0, low); // bars start at zero
+        if (high <= low)
+            high = low + 1;
+    }
+    if (high <= low)
+        high = low + 1;
+    const double step = niceStep(low, high, 5);
+    if (!chart.yRange) {
+        low = std::floor(low / step) * step;
+        high = std::ceil(high / step) * step;
+    }
+    QStringList ticks;
+    for (double v = std::ceil(low / step) * step; v <= high + step * 1e-9; v += step)
+        ticks << numberText(std::abs(v) < step * 1e-9 ? 0 : v);
+    qreal tickWidth = 0;
+    for (const QString &t : ticks)
+        tickWidth = std::max(tickWidth, metrics.horizontalAdvance(t));
+    QStringList labels;
+    for (size_t i = 0; i < count; ++i) {
+        if (i < chart.categories.size())
+            labels << toQString(chart.categories[i]);
+        else if (chart.xMax != chart.xMin)
+            labels << numberText(chart.xMin + (chart.xMax - chart.xMin) * double(i) / double(std::max<size_t>(1, count - 1)));
+        else
+            labels << QString::number(i + 1);
+    }
+    const bool legend = std::any_of(chart.series.begin(), chart.series.end(), [](const XySeries &s) { return !s.title.empty(); });
+    const qreal yTitle = chart.yTitle.empty() ? 0 : lineHeight + 6;
+    const qreal left = yTitle + tickWidth + 10;
+    const qreal slot = std::clamp(480.0 / qreal(std::max<size_t>(1, count)), 28.0, 90.0);
+    const qreal plotWidth = slot * qreal(std::max<size_t>(1, count));
+    const qreal plotHeight = 280;
+    const qreal top = legend ? lineHeight + 10 : 6;
+    const qreal bottom = top + plotHeight;
+    const qreal height = bottom + lineHeight + 8 + (chart.xTitle.empty() ? 0 : lineHeight + 4);
+    Drawing drawing;
+    drawing.size = {left + plotWidth + 10, height};
+    const auto copy = std::make_shared<XyChart>(chart);
+    drawing.paint = [=](QPainter &painter) {
+        const XyChart &c = *copy;
+        const bool dark = style.background.lightnessF() < 0.5;
+        painter.setFont(style.font);
+        const auto yAt = [&](double v) { return bottom - (std::clamp(v, low, high) - low) / (high - low) * plotHeight; };
+        // Grid and the y axis' numbers.
+        QColor grid = style.line;
+        grid.setAlphaF(0.25f);
+        int t = 0;
+        for (double v = std::ceil(low / step) * step; v <= high + step * 1e-9; v += step, ++t) {
+            const qreal y = yAt(v);
+            painter.setPen(QPen(grid, 1));
+            painter.drawLine(QPointF(left, y), QPointF(left + plotWidth, y));
+            painter.setPen(style.text);
+            drawText(painter, QRectF(yTitle, y - lineHeight / 2, tickWidth + 4, lineHeight), ticks.value(t),
+                     Qt::AlignRight | Qt::AlignVCenter);
+        }
+        painter.setPen(QPen(style.line, 1.2));
+        painter.drawLine(QPointF(left, top), QPointF(left, bottom));
+        painter.drawLine(QPointF(left, bottom), QPointF(left + plotWidth, bottom));
+        painter.setPen(style.text);
+        for (int i = 0; i < labels.size(); ++i)
+            drawText(painter, QRectF(left + i * slot, bottom + 4, slot, lineHeight), labels[i]);
+        if (!c.xTitle.empty())
+            drawText(painter, QRectF(left, bottom + lineHeight + 8, plotWidth, lineHeight), toQString(c.xTitle));
+        if (!c.yTitle.empty()) {
+            painter.save();
+            painter.translate(0, bottom);
+            painter.rotate(-90);
+            drawText(painter, QRectF(0, 0, plotHeight, lineHeight), toQString(c.yTitle));
+            painter.restore();
+        }
+        // Bars side by side in each slot, then lines over them.
+        int bars = 0;
+        for (const XySeries &series : c.series)
+            bars += series.line ? 0 : 1;
+        const qreal barWidth = bars ? slot * 0.7 / bars : 0;
+        int bar = 0;
+        const qreal zero = yAt(std::clamp(0.0, low, high));
+        for (size_t k = 0; k < c.series.size(); ++k) {
+            const XySeries &series = c.series[k];
+            const QColor color = sliceColor(style.accent, k, dark);
+            if (!series.line) {
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(color);
+                for (size_t i = 0; i < series.values.size(); ++i) {
+                    const qreal x = left + qreal(i) * slot + slot * 0.15 + bar * barWidth;
+                    const qreal y = yAt(series.values[i]);
+                    painter.drawRect(QRectF(QPointF(x, std::min(y, zero)), QPointF(x + barWidth - 1, std::max(y, zero))));
+                }
+                ++bar;
+            }
+        }
+        for (size_t k = 0; k < c.series.size(); ++k) {
+            const XySeries &series = c.series[k];
+            if (!series.line)
+                continue;
+            const QColor color = sliceColor(style.accent, k, dark).darker(dark ? 90 : 115);
+            QPolygonF points;
+            for (size_t i = 0; i < series.values.size(); ++i)
+                points << QPointF(left + (qreal(i) + 0.5) * slot, yAt(series.values[i]));
+            painter.setPen(QPen(color, 2.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawPolyline(points);
+            painter.setBrush(color);
+            for (const QPointF &p : points)
+                painter.drawEllipse(p, 3, 3);
+        }
+        // The legend: series with a title.
+        if (legend) {
+            qreal x = left;
+            for (size_t k = 0; k < c.series.size(); ++k) {
+                if (c.series[k].title.empty())
+                    continue;
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(sliceColor(style.accent, k, dark));
+                painter.drawRect(QRectF(x, lineHeight / 2 - 5, 10, 10));
+                painter.setPen(style.text);
+                const QString name = toQString(c.series[k].title);
+                drawText(painter, QRectF(x + 14, 0, metrics.horizontalAdvance(name) + 4, lineHeight), name,
+                         Qt::AlignLeft | Qt::AlignVCenter);
+                x += metrics.horizontalAdvance(name) + 30;
+            }
+        }
+    };
+    return drawing;
+}
+
+// --- Git graphs ---
+
+Drawing drawGitGraph(const GitGraph &git, const MermaidRenderer::Style &style)
+{
+    const QFontMetricsF metrics(style.font);
+    QFont small = style.font;
+    small.setPointSizeF(style.font.pointSizeF() * 0.85);
+    const QFontMetricsF smallMetrics(small);
+    const qreal lineHeight = metrics.height();
+    qreal labelWidth = 0;
+    for (const std::u16string &branch : git.branches)
+        labelWidth = std::max(labelWidth, metrics.horizontalAdvance(toQString(branch)) + 16);
+    const qreal laneGap = 56;
+    const qreal column = 60;
+    const qreal top = lineHeight + 14; // room for tags above the first lane
+    const qreal left = labelWidth + 24;
+    const qreal width = left + qreal(git.commits.size()) * column;
+    Drawing drawing;
+    drawing.size = {width, top + qreal(git.branches.size() - 1) * laneGap + 12 + smallMetrics.height() + 6};
+    const auto copy = std::make_shared<GitGraph>(git);
+    drawing.paint = [=](QPainter &painter) {
+        const GitGraph &g = *copy;
+        const bool dark = style.background.lightnessF() < 0.5;
+        const auto color = [&](int branch) { return sliceColor(style.accent, size_t(branch), dark); };
+        const auto at = [&](int commit) {
+            const GitCommit &c = g.commits[size_t(commit)];
+            return QPointF(left + (qreal(commit) + 0.5) * column, top + qreal(c.branch) * laneGap);
+        };
+        // Lanes, from where each branch starts to its last commit.
+        for (int b = 0; b < int(g.branches.size()); ++b) {
+            int firstCommit = -1, lastCommit = -1;
+            for (int i = 0; i < int(g.commits.size()); ++i) {
+                if (g.commits[size_t(i)].branch == b) {
+                    firstCommit = firstCommit < 0 ? i : firstCommit;
+                    lastCommit = i;
+                }
+            }
+            const qreal y = top + qreal(b) * laneGap;
+            QColor lane = color(b);
+            lane.setAlphaF(0.35f);
+            painter.setPen(QPen(lane, 2, Qt::DashLine));
+            if (firstCommit >= 0)
+                painter.drawLine(QPointF(left, y), QPointF(at(lastCommit).x(), y));
+            const QString name = toQString(g.branches[size_t(b)]);
+            const QRectF pill(4, y - lineHeight / 2 - 3, labelWidth, lineHeight + 6);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(color(b));
+            painter.drawRoundedRect(pill, 5, 5);
+            painter.setPen(dark ? Qt::black : Qt::white);
+            painter.setFont(style.font);
+            drawText(painter, pill, name);
+        }
+        // Links: a commit to its parent, merges and cherry-picks to the other one too.
+        const auto link = [&](int from, int to, const QColor &c, bool dashed) {
+            const QPointF a = at(from), b = at(to);
+            QPainterPath path(a);
+            if (qFuzzyCompare(a.y(), b.y())) {
+                path.lineTo(b);
+            } else {
+                // Down (or up) near the start for a branch, near the end for a merge.
+                const qreal turn = a.y() < b.y() ? a.x() + column * 0.5 : b.x() - column * 0.5;
+                path.lineTo(QPointF(std::max(a.x(), turn - column * 0.5), a.y()));
+                path.cubicTo(QPointF(turn, a.y()), QPointF(turn, b.y()), QPointF(std::min(b.x(), turn + column * 0.5), b.y()));
+                path.lineTo(b);
+            }
+            painter.setPen(QPen(c, 2.4, dashed ? Qt::DashLine : Qt::SolidLine, Qt::RoundCap));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawPath(path);
+        };
+        for (int i = 0; i < int(g.commits.size()); ++i) {
+            const GitCommit &c = g.commits[size_t(i)];
+            if (c.parent >= 0)
+                link(c.parent, i, color(c.branch), false); // a branch's first commit: in the new branch's color
+            if (c.mergeParent >= 0)
+                link(c.mergeParent, i, color(g.commits[size_t(c.mergeParent)].branch), c.kind == GitCommit::Kind::CherryPick);
+        }
+        // Commits, their ids below and tags above.
+        painter.setFont(small);
+        for (int i = 0; i < int(g.commits.size()); ++i) {
+            const GitCommit &c = g.commits[size_t(i)];
+            const QPointF p = at(i);
+            const QColor fill = color(c.branch);
+            painter.setPen(QPen(fill.darker(140), 1.5));
+            painter.setBrush(fill);
+            const qreal r = 9;
+            switch (c.kind) {
+            case GitCommit::Kind::Highlight:
+                painter.drawRect(QRectF(p.x() - r, p.y() - r, 2 * r, 2 * r));
+                break;
+            case GitCommit::Kind::Merge:
+                painter.drawEllipse(p, r, r);
+                painter.setBrush(style.background);
+                painter.drawEllipse(p, r * 0.45, r * 0.45);
+                break;
+            case GitCommit::Kind::Reverse:
+                painter.drawEllipse(p, r, r);
+                painter.setPen(QPen(style.background, 2));
+                painter.drawLine(p + QPointF(-4, -4), p + QPointF(4, 4));
+                painter.drawLine(p + QPointF(4, -4), p + QPointF(-4, 4));
+                break;
+            case GitCommit::Kind::CherryPick:
+                painter.drawEllipse(p, r, r);
+                painter.setPen(QPen(style.background, 1.5));
+                painter.drawLine(p + QPointF(0, -5), p + QPointF(0, 2));
+                painter.setBrush(style.background);
+                painter.drawEllipse(p + QPointF(-2.5, 3.5), 2, 2);
+                painter.drawEllipse(p + QPointF(2.5, 3.5), 2, 2);
+                break;
+            case GitCommit::Kind::Normal:
+                painter.drawEllipse(p, r, r);
+                break;
+            }
+            painter.setPen(style.text);
+            if (!c.id.empty())
+                drawText(painter, QRectF(p.x() - column / 2, p.y() + r + 2, column, smallMetrics.height()),
+                         smallMetrics.elidedText(toQString(c.id), Qt::ElideRight, column - 2));
+            if (!c.tag.empty()) {
+                const QString tag = toQString(c.tag);
+                const qreal w = smallMetrics.horizontalAdvance(tag) + 10;
+                const QRectF box(p.x() - w / 2, p.y() - r - smallMetrics.height() - 8, w, smallMetrics.height() + 4);
+                painter.setPen(QPen(style.noteBorder, 1));
+                painter.setBrush(style.noteFill);
+                painter.drawRoundedRect(box, 3, 3);
+                painter.setPen(style.text);
+                drawText(painter, box, tag);
+            }
+        }
+    };
+    return drawing;
+}
+
 Drawing drawingFor(const QString &source, const MermaidRenderer::Style &style)
 {
     const Diagram diagram = parse(source.toStdU16String());
@@ -1198,6 +1684,18 @@ Drawing drawingFor(const QString &source, const MermaidRenderer::Style &style)
         break;
     case DiagramType::Timeline:
         body = drawTimeline(diagram.timeline, style);
+        break;
+    case DiagramType::Journey:
+        body = drawJourney(diagram.journey, style);
+        break;
+    case DiagramType::Quadrant:
+        body = drawQuadrant(diagram.quadrant, style);
+        break;
+    case DiagramType::XyChart:
+        body = drawXyChart(diagram.xy, style);
+        break;
+    case DiagramType::GitGraph:
+        body = drawGitGraph(diagram.git, style);
         break;
     case DiagramType::Sequence:
         body = drawSequence(diagram.sequence, style);

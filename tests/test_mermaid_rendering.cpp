@@ -54,13 +54,16 @@ TEST_CASE(mermaid_renderer_draws_supported_diagrams)
           QStringLiteral("stateDiagram-v2\n[*] --> A\nA --> [*]"), QStringLiteral("classDiagram\nA <|-- B\nA : +x"),
           QStringLiteral("gantt\nsection S\nTask :a1, 2024-01-01, 3d\nNext :after a1, 2d"),
           QStringLiteral("erDiagram\nA ||--o{ B : has"), QStringLiteral("mindmap\n  root\n    child"),
-          QStringLiteral("timeline\n  2020 : one : two")}) {
+          QStringLiteral("timeline\n  2020 : one : two"), QStringLiteral("journey\ntitle A\nsection S\n  task: 5: Me"),
+          QStringLiteral("quadrantChart\nx-axis Low --> High\nA: [0.2, 0.8]"),
+          QStringLiteral("xychart-beta\nx-axis [a, b]\nbar [1, 2]\nline [2, 1]"),
+          QStringLiteral("gitGraph\ncommit\nbranch dev\ncommit\ncheckout main\nmerge dev")}) {
         CHECK(MermaidRenderer::canDraw(source));
         const QImage image = MermaidRenderer::image(source, style);
         CHECK(!image.isNull());
         CHECK(image.width() > 20 && image.height() > 20);
     }
-    CHECK(!MermaidRenderer::canDraw(QStringLiteral("journey\ntitle A\nsection S\n  task: 5: Me")));
+    CHECK(!MermaidRenderer::canDraw(QStringLiteral("sankey-beta\na,b,1")));
     CHECK(!MermaidRenderer::canDraw(QStringLiteral("graph TD")));
     CHECK(MermaidRenderer::image(QStringLiteral("not a diagram"), style).isNull());
 

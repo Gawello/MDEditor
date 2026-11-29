@@ -1,6 +1,7 @@
 #include "markdown/Mermaid.h"
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <cstdlib>
 #include <string>
@@ -1702,6 +1703,308 @@ void parseTimeline(const std::vector<View> &lines, size_t first, Diagram &diagra
     }
 }
 
+// --- User journeys ---
+
+// A number written in the C locale (whatever the process's locale is).
+bool toNumber(View text, double *value)
+{
+    text = trim(text);
+    std::string ascii;
+    for (const char16_t c : text) {
+        if (c > 0x7f)
+            return false;
+        ascii += char(c);
+    }
+    if (ascii.empty())
+        return false;
+    const char *begin = ascii.data() + (ascii.front() == '+' ? 1 : 0);
+    const auto [end, error] = std::from_chars(begin, ascii.data() + ascii.size(), *value);
+    return error == std::errc() && end == ascii.data() + ascii.size();
+}
+
+void parseJourney(const std::vector<View> &lines, size_t first, Diagram &diagram)
+{
+    Journey &journey = diagram.journey;
+    for (size_t i = first + 1; i < lines.size(); ++i) {
+        const View line = trim(lines[i]);
+        View rest;
+        if (line.empty() || startsWith(line, u"%%") || startsWith(line, u"accTitle") || startsWith(line, u"accDescr"))
+            continue;
+        if (keyword(line, u"title", &rest)) {
+            diagram.title = cleanLabel(rest);
+            continue;
+        }
+        if (keyword(line, u"section", &rest)) {
+            journey.sections.push_back(cleanLabel(rest));
+            continue;
+        }
+        // "Task: score: actor, actor"
+        const size_t colon = line.find(u':');
+        if (colon == View::npos)
+            continue;
+        JourneyTask task;
+        task.name = cleanLabel(line.substr(0, colon));
+        const View after = line.substr(colon + 1);
+        const size_t second = after.find(u':');
+        double score = 0;
+        if (!toNumber(after.substr(0, second), &score))
+            continue;
+        task.score = std::clamp(int(std::lround(score)), 1, 5);
+        if (second != View::npos) {
+            View actors = after.substr(second + 1);
+            while (!actors.empty()) {
+                const size_t comma = actors.find(u',');
+                const String actor = cleanLabel(actors.substr(0, comma));
+                if (!actor.empty()) {
+                    task.actors.push_back(actor);
+                    if (std::find(journey.actors.begin(), journey.actors.end(), actor) == journey.actors.end())
+                        journey.actors.push_back(actor);
+                }
+                if (comma == View::npos)
+                    break;
+                actors = actors.substr(comma + 1);
+            }
+        }
+        task.section = int(journey.sections.size()) - 1;
+        journey.tasks.push_back(std::move(task));
+    }
+}
+
+// --- Quadrant charts ---
+
+void parseQuadrant(const std::vector<View> &lines, size_t first, Diagram &diagram)
+{
+    Quadrant &chart = diagram.quadrant;
+    // "Low --> High", or just "Low".
+    const auto axis = [](View text, String *low, String *high) {
+        const size_t arrow = text.find(u"-->");
+        *low = cleanLabel(text.substr(0, arrow));
+        *high = arrow == View::npos ? String() : cleanLabel(text.substr(arrow + 3));
+    };
+    for (size_t i = first + 1; i < lines.size(); ++i) {
+        const View line = trim(lines[i]);
+        View rest;
+        if (line.empty() || startsWith(line, u"%%") || startsWith(line, u"accTitle") || startsWith(line, u"accDescr")
+            || startsWith(line, u"classDef"))
+            continue;
+        if (keyword(line, u"title", &rest)) {
+            diagram.title = cleanLabel(rest);
+            continue;
+        }
+        if (keyword(line, u"x-axis", &rest)) {
+            axis(rest, &chart.xLow, &chart.xHigh);
+            continue;
+        }
+        if (keyword(line, u"y-axis", &rest)) {
+            axis(rest, &chart.yLow, &chart.yHigh);
+            continue;
+        }
+        bool quadrant = false;
+        for (int q = 1; q <= 4; ++q) {
+            const String word = u"quadrant-" + String(1, char16_t(u'0' + q));
+            if (keyword(line, word, &rest)) {
+                chart.quadrants[q - 1] = cleanLabel(rest);
+                quadrant = true;
+            }
+        }
+        if (quadrant)
+            continue;
+        // "Point A: [0.3, 0.6]" (styles after the bracket are ignored)
+        const size_t colon = line.rfind(u':', line.find(u'['));
+        const size_t open = line.find(u'[', colon == View::npos ? 0 : colon);
+        const size_t close = open == View::npos ? View::npos : line.find(u']', open);
+        const size_t comma = close == View::npos ? View::npos : line.find(u',', open);
+        if (colon == View::npos || close == View::npos || comma == View::npos || comma > close)
+            continue;
+        QuadrantPoint point;
+        point.label = cleanLabel(line.substr(0, colon));
+        if (!toNumber(line.substr(open + 1, comma - open - 1), &point.x)
+            || !toNumber(line.substr(comma + 1, close - comma - 1), &point.y))
+            continue;
+        point.x = std::clamp(point.x, 0.0, 1.0);
+        point.y = std::clamp(point.y, 0.0, 1.0);
+        chart.points.push_back(std::move(point));
+    }
+}
+
+// --- XY charts ---
+
+// A leading "title" (quoted, or words), and what follows it.
+View takeTitle(View text, String *title)
+{
+    text = trim(text);
+    if (!text.empty() && text.front() == u'"') {
+        const size_t close = text.find(u'"', 1);
+        *title = String(text.substr(1, close == View::npos ? View::npos : close - 1));
+        return close == View::npos ? View() : trim(text.substr(close + 1));
+    }
+    // Unquoted: words up to a '[' or a number.
+    size_t end = 0;
+    while (end < text.size() && text[end] != u'[') {
+        double ignored = 0;
+        const size_t space = text.find(u' ', end);
+        const View word = text.substr(end, space == View::npos ? View::npos : space - end);
+        if (toNumber(word, &ignored) || startsWith(word, u"-->"))
+            break;
+        end = space == View::npos ? text.size() : space + 1;
+    }
+    *title = cleanLabel(text.substr(0, end));
+    return trim(text.substr(end));
+}
+
+// "[a, b, c]": its items as written.
+bool bracketList(View text, std::vector<String> *items)
+{
+    text = trim(text);
+    if (text.size() < 2 || text.front() != u'[' || text.back() != u']')
+        return false;
+    text = text.substr(1, text.size() - 2);
+    while (true) {
+        const size_t comma = text.find(u',');
+        const String item = cleanLabel(text.substr(0, comma));
+        if (!item.empty())
+            items->push_back(item);
+        if (comma == View::npos)
+            break;
+        text = text.substr(comma + 1);
+    }
+    return true;
+}
+
+// "min --> max"
+bool numberRange(View text, double *min, double *max)
+{
+    const size_t arrow = text.find(u"-->");
+    return arrow != View::npos && toNumber(text.substr(0, arrow), min) && toNumber(text.substr(arrow + 3), max);
+}
+
+void parseXyChart(const std::vector<View> &lines, size_t first, Diagram &diagram)
+{
+    XyChart &chart = diagram.xy;
+    for (size_t i = first + 1; i < lines.size(); ++i) {
+        const View line = trim(lines[i]);
+        View rest;
+        if (line.empty() || startsWith(line, u"%%") || startsWith(line, u"accTitle") || startsWith(line, u"accDescr"))
+            continue;
+        if (keyword(line, u"title", &rest)) {
+            diagram.title = cleanLabel(rest);
+        } else if (keyword(line, u"x-axis", &rest)) {
+            const View after = takeTitle(rest, &chart.xTitle);
+            if (!bracketList(after, &chart.categories))
+                numberRange(after, &chart.xMin, &chart.xMax);
+        } else if (keyword(line, u"y-axis", &rest)) {
+            const View after = takeTitle(rest, &chart.yTitle);
+            chart.yRange = numberRange(after, &chart.yMin, &chart.yMax);
+        } else if (keyword(line, u"bar", &rest) || keyword(line, u"line", &rest)) {
+            XySeries series;
+            series.line = startsWith(line, u"line");
+            std::vector<String> items;
+            if (!bracketList(takeTitle(rest, &series.title), &items))
+                continue;
+            for (const String &item : items) {
+                double value = 0;
+                series.values.push_back(toNumber(item, &value) ? value : 0);
+            }
+            chart.series.push_back(std::move(series));
+        }
+    }
+}
+
+// --- Git graphs ---
+
+// `name: "value"` or `name: value` among a command's attributes.
+String attribute(View text, View name)
+{
+    for (size_t at = text.find(name); at != View::npos; at = text.find(name, at + 1)) {
+        if (at > 0 && !isSpace(text[at - 1]))
+            continue;
+        View rest = trim(text.substr(at + name.size()));
+        if (rest.empty() || rest.front() != u':')
+            continue;
+        rest = trim(rest.substr(1));
+        if (!rest.empty() && rest.front() == u'"') {
+            const size_t close = rest.find(u'"', 1);
+            return String(rest.substr(1, close == View::npos ? View::npos : close - 1));
+        }
+        size_t end = 0;
+        while (end < rest.size() && !isSpace(rest[end]))
+            ++end;
+        return String(rest.substr(0, end));
+    }
+    return {};
+}
+
+void parseGitGraph(const std::vector<View> &lines, size_t first, Diagram &diagram)
+{
+    GitGraph &git = diagram.git;
+    git.branches.push_back(u"main");
+    std::vector<int> head{-1}; // the last commit on each branch
+    int current = 0;
+    const auto branchIndex = [&](const String &name) {
+        const auto at = std::find(git.branches.begin(), git.branches.end(), name);
+        return at == git.branches.end() ? -1 : int(at - git.branches.begin());
+    };
+    const auto add = [&](GitCommit commit, View attributes) {
+        commit.branch = current;
+        commit.parent = head[size_t(current)];
+        if (commit.kind != GitCommit::Kind::CherryPick) // its id names the picked commit
+            commit.id = attribute(attributes, u"id");
+        commit.tag = attribute(attributes, u"tag");
+        const String type = attribute(attributes, u"type");
+        if (type == u"REVERSE")
+            commit.kind = GitCommit::Kind::Reverse;
+        else if (type == u"HIGHLIGHT")
+            commit.kind = GitCommit::Kind::Highlight;
+        head[size_t(current)] = int(git.commits.size());
+        git.commits.push_back(std::move(commit));
+    };
+    for (size_t i = first + 1; i < lines.size(); ++i) {
+        const View line = trim(lines[i]);
+        View rest;
+        if (line.empty() || startsWith(line, u"%%") || startsWith(line, u"accTitle") || startsWith(line, u"accDescr"))
+            continue;
+        if (keyword(line, u"title", &rest)) {
+            diagram.title = cleanLabel(rest);
+        } else if (keyword(line, u"commit", &rest)) {
+            add({}, rest);
+        } else if (keyword(line, u"branch", &rest)) {
+            size_t end = 0;
+            while (end < rest.size() && !isSpace(rest[end]))
+                ++end;
+            String name = cleanLabel(rest.substr(0, end));
+            if (name.empty() || branchIndex(name) >= 0)
+                continue;
+            git.branches.push_back(name);
+            head.push_back(head[size_t(current)]); // starts where the current branch is
+            current = int(git.branches.size()) - 1;
+        } else if (keyword(line, u"checkout", &rest) || keyword(line, u"switch", &rest)) {
+            const int b = branchIndex(cleanLabel(rest));
+            if (b >= 0)
+                current = b;
+        } else if (keyword(line, u"merge", &rest)) {
+            size_t end = 0;
+            while (end < rest.size() && !isSpace(rest[end]))
+                ++end;
+            const int from = branchIndex(cleanLabel(rest.substr(0, end)));
+            if (from < 0 || from == current)
+                continue;
+            GitCommit merge;
+            merge.kind = GitCommit::Kind::Merge;
+            merge.mergeParent = head[size_t(from)];
+            add(std::move(merge), rest.substr(end));
+        } else if (keyword(line, u"cherry-pick", &rest)) {
+            GitCommit pick;
+            pick.kind = GitCommit::Kind::CherryPick;
+            const String id = attribute(rest, u"id");
+            for (size_t c = 0; c < git.commits.size(); ++c) {
+                if (git.commits[c].id == id)
+                    pick.mergeParent = int(c);
+            }
+            add(std::move(pick), rest);
+        }
+    }
+}
+
 } // namespace
 
 double daysFromDate(int year, int month, int day)
@@ -1740,6 +2043,16 @@ bool Diagram::isEmpty() const
         return gantt.tasks.empty();
     case DiagramType::Timeline:
         return timeline.periods.empty();
+    case DiagramType::Journey:
+        return journey.tasks.empty();
+    case DiagramType::GitGraph:
+        return git.commits.empty();
+    case DiagramType::XyChart:
+        return std::all_of(xy.series.begin(), xy.series.end(), [](const XySeries &s) { return s.values.empty(); });
+    case DiagramType::Quadrant:
+        return quadrant.points.empty() && quadrant.xLow.empty() && quadrant.yLow.empty()
+               && std::all_of(std::begin(quadrant.quadrants), std::end(quadrant.quadrants),
+                              [](const std::u16string &q) { return q.empty(); });
     case DiagramType::Pie:
         return pie.slices.empty() || std::none_of(pie.slices.begin(), pie.slices.end(),
                                                   [](const PieSlice &s) { return s.value > 0; });
@@ -1808,6 +2121,18 @@ Diagram parse(std::u16string_view source)
     } else if (type == u"timeline") {
         diagram.type = DiagramType::Timeline;
         parseTimeline(trimmed, i, diagram);
+    } else if (type == u"journey") {
+        diagram.type = DiagramType::Journey;
+        parseJourney(trimmed, i, diagram);
+    } else if (type == u"gitgraph" || startsWith(type, u"gitgraph:")) {
+        diagram.type = DiagramType::GitGraph;
+        parseGitGraph(trimmed, i, diagram);
+    } else if (type == u"xychart-beta" || type == u"xychart") {
+        diagram.type = DiagramType::XyChart;
+        parseXyChart(trimmed, i, diagram);
+    } else if (type == u"quadrantchart") {
+        diagram.type = DiagramType::Quadrant;
+        parseQuadrant(trimmed, i, diagram);
     }
     return diagram;
 }

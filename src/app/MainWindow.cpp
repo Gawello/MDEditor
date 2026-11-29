@@ -2571,16 +2571,40 @@ void MainWindow::showQuickSwitcher()
 void MainWindow::showCommandPalette()
 {
     PaletteDialog dialog(this, tr("Type a command…"));
-    // Recently used commands first, as in Obsidian; each run moves to the top.
+    // Pinned commands first, then the recently used ones, as in Obsidian; each run moves to the top.
     QList<PaletteDialog::Item> items = commandItems();
     const QStringList recent = AppSettings::instance().value(QStringLiteral("palette/recent")).toStringList();
+    const QStringList pinned = AppSettings::instance().value(QStringLiteral("palette/pinned")).toStringList();
     const auto keyOf = [](const PaletteDialog::Item &item) { return item.detail + QStringLiteral(" › ") + item.text; };
     std::stable_sort(items.begin(), items.end(), [&](const PaletteDialog::Item &a, const PaletteDialog::Item &b) {
+        const qsizetype pa = pinned.indexOf(keyOf(a)), pb = pinned.indexOf(keyOf(b));
+        if (pa != pb)
+            return (pa < 0 ? pinned.size() : pa) < (pb < 0 ? pinned.size() : pb);
         const qsizetype ra = recent.indexOf(keyOf(a)), rb = recent.indexOf(keyOf(b));
         return (ra < 0 ? recent.size() : ra) < (rb < 0 ? recent.size() : rb);
     });
     for (PaletteDialog::Item &item : items) {
-        item.run = [run = item.run, key = keyOf(item)] {
+        if (pinned.contains(keyOf(item)))
+            item.detail = QStringLiteral("📌 ") + item.detail;
+    }
+    const auto realKey = [keyOf](const PaletteDialog::Item &item) {
+        PaletteDialog::Item plain = item;
+        plain.detail.remove(QStringLiteral("📌 "));
+        return keyOf(plain);
+    };
+    dialog.setContextMenu([this, realKey](QMenu *menu, const PaletteDialog::Item &item) {
+        const QString key = realKey(item);
+        const bool isPinned = AppSettings::instance().value(QStringLiteral("palette/pinned")).toStringList().contains(key);
+        menu->addAction(isPinned ? tr("Unpin Command") : tr("Pin Command"), this, [key, isPinned] {
+            QStringList list = AppSettings::instance().value(QStringLiteral("palette/pinned")).toStringList();
+            list.removeAll(key);
+            if (!isPinned)
+                list << key;
+            AppSettings::instance().setValue(QStringLiteral("palette/pinned"), list);
+        });
+    });
+    for (PaletteDialog::Item &item : items) {
+        item.run = [run = item.run, key = realKey(item)] {
             QStringList list = AppSettings::instance().value(QStringLiteral("palette/recent")).toStringList();
             list.removeAll(key);
             list.prepend(key);

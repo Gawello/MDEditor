@@ -27,7 +27,7 @@ any text file can be edited, not just Markdown.
 | Tables with rich editing | ✅ | Row/column menus, sort, alignment, Prettify | | |
 | Code blocks with syntax colors | ✅ | ~22 languages | | |
 | Math (`$…$`, `$$…$$`, MathJax) | 🟡 | MicroTeX covers most LaTeX; no MathJax extensions | P3 | M |
-| Mermaid diagrams | 🟡 | Native renderer: flowchart, sequence, state, class, ER, Gantt, mind map, timeline, pie (also in PDF/HTML export). Missing: journey, git graph, quadrant, XY, sankey and the rest; click handlers | P2 | L |
+| Mermaid diagrams | 🟡 | Native renderer: flowchart, sequence, state, class, ER, Gantt, mind map, timeline, user journey, quadrant, XY chart, git graph, pie (also in PDF/HTML export). Missing: sankey, block, C4, architecture and the rest; click handlers | P2 | L |
 | Callouts (`> [!type]`, foldable `+`/`-`) | ✅ | Missing: icons, nested callouts, custom types | P2 | S |
 | Comments `%%…%%` | ✅ | | | |
 | Footnotes `[^1]` | ✅ | Superscript, hover text, Ctrl+click to definition | | |
@@ -121,10 +121,10 @@ any text file can be edited, not just Markdown.
 | Quick switcher (Ctrl+O), create a note from it | ✅ | | | |
 | Quick switcher: aliases, headings (`#`), attachments filter | 🟡 | Aliases; `Note#heading` and `#heading` (the current note) list headings; no attachments filter | P3 | S |
 | Command palette (Ctrl+P) | ✅ | | | |
-| Pinned commands, recently used first | 🟡 | Recently used first; no pinned commands | P3 | S |
+| Pinned commands, recently used first | ✅ | Right-click a command → Pin Command; pinned first, then recently used | | |
 | Search in the folder | ✅ | Text, match case, regex, tag results | | |
 | Search operators (`path:`, `file:`, `tag:`, `line:`, `section:`, `block:`, `task:`, `[property:value]`) | ✅ | | | |
-| Explain search, sort results, more context, copy results | ❌ | | P3 | S |
+| Explain search, sort results, more context, copy results | 🟡 | ⋯ in the search panel: sort (name, modified, created), collapse results, copy results as links; no explain or more context | P3 | S |
 | Navigation history: Back / Forward (Alt+←/→) | ✅ | Window-wide, across tabs and panes; mouse side buttons | | |
 | Bookmarks: files and folders | ✅ | | | |
 | Bookmarks: searches, headings, graphs, groups | 🟡 | Headings (outline right-click, Go menu), searches (☆ in the search panel, Go menu) and groups (right-click: New Group, Move to Group; a click folds); no graphs | P3 | S |
@@ -186,8 +186,8 @@ any text file can be edited, not just Markdown.
 
 | Obsidian | MDEditor | Notes | Prio | Effort |
 |---|---|---|---|---|
-| Canvas (`.canvas`, JSON Canvas: cards, notes, media, groups, arrows) | 🟡 | Same file format, written byte-faithfully. Cards (text, file, link), groups, labeled colored arrows, editing, drop, undo. Snap to grid, export as image, convert card to file. Missing: web page previews (link cards show the address), card alignment tools | P2 | L |
-| Bases (`.base`: table and card views of notes by properties, filters, formulas) | 🟡 | Tables and cards, filters, formulas, sort, group, limit, summaries, editable property cells; expressions checked against Obsidian 1.15. Also ```base blocks in notes (a table image, `this` = the note). Missing: list view, interactive embedded bases, filter editor UI, rich cell rendering (links as chips, images) | P2 | L |
+| Canvas (`.canvas`, JSON Canvas: cards, notes, media, groups, arrows) | 🟡 | Same file format, written byte-faithfully. Cards (text, file, link), groups, labeled colored arrows, editing, drop, undo. Snap to grid, export as image, convert card to file. Align menu (align, arrange in a row / column / grid, distribute, justify). Missing: web page previews (link cards show the address) | P2 | L |
+| Bases (`.base`: table and card views of notes by properties, filters, formulas) | 🟡 | Tables, cards and lists (markers, nested properties, separator), filters, formulas, sort, group, limit, summaries, editable property cells; expressions checked against Obsidian 1.15. Also ```base blocks in notes (a table image, `this` = the note). Missing: interactive embedded bases, filter editor UI, rich cell rendering (links as chips, images) | P2 | L |
 | Slides (presentation from `---`-separated notes) | ✅ | View → Start Presentation, tab menu; rendered like the reading view | P3 | M |
 | Audio recorder (record into an attachment) | ❌ | QtMultimedia | P3 | M |
 | Web viewer (open web links in a tab, save as note) | ❌ | Needs QtWebEngine (large) | P3 | L |

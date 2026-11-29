@@ -9,14 +9,19 @@
 #include "syntax/Syntax.h"
 
 #include <QCheckBox>
+#include <QClipboard>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QHBoxLayout>
+#include <QHash>
 #include <QLabel>
 #include <QLineEdit>
-#include <QToolButton>
+#include <QMenu>
 #include <QRegularExpression>
+#include <QToolButton>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
@@ -72,6 +77,12 @@ SearchPanel::SearchPanel(NoteIndex *index, QWidget *parent)
     m_bookmark->setObjectName(QStringLiteral("bookmarkSearch"));
     m_bookmark->setAutoRaise(true);
     options->addWidget(m_bookmark);
+    m_more = new QToolButton(this);
+    m_more->setText(QStringLiteral("⋯"));
+    m_more->setToolTip(tr("Sort, collapse, copy results"));
+    m_more->setAutoRaise(true);
+    options->addWidget(m_more);
+    connect(m_more, &QToolButton::clicked, this, &SearchPanel::showMenu);
     connect(m_bookmark, &QToolButton::clicked, this, [this] {
         if (!text().trimmed().isEmpty())
             Bookmarks::toggle(Bookmarks::searchKey(text().trimmed()));
@@ -256,6 +267,7 @@ void SearchPanel::search()
     if (m_cancel)
         *m_cancel = true;
     m_results->clear();
+    m_shown.clear();
     const Query query{m_field->text(), m_case->isChecked(), m_regex->isChecked(), m_index->root()};
     if (query.text.isEmpty()) {
         m_status->clear();
@@ -278,12 +290,88 @@ void SearchPanel::search()
         files.erase(std::remove_if(files.begin(), files.end(), [&prefix](const QString &file) { return !file.startsWith(prefix); }),
                     files.end());
     }
-    m_watcher.setFuture(runInBackground([files, query, cancel] { return run(files, query, cancel.get()); }));
+    const Sort order = sort();
+    m_watcher.setFuture(runInBackground([files, query, cancel, order] {
+        QList<FileMatches> results = run(files, query, cancel.get());
+        sortResults(results, order);
+        return results;
+    }));
+}
+
+SearchPanel::Sort SearchPanel::sort() const
+{
+    return Sort(std::clamp(AppSettings::instance().value(QStringLiteral("search/sort"), 0).toInt(), 0, 5));
+}
+
+void SearchPanel::setSort(Sort sort)
+{
+    AppSettings::instance().setValue(QStringLiteral("search/sort"), int(sort));
+    if (!m_shown.isEmpty() && !m_field->text().isEmpty())
+        search();
+}
+
+void SearchPanel::sortResults(QList<FileMatches> &results, Sort sort)
+{
+    const auto name = [](const QString &path) { return QFileInfo(path).fileName(); };
+    if (sort == Sort::NameAscending || sort == Sort::NameDescending) {
+        std::stable_sort(results.begin(), results.end(), [&](const FileMatches &a, const FileMatches &b) {
+            const int c = name(a.path).compare(name(b.path), Qt::CaseInsensitive);
+            return sort == Sort::NameAscending ? c < 0 : c > 0;
+        });
+        return;
+    }
+    const bool created = sort == Sort::CreatedNewest || sort == Sort::CreatedOldest;
+    const bool newest = sort == Sort::ModifiedNewest || sort == Sort::CreatedNewest;
+    QHash<QString, QDateTime> times;
+    for (const FileMatches &file : std::as_const(results)) {
+        const QFileInfo info(file.path);
+        times.insert(file.path, created && info.birthTime().isValid() ? info.birthTime() : info.lastModified());
+    }
+    std::stable_sort(results.begin(), results.end(), [&](const FileMatches &a, const FileMatches &b) {
+        return newest ? times.value(a.path) > times.value(b.path) : times.value(a.path) < times.value(b.path);
+    });
+}
+
+QString SearchPanel::resultsAsMarkdown() const
+{
+    // Links as the note-link settings write them, as if from a note at the folder's top.
+    const QString from = QDir(m_index->root()).filePath(QStringLiteral("_.md"));
+    QStringList lines;
+    for (const FileMatches &file : m_shown)
+        lines << QStringLiteral("- ") + MarkdownEditor::linkTo(file.path, from);
+    return lines.join(u'\n');
+}
+
+void SearchPanel::showMenu()
+{
+    QMenu menu(this);
+    QMenu *order = menu.addMenu(tr("&Sort"));
+    const std::pair<Sort, QString> sorts[] = {
+        {Sort::NameAscending, tr("File name (A to Z)")},        {Sort::NameDescending, tr("File name (Z to A)")},
+        {Sort::ModifiedNewest, tr("Modified time (new to old)")}, {Sort::ModifiedOldest, tr("Modified time (old to new)")},
+        {Sort::CreatedNewest, tr("Created time (new to old)")},   {Sort::CreatedOldest, tr("Created time (old to new)")}};
+    for (const auto &[value, text] : sorts) {
+        QAction *action = order->addAction(text, this, [this, value] { setSort(value); });
+        action->setCheckable(true);
+        action->setChecked(sort() == value);
+    }
+    QAction *collapse = menu.addAction(tr("&Collapse Results"), this, [this](bool on) {
+        AppSettings::instance().setValue(QStringLiteral("search/collapsed"), on);
+        on ? m_results->collapseAll() : m_results->expandAll();
+    });
+    collapse->setCheckable(true);
+    collapse->setChecked(AppSettings::instance().value(QStringLiteral("search/collapsed"), false).toBool());
+    menu.addSeparator();
+    QAction *copy = menu.addAction(tr("C&opy Search Results"), this,
+                                   [this] { QGuiApplication::clipboard()->setText(resultsAsMarkdown()); });
+    copy->setEnabled(!m_shown.isEmpty());
+    menu.exec(m_more->mapToGlobal(QPoint(0, m_more->height())));
 }
 
 void SearchPanel::showResults(const QList<FileMatches> &results, bool truncated)
 {
     m_results->clear();
+    m_shown = results;
     const QDir root(m_index->root());
     int count = 0;
     for (const FileMatches &file : results) {
@@ -311,7 +399,8 @@ void SearchPanel::showResults(const QList<FileMatches> &results, bool truncated)
             ++count;
         }
     }
-    m_results->expandAll();
+    if (!AppSettings::instance().value(QStringLiteral("search/collapsed"), false).toBool())
+        m_results->expandAll();
     if (results.isEmpty())
         m_status->setText(tr("No matches."));
     else if (truncated)
@@ -337,6 +426,8 @@ void SearchPanel::showTag(const QString &tag)
         }
     }
     paths.sort(Qt::CaseInsensitive);
+    if (sort() == Sort::NameDescending)
+        std::reverse(paths.begin(), paths.end()); // times would need the disk here: only names change the order
     // The lines with the tag, found like a search (frontmatter tags give the file alone).
     const QString escaped = QRegularExpression::escape(tag);
     const Query query{QStringLiteral("(?<!\\S)#%1(?:/[^\\s]*)?(?![\\w/-])").arg(escaped), false, true, {}};

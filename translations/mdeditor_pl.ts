@@ -69,6 +69,10 @@
         <translation>&amp;Karty</translation>
     </message>
     <message>
+        <source>&amp;List</source>
+        <translation>&amp;Lista</translation>
+    </message>
+    <message>
         <source>Properties</source>
         <translation>Właściwości</translation>
     </message>
@@ -99,6 +103,10 @@
     <message>
         <source>Table</source>
         <translation>Tabela</translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation>Lista</translation>
     </message>
     <message>
         <source>&amp;Hide Column</source>
@@ -213,6 +221,62 @@
     <message>
         <source>Create &amp;Group</source>
         <translation>Utwórz &amp;grupę</translation>
+    </message>
+    <message>
+        <source>&amp;Align</source>
+        <translation>&amp;Wyrównaj</translation>
+    </message>
+    <message>
+        <source>Align Left</source>
+        <translation>Wyrównaj do lewej</translation>
+    </message>
+    <message>
+        <source>Align Center</source>
+        <translation>Wyśrodkuj w poziomie</translation>
+    </message>
+    <message>
+        <source>Align Right</source>
+        <translation>Wyrównaj do prawej</translation>
+    </message>
+    <message>
+        <source>Align Top</source>
+        <translation>Wyrównaj do góry</translation>
+    </message>
+    <message>
+        <source>Align Middle</source>
+        <translation>Wyśrodkuj w pionie</translation>
+    </message>
+    <message>
+        <source>Align Bottom</source>
+        <translation>Wyrównaj do dołu</translation>
+    </message>
+    <message>
+        <source>Arrange in a Row</source>
+        <translation>Ułóż w wierszu</translation>
+    </message>
+    <message>
+        <source>Arrange in a Column</source>
+        <translation>Ułóż w kolumnie</translation>
+    </message>
+    <message>
+        <source>Arrange in a Grid</source>
+        <translation>Ułóż w siatce</translation>
+    </message>
+    <message>
+        <source>Distribute Horizontal Spacing</source>
+        <translation>Rozłóż równo w poziomie</translation>
+    </message>
+    <message>
+        <source>Distribute Vertical Spacing</source>
+        <translation>Rozłóż równo w pionie</translation>
+    </message>
+    <message>
+        <source>Justify Horizontally</source>
+        <translation>Wyrównaj szerokość</translation>
+    </message>
+    <message>
+        <source>Justify Vertically</source>
+        <translation>Wyrównaj wysokość</translation>
     </message>
     <message>
         <source>&amp;Zoom to Selection</source>
@@ -1751,6 +1815,14 @@ Zapisać %2 jako UTF-8?</translation>
         <translation>Wpisz polecenie…</translation>
     </message>
     <message>
+        <source>Unpin Command</source>
+        <translation>Odepnij polecenie</translation>
+    </message>
+    <message>
+        <source>Pin Command</source>
+        <translation>Przypnij polecenie</translation>
+    </message>
+    <message>
         <source>No notes in the open folder</source>
         <translation>Brak notatek w otwartym folderze</translation>
     </message>
@@ -3087,6 +3159,10 @@ Usunąć trwale? Tego nie da się cofnąć.</translation>
         <translation>Wszystkie słowa muszą być w notatce. Także: &quot;dokładna fraza&quot;, -wykluczone, a OR b, path:, file:, tag:, line:(…), section:(…), block:(…), task:, task-todo:, task-done:, match-case:</translation>
     </message>
     <message>
+        <source>Sort, collapse, copy results</source>
+        <translation>Sortuj, zwiń, kopiuj wyniki</translation>
+    </message>
+    <message>
         <source>Search the whole folder</source>
         <translation>Szukaj w całym folderze</translation>
     </message>
@@ -3113,6 +3189,42 @@ Usunąć trwale? Tego nie da się cofnąć.</translation>
     <message>
         <source>Searching…</source>
         <translation>Szukanie…</translation>
+    </message>
+    <message>
+        <source>&amp;Sort</source>
+        <translation>&amp;Sortuj</translation>
+    </message>
+    <message>
+        <source>File name (A to Z)</source>
+        <translation>Nazwa pliku (A do Z)</translation>
+    </message>
+    <message>
+        <source>File name (Z to A)</source>
+        <translation>Nazwa pliku (Z do A)</translation>
+    </message>
+    <message>
+        <source>Modified time (new to old)</source>
+        <translation>Data modyfikacji (od najnowszych)</translation>
+    </message>
+    <message>
+        <source>Modified time (old to new)</source>
+        <translation>Data modyfikacji (od najstarszych)</translation>
+    </message>
+    <message>
+        <source>Created time (new to old)</source>
+        <translation>Data utworzenia (od najnowszych)</translation>
+    </message>
+    <message>
+        <source>Created time (old to new)</source>
+        <translation>Data utworzenia (od najstarszych)</translation>
+    </message>
+    <message>
+        <source>&amp;Collapse Results</source>
+        <translation>&amp;Zwiń wyniki</translation>
+    </message>
+    <message>
+        <source>C&amp;opy Search Results</source>
+        <translation>&amp;Kopiuj wyniki wyszukiwania</translation>
     </message>
     <message>
         <source>No matches.</source>

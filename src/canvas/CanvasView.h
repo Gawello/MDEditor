@@ -46,6 +46,14 @@ public:
                          const QString &toSide = {});
     void setText(const QString &id, const QString &text);
     void setNodeRect(const QString &id, const QRectF &rect);
+    // Obsidian's Align menu, on the selected cards (or the cards in one selected group).
+    enum class Arrange {
+        Left, Center, Right, Top, Middle, Bottom,       // align to the box around them
+        Row, Column, Grid,                              // put next to each other, a grid's spacing apart
+        DistributeHorizontally, DistributeVertically,   // equal gaps between them
+        JustifyHorizontally, JustifyVertically,         // as wide (tall) as the box
+    };
+    void arrange(const QStringList &ids, Arrange how);
     void setColor(const QStringList &ids, const QString &color); // nodes or edges; empty: none
     void setEdgeLabel(const QString &id, const QString &label);
     void remove(const QStringList &ids);
