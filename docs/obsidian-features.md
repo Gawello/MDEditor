@@ -119,7 +119,7 @@ any text file can be edited, not just Markdown.
 | Obsidian | MDEditor | Notes | Prio | Effort |
 |---|---|---|---|---|
 | Quick switcher (Ctrl+O), create a note from it | ✅ | | | |
-| Quick switcher: aliases, headings (`#`), attachments filter | 🟡 | Aliases | P2 | S |
+| Quick switcher: aliases, headings (`#`), attachments filter | 🟡 | Aliases; `Note#heading` and `#heading` (the current note) list headings; no attachments filter | P3 | S |
 | Command palette (Ctrl+P) | ✅ | | | |
 | Pinned commands, recently used first | 🟡 | Recently used first; no pinned commands | P3 | S |
 | Search in the folder | ✅ | Text, match case, regex, tag results | | |
@@ -127,10 +127,10 @@ any text file can be edited, not just Markdown.
 | Explain search, sort results, more context, copy results | ❌ | | P3 | S |
 | Navigation history: Back / Forward (Alt+←/→) | ✅ | Window-wide, across tabs and panes; mouse side buttons | | |
 | Bookmarks: files and folders | ✅ | | | |
-| Bookmarks: searches, headings, graphs, groups | 🟡 | Headings (outline right-click, Go menu) and searches (☆ in the search panel, Go menu); no graphs or groups | P3 | M |
+| Bookmarks: searches, headings, graphs, groups | 🟡 | Headings (outline right-click, Go menu), searches (☆ in the search panel, Go menu) and groups (right-click: New Group, Move to Group; a click folds); no graphs | P3 | S |
 | Outline (table of contents, auto-scroll to the current section) | ✅ | | | |
 | Outline: filter, collapse all, drag a heading to move its section | 🟡 | Filter and collapse all; no dragging | P3 | M |
-| Tags pane: sort by name / frequency, nested or flat, filter | 🟡 | Nested, by name or count; no flat view or filter | P3 | S |
+| Tags pane: sort by name / frequency, nested or flat, filter | ✅ | By name or count, nested or flat (right-click), a filter field | | |
 | Footnotes pane, file properties pane, all properties pane | ✅ | View → Footnotes, File Properties, All Properties | | |
 | Random note | ✅ | Go → Open Random Note | | |
 | Recent files | ✅ | File → Open Recent | | |
@@ -142,7 +142,7 @@ any text file can be edited, not just Markdown.
 |---|---|---|---|---|
 | File explorer: create, rename, move (drag), duplicate, delete | ✅ | | | |
 | Sort by name / modified / created | ✅ | ⇅ in the folder panel | | |
-| Explorer toolbar: auto-reveal current file, expand / collapse all, filter | 🟡 | The current file is always shown; collapse all; no filter | P3 | S |
+| Explorer toolbar: auto-reveal current file, expand / collapse all, filter | ✅ | The current file is always shown; collapse all; ⌕ filters by name (closed folders too, searched in the background) | | |
 | Select several files (Ctrl/Shift+click): move, delete, bookmark, new folder with them | ✅ | No "new folder with them" | | |
 | "Search in folder" on a folder | ✅ | | | |
 | Copy path relative to the open folder, as an app URL | 🟡 | Full path, relative to the folder, file name; no app URL | P3 | S |
@@ -195,7 +195,7 @@ any text file can be edited, not just Markdown.
 | Footnotes view (all footnotes of the note) | ✅ | View → Footnotes | | |
 | Daily notes (folder, date format, template) | ✅ | | | |
 | Templates (folder, `{{title}}`, `{{date}}`, `{{time}}`) | ✅ | | | |
-| Calendar for daily notes | ❌ | Community plugin in Obsidian; cheap here | P3 | S |
+| Calendar for daily notes | ✅ | Right sidebar → Calendar (View menu): days with a daily note marked, a click opens or creates it | | |
 
 ## 9. Appearance and settings
 
@@ -203,7 +203,7 @@ any text file can be edited, not just Markdown.
 |---|---|---|---|---|
 | Light / dark / system, themes | ✅ | 8 built-in, JSON themes | | |
 | Accent color | 🟡 | Per theme, not a separate setting | P3 | S |
-| Interface font, text font, monospace font | 🟡 | Text font only | P3 | S |
+| Interface font, text font, monospace font | ✅ | Settings → Appearance | | |
 | Font size, quick size change (Ctrl+wheel), zoom level | 🟡 | Font size and Zoom In/Out | P3 | S |
 | Readable line length | ✅ | | | |
 | Community theme browser | ❌ | | P3 | M |

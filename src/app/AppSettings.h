@@ -16,6 +16,8 @@ public:
     static constexpr auto languageKey = "appearance/language"; // "en", "pl"; absent: the system's
     static constexpr auto fontFamilyKey = "editor/fontFamily";
     static constexpr auto fontSizeKey = "editor/fontSize";
+    static constexpr auto monoFontFamilyKey = "editor/monoFontFamily";       // code; empty: the system's
+    static constexpr auto interfaceFontFamilyKey = "appearance/interfaceFont"; // menus, panels; empty: the system's
     static constexpr auto readableWidthKey = "editor/readableWidth";
     static constexpr auto indentSizeKey = "editor/indentSize";
     static constexpr auto attachmentsFolderKey = "editor/attachmentsFolder";
@@ -63,6 +65,8 @@ public:
     QString theme() const { return value(themeKey, QStringLiteral("system")).toString(); }
     QString fontFamily() const { return value(fontFamilyKey).toString(); } // empty: system default
     qreal fontSize() const { return value(fontSizeKey, 12.0).toReal(); }
+    QString monoFontFamily() const { return value(monoFontFamilyKey).toString(); }
+    QString interfaceFontFamily() const { return value(interfaceFontFamilyKey).toString(); }
     int readableWidth() const { return value(readableWidthKey, 100).toInt(); } // characters, 0 = full width
     int indentSize() const { return value(indentSizeKey, 4).toInt(); }
     QString attachmentsFolder() const { return value(attachmentsFolderKey, QStringLiteral("assets")).toString(); }

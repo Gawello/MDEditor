@@ -211,8 +211,11 @@ MarkdownEditor::MarkdownEditor(QWidget *parent)
     document()->setModified(false); // setDocumentMargin() counts as a modification
 
     connect(&AppSettings::instance(), &AppSettings::changed, this, [this](const QString &key) {
-        if (key == QLatin1String(AppSettings::fontFamilyKey) || key == QLatin1String(AppSettings::fontSizeKey))
+        if (key == QLatin1String(AppSettings::fontFamilyKey) || key == QLatin1String(AppSettings::fontSizeKey)
+            || key == QLatin1String(AppSettings::interfaceFontFamilyKey))
             applyFontSettings();
+        else if (key == QLatin1String(AppSettings::monoFontFamilyKey))
+            m_markdown ? applyTheme() : applyFontSettings();
         else if (key == QLatin1String(AppSettings::readableWidthKey) || key == QLatin1String(AppSettings::indentSizeKey))
             applyTheme();
         else if (key == QLatin1String(AppSettings::lineNumbersKey))
@@ -349,7 +352,7 @@ void MarkdownEditor::applyFontSettings()
     QFont base = QApplication::font();
     const QString family = AppSettings::instance().fontFamily();
     if (!m_markdown)
-        base = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+        base = EditorTheme::monospaceFont();
     else if (!family.isEmpty())
         base.setFamily(family);
     base.setFamilies(EditorTheme::withEmoji(base));

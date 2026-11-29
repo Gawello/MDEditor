@@ -809,12 +809,56 @@
         <translation>Zwiń wszystko</translation>
     </message>
     <message>
+        <source>Filter files</source>
+        <translation>Filtruj pliki</translation>
+    </message>
+    <message>
+        <source>Filter by name…</source>
+        <translation>Filtruj po nazwie…</translation>
+    </message>
+    <message>
         <source>Open folder</source>
         <translation>Otwórz folder</translation>
     </message>
     <message>
+        <source>New Group</source>
+        <translation>Nowa grupa</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation>Nazwa:</translation>
+    </message>
+    <message>
+        <source>&amp;New Group…</source>
+        <translation>&amp;Nowa grupa…</translation>
+    </message>
+    <message>
+        <source>Re&amp;name Group…</source>
+        <translation>Zmień nazwę &amp;grupy…</translation>
+    </message>
+    <message>
+        <source>Rename Group</source>
+        <translation>Zmień nazwę grupy</translation>
+    </message>
+    <message>
+        <source>&amp;Delete Group</source>
+        <translation>&amp;Usuń grupę</translation>
+    </message>
+    <message>
         <source>&amp;Remove Bookmark</source>
         <translation>&amp;Usuń zakładkę</translation>
+    </message>
+    <message>
+        <source>Move to &amp;Group</source>
+        <translation>Przenieś do &amp;grupy</translation>
+    </message>
+    <message>
+        <source>No Group</source>
+        <translation>Bez grupy</translation>
+    </message>
+    <message>
+        <source>New Group…</source>
+        <translation>Nowa grupa…</translation>
     </message>
     <message>
         <source>Copy &amp;Path</source>
@@ -1019,6 +1063,10 @@
     <message>
         <source>All Properties</source>
         <translation>Wszystkie właściwości</translation>
+    </message>
+    <message>
+        <source>Calendar</source>
+        <translation>Kalendarz</translation>
     </message>
     <message>
         <source>Link Mention</source>
@@ -1683,10 +1731,6 @@ Zapisać %2 jako UTF-8?</translation>
         <translation>Znajdź lub utwórz notatkę…</translation>
     </message>
     <message>
-        <source>↑↓ to move · Enter to open · Shift+Enter to create</source>
-        <translation>↑↓ wybór · Enter otwiera · Shift+Enter tworzy</translation>
-    </message>
-    <message>
         <source>open</source>
         <translation>otwarta</translation>
     </message>
@@ -2001,6 +2045,10 @@ Umieść tam notatki, aby używać ich jako szablonów, albo wybierz inny folder
     <message>
         <source>%1 selected</source>
         <translation>zaznaczono: %1</translation>
+    </message>
+    <message>
+        <source>↑↓ to move · Enter to open · Shift+Enter to create · # for headings</source>
+        <translation>↑↓ wybór · Enter otwiera · Shift+Enter tworzy · # nagłówki</translation>
     </message>
     <message>
         <source>&lt;b&gt;Groups&lt;/b&gt;</source>
@@ -3442,6 +3490,14 @@ szkice/stare
         <translation>Rozmiar czcionki</translation>
     </message>
     <message>
+        <source>Interface font</source>
+        <translation>Czcionka interfejsu</translation>
+    </message>
+    <message>
+        <source>Monospace font</source>
+        <translation>Czcionka o stałej szerokości</translation>
+    </message>
+    <message>
         <source> characters</source>
         <translation> znaków</translation>
     </message>
@@ -3614,6 +3670,10 @@ szkice/stare
 <context>
     <name>TagPanel</name>
     <message>
+        <source>Filter tags…</source>
+        <translation>Filtruj tagi…</translation>
+    </message>
+    <message>
         <source>&amp;Rename Tag…</source>
         <translation>&amp;Zmień nazwę tagu…</translation>
     </message>
@@ -3626,12 +3686,20 @@ szkice/stare
         <translation>Sortuj według &amp;liczby</translation>
     </message>
     <message>
+        <source>Show N&amp;ested Tags</source>
+        <translation>Pokaż tagi za&amp;gnieżdżone</translation>
+    </message>
+    <message>
         <source>Open a folder to see its tags.</source>
         <translation>Otwórz folder, aby zobaczyć jego tagi.</translation>
     </message>
     <message>
         <source>Reading notes…</source>
         <translation>Wczytywanie notatek…</translation>
+    </message>
+    <message>
+        <source>No tags match.</source>
+        <translation>Żaden tag nie pasuje.</translation>
     </message>
     <message>
         <source>No tags in this folder.</source>

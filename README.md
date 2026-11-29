@@ -72,7 +72,7 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   the current file), Ctrl+Alt+click or Ctrl+Alt+Enter in the next pane (a new one to the right if there is none). `[[Note#Heading]]`, `[[Note#^block]]`,
   `[[#Heading]]` and `[x](Note.md#heading-slug)` scroll to the heading or block; `[[Note]]` also finds a note by
   its `aliases:`; following a link to a note that doesn't exist creates it where new notes go
-- Tags pane: nested tags with their counts, sorted by name or count; right-click → Rename Tag… renames it in every note
+- Tags pane: nested (or flat) tags with their counts, sorted by name or count, with a filter; right-click → Rename Tag… renames it in every note
   (`#tag`, `#tag/child` and front matter lists)
 - Footnotes (View → Footnotes; inline `^[text]` ones too): the note's footnotes with their text; click one to go to its reference or definition
 - Backlinks (View → Backlinks, or the "N backlinks" button in the status bar): the notes linking to this one with
@@ -87,7 +87,8 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   it to open, copy, reveal, reset its size, remove the link or delete the file
 - The note's name is shown as a title above it; editing it renames the file (links follow)
 - Folder panel: sort by name or modification time (⇅, folders first, natural number order), collapse all (⊟),
-  Ctrl/Shift+click to select several items and move, bookmark or delete them together, Search in Folder on a folder
+  ⌕ filters the tree by name (folders with matches open), Ctrl/Shift+click to select several items and move,
+  bookmark or delete them together, Search in Folder on a folder
 - What opens at startup (Settings → Notes): the last session's tabs, a new note, today's daily note or a given file
 - Where new notes go (the open folder, the current note's folder or a given one) and where pasted images go (a
   subfolder, next to the note, or a folder in the open folder); File → Open Recent lists recent folders too
@@ -128,6 +129,7 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
 - Find and replace (Ctrl+F / Ctrl+H, F3 / Shift+F3): match case, whole word, regular expressions with `$1`
   groups, all matches highlighted, Replace All as one undo step
 - Quick switcher (Ctrl+O): type part of a name to open any file in the folder, or Shift+Enter to create the note;
+  `Note#` lists that note's headings, `#` the current note's;
   the file dialog is Ctrl+Alt+O. Command palette (Ctrl+P): every menu command by name
 - Go → Back / Forward (Alt+← / Alt+→, Ctrl+Alt+← / →, or the mouse's side buttons) through the notes and places
   visited, across tabs and panes; File → Reopen Closed Tab (Ctrl+Shift+T); Ctrl+1…8 go to a tab, Ctrl+9 to the last
@@ -143,7 +145,7 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   Toggle Fold (Ctrl+Shift+[), Fold All Headings, Unfold All (Ctrl+Shift+])
 - `![[Note]]` and `![[Note#Heading]]` show that note (or section) in place; `[[links]]` find notes anywhere in the
   open folder
-- Daily notes (File → Open Today's Note, Ctrl+Shift+D) and templates (Format → Insert → Template…) with
+- Daily notes (File → Open Today's Note, Ctrl+Shift+D, or any day from View → Calendar) and templates (Format → Insert → Template…) with
   `{{title}}`, `{{date}}`, `{{time}}` and `{{date:dddd, D MMMM}}`; folders and date format in Settings → Notes
 - Graph view (View → Graph View, Ctrl+G): notes and their links, laid out by a force simulation; drag, zoom, click to
   open, or only the current note and its neighbors (to a chosen depth). Settings beside it: a filter (path words or
@@ -165,11 +167,13 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   A tab can also go to a window of its own (tab menu or View → Move Tab to New Window / Open Tab in New Window)
 - Bookmarks above the folder tree (right-click → Bookmark on files, folders and tabs; drag to reorder), also for
   headings (right-click in the outline, or Go → Bookmark Heading Under Cursor) and searches (the ☆ in the search
-  panel, or Go → Bookmark Current Search); drag files and folders in the tree to move them, or Move To…
+  panel, or Go → Bookmark Current Search), in groups if you like (right-click → New Group, Move to Group; click a
+  group to fold it); drag files and folders in the tree to move them, or Move To…
 - Files are saved exactly as typed: UTF-8 BOM and CRLF line endings are preserved, writes are atomic
 - Settings (Ctrl+,): language, theme, editor font and size, line length, indentation, pasted images folder,
   formatting and plugins
 - English and Polish interface (Settings → Appearance → Language; the system's language by default)
+- Fonts for the text, the interface and code (Settings → Appearance), each the system's unless chosen
 - Themes for the whole app: System, Light, Dark, Obsidian, Solarized Light/Dark, Nord, Dracula, plus your own
   JSON themes ([docs/themes.md](docs/themes.md))
 - Warns before overwriting a file changed elsewhere, and keeps working on slow [network drives](docs/network-drives.md)

@@ -70,11 +70,23 @@ void ThemeManager::initialize()
     m_platformStyle = QApplication::style()->name();
     reloadUserThemes();
     apply(AppSettings::instance().theme());
+    m_systemFont = QApplication::font();
+    applyInterfaceFont();
 
     connect(&AppSettings::instance(), &AppSettings::changed, this, [this](const QString &key) {
         if (key == QLatin1String(AppSettings::themeKey))
             apply(AppSettings::instance().theme());
+        else if (key == QLatin1String(AppSettings::interfaceFontFamilyKey))
+            applyInterfaceFont();
     });
+}
+
+void ThemeManager::applyInterfaceFont()
+{
+    QFont font = m_systemFont;
+    if (const QString family = AppSettings::instance().interfaceFontFamily(); !family.isEmpty())
+        font.setFamily(family);
+    QApplication::setFont(font);
 }
 
 QList<Theme> ThemeManager::themes() const

@@ -667,3 +667,91 @@ TEST_CASE(what_opens_at_startup)
     settings.setValue(QString::fromLatin1(AppSettings::startupKey), QStringLiteral("session"));
     QSettings().remove(QStringLiteral("session"));
 }
+
+#include <QLineEdit>
+#include <QListWidget>
+#include <QTimer>
+
+TEST_CASE(quick_switcher_lists_headings)
+{
+    QTemporaryDir dir;
+    for (const auto &[name, text] : {std::pair{"Alpha.md", "# Intro\n\ntext\n\n## Details here\n\nmore\n"},
+                                     std::pair{"Beta.md", "# Beta top\n\n## Other\n"}}) {
+        QFile file(dir.filePath(QString::fromLatin1(name)));
+        CHECK(file.open(QIODevice::WriteOnly));
+        file.write(text);
+    }
+    QSettings().remove(QStringLiteral("session"));
+    QSettings().remove(QStringLiteral("window"));
+    MainWindow window;
+    window.show();
+    window.openFolder(dir.path());
+    CHECK(window.openFile(dir.filePath(QStringLiteral("Beta.md"))));
+    QElapsedTimer wait;
+    wait.start();
+    while (wait.elapsed() < 3000 && window.findChildren<QObject *>().isEmpty())
+        QApplication::processEvents();
+    QAction *switcher = nullptr;
+    for (QAction *a : window.findChildren<QAction *>()) {
+        if (QString(a->text()).section(u'\t', 0, 0).remove(u'&').startsWith(QStringLiteral("Quick Switcher")))
+            switcher = a;
+    }
+    CHECK(switcher != nullptr);
+    if (!switcher)
+        return;
+    // Waits for the note index, then types into the dialog and picks the first row.
+    const auto run = [&](const QString &query, QStringList *rows) {
+        auto *timer = new QTimer;
+        timer->setInterval(10);
+        QObject::connect(timer, &QTimer::timeout, [timer, query, rows] {
+            PaletteDialog *dialog = nullptr;
+            for (QWidget *w : QApplication::topLevelWidgets())
+                dialog = w->isVisible() && qobject_cast<PaletteDialog *>(w) ? static_cast<PaletteDialog *>(w) : dialog;
+            if (!dialog)
+                return;
+            timer->stop();
+            timer->deleteLater();
+            dialog->searchField()->setText(query);
+            for (int i = 0; i < dialog->list()->count(); ++i)
+                *rows << dialog->list()->item(i)->text();
+            if (dialog->list()->count() > 0)
+                emit dialog->list()->itemClicked(dialog->list()->item(0));
+            else
+                dialog->reject();
+        });
+        timer->start();
+        switcher->trigger();
+        QApplication::processEvents();
+    };
+    wait.restart();
+    QStringList rows;
+    while (wait.elapsed() < 3000) { // the index is built in the background
+        rows.clear();
+        run(QStringLiteral("alp#"), &rows);
+        if (rows.size() == 2)
+            break;
+    }
+    CHECK((rows == QStringList{QStringLiteral("Intro"), QStringLiteral("Details here")}));
+
+    rows.clear();
+    run(QStringLiteral("alp#det"), &rows);
+    CHECK(rows == QStringList{QStringLiteral("Details here")});
+    MarkdownEditor *editor = nullptr;
+    for (EditorTab *tab : window.findChildren<EditorTab *>()) {
+        if (tab->filePath().endsWith(QStringLiteral("Alpha.md")))
+            editor = tab->editor();
+    }
+    CHECK(editor && editor->textCursor().blockNumber() == 4);
+
+    // "#" alone: the current note's headings (an unsaved change counts).
+    if (editor)
+        editor->textCursor().insertText(QStringLiteral("## New one\n"));
+    rows.clear();
+    run(QStringLiteral("#"), &rows);
+    CHECK(rows.size() == 3 && rows.contains(QStringLiteral("New one")));
+    if (editor) {
+        editor->document()->setModified(false);
+        editor->document()->undo();
+        editor->document()->setModified(false);
+    }
+}

@@ -38,6 +38,7 @@
 #include "pdf/PdfPages.h"
 #include "pdf/PdfViewer.h"
 #include "notes/Templates.h"
+#include "panels/CalendarPanel.h"
 #include "panels/FolderPanel.h"
 #include "panels/FootnotesPanel.h"
 #include "panels/GraphView.h"
@@ -231,6 +232,14 @@ MainWindow::MainWindow(QWidget *parent)
     m_sideBar->addPage(tr("Search"), m_search);
     m_sideBar->addPage(tr("Tags"), m_tagPanel);
     m_sideBar->addPage(tr("All Properties"), m_properties);
+    m_calendar = new CalendarPanel(m_index, [this](const QDate &date) {
+        const AppSettings &settings = AppSettings::instance();
+        return m_index->root().isEmpty() ? QString()
+                                         : Templates::dailyNotePath(m_index->root(), settings.dailyFolder(), settings.dailyFormat(), date);
+    }, m_sideBar);
+    m_calendar->setObjectName(QStringLiteral("calendar"));
+    connect(m_calendar, &CalendarPanel::dateActivated, this, [this](const QDate &date) { openDailyNote(date); });
+    m_sideBar->addPage(tr("Calendar"), m_calendar);
     connect(m_outline, &OutlinePanel::bookmarkRequested, this, [this](const QString &heading) { bookmarkHeading(heading); });
     connect(m_properties, &PropertiesPanel::searchRequested, this, [this](const QString &query) {
         m_sideBar->showPage(m_search);
@@ -275,7 +284,9 @@ MainWindow::MainWindow(QWidget *parent)
         if (m_index->root().isEmpty())
             return QList<QueryBlock::Result>{};
         const auto found = m_queryResults.constFind(query);
-        if ((found == m_queryResults.constEnd() || m_staleQueries.contains(query)) && !m_runningQueries.contains(query))
+        // Not while the index is read: its `changed` at the end asks again.
+        if ((found == m_queryResults.constEnd() || m_staleQueries.contains(query)) && !m_runningQueries.contains(query)
+            && !m_index->scanning())
             QMetaObject::invokeMethod(this, [this, query] { runQueryBlock(query); }, Qt::QueuedConnection);
         if (found == m_queryResults.constEnd())
             return std::nullopt;
@@ -284,6 +295,8 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_index, &NoteIndex::changed, this, [this] {
         for (auto it = m_queryResults.cbegin(); it != m_queryResults.cend(); ++it)
             m_staleQueries.insert(it.key());
+        for (const QString &running : std::as_const(m_runningQueries))
+            m_staleQueries.insert(running); // searched the old files: again when done
         for (EditorTab *tab : allTabs())
             tab->editor()->refreshDrawnBlocks();
     });
@@ -519,7 +532,7 @@ void MainWindow::createMenus()
     });
     file->addAction(tr("&Open…"), QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_O), this, &MainWindow::openFileDialog);
     file->addAction(tr("Open To&day's Note"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_D), this, [this] {
-        QMetaObject::invokeMethod(this, &MainWindow::openDailyNote, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(this, [this] { openDailyNote(); }, Qt::QueuedConnection);
     });
     m_recentMenu = file->addMenu(tr("Open &Recent"));
     connect(m_recentMenu, &QMenu::aboutToShow, this, &MainWindow::populateRecentMenu);
@@ -675,6 +688,7 @@ void MainWindow::createMenus()
     view->addAction(tr("O&utline"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_L), this,
                     [this] { toggleSidePage(m_outline); });
     view->addAction(tr("Footnotes"), this, [this] { toggleSidePage(m_footnotes); });
+    view->addAction(tr("Calendar"), this, [this] { toggleSidePage(m_calendar); });
     view->addAction(tr("Ta&gs"), this, [this] { toggleSidePage(m_tagPanel); });
     view->addAction(tr("Bac&klinks"), this, [this] { toggleSidePage(m_backlinks); });
     view->addAction(tr("Outgoing Link&s"), this, [this] { toggleSidePage(m_outgoing); });
@@ -1248,7 +1262,7 @@ void MainWindow::restoreSession(const QStringList &files)
     const QString root = m_folderPanel->rootPath();
     if (startup == u"new" || (startup == u"daily" && !root.isEmpty())) {
         if (startup == u"daily")
-            QMetaObject::invokeMethod(this, &MainWindow::openDailyNote, Qt::QueuedConnection);
+            QMetaObject::invokeMethod(this, [this] { openDailyNote(); }, Qt::QueuedConnection);
         m_cloudDrive->start();
         return;
     }
@@ -2462,7 +2476,7 @@ void MainWindow::about()
 void MainWindow::showQuickSwitcher()
 {
     PaletteDialog dialog(this, tr("Find or create a note…"),
-                         tr("↑↓ to move · Enter to open · Shift+Enter to create"));
+                         tr("↑↓ to move · Enter to open · Shift+Enter to create · # for headings"));
     const QString root = m_index->root();
     const QDir rootDir(root);
     QList<PaletteDialog::Item> items;
@@ -2498,6 +2512,53 @@ void MainWindow::showQuickSwitcher()
         }
     }
     dialog.setItems(items);
+    // "Note#heading" lists the headings of the best matching note, "#heading" those of the current note.
+    dialog.setScope([this](const QString &query) -> std::optional<std::pair<QList<PaletteDialog::Item>, QString>> {
+        const qsizetype hash = query.indexOf(u'#');
+        if (hash < 0)
+            return std::nullopt;
+        const QString name = query.left(hash).trimmed();
+        QString path;
+        md::NoteScan scan;
+        if (name.isEmpty()) {
+            EditorTab *tab = currentTab();
+            if (!tab || !tab->editor()->markdownMode())
+                return std::pair<QList<PaletteDialog::Item>, QString>{};
+            path = tab->filePath();
+            scan = md::scanNote(tab->editor()->document()->toPlainText().toStdU16String());
+        } else {
+            int best = -1;
+            for (const auto &note : m_index->notes()) {
+                const int score = PaletteDialog::score(name, QFileInfo(note->path).completeBaseName());
+                if (score > best || (score == best && note->path < path)) {
+                    best = score;
+                    path = note->path;
+                }
+            }
+            if (best < 0)
+                return std::pair<QList<PaletteDialog::Item>, QString>{};
+            // An open tab has the newest text.
+            const QList<EditorTab *> tabs = allTabs();
+            const auto open = std::find_if(tabs.cbegin(), tabs.cend(),
+                                           [&](EditorTab *t) { return RecentFiles::samePath(t->filePath(), path); });
+            scan = open != tabs.cend() ? md::scanNote((*open)->editor()->document()->toPlainText().toStdU16String())
+                                       : m_index->notes().value(path)->scan;
+        }
+        QList<PaletteDialog::Item> headings;
+        const QString note = QFileInfo(path).completeBaseName();
+        const QPointer<MarkdownEditor> editor = currentTab() ? currentTab()->editor() : nullptr;
+        for (const md::Heading &heading : scan.headings) {
+            const int line = heading.line;
+            headings.append({QString::fromStdU16String(heading.text), note, QStringLiteral("H%1").arg(heading.level),
+                             [this, path, line, editor] {
+                                 if (!path.isEmpty())
+                                     openAt(path, line, 0, 0);
+                                 else if (editor) // an untitled note
+                                     scrollToLine(editor, line);
+                             }});
+        }
+        return std::pair{headings, query.mid(hash + 1)};
+    });
     dialog.setFallback([this](const QString &query) -> std::optional<PaletteDialog::Item> {
         if (query.contains(u'\\') || query.startsWith(u'.'))
             return std::nullopt;
@@ -3104,12 +3165,11 @@ void MainWindow::showGraph()
     m_graphWindow->activateWindow();
 }
 
-void MainWindow::openDailyNote()
+void MainWindow::openDailyNote(const QDate &date)
 {
     const AppSettings &settings = AppSettings::instance();
     const QString root = notesRoot();
-    const QString path =
-        Templates::dailyNotePath(root, settings.dailyFolder(), settings.dailyFormat(), QDate::currentDate());
+    const QString path = Templates::dailyNotePath(root, settings.dailyFolder(), settings.dailyFormat(), date);
     if (QFileInfo::exists(path)) {
         openFile(path);
         return;
@@ -3122,7 +3182,7 @@ void MainWindow::openDailyNote()
         QFile file(templatePath);
         if (file.open(QIODevice::ReadOnly))
             text = Templates::expand(QString::fromUtf8(file.readAll()), QFileInfo(path).completeBaseName(),
-                                     QDateTime::currentDateTime());
+                                     date == QDate::currentDate() ? QDateTime::currentDateTime() : date.startOfDay());
         else
             statusBar()->showMessage(tr("Daily note template %1 not found").arg(QDir::toNativeSeparators(templatePath)),
                                      8000);
@@ -4115,7 +4175,7 @@ bool MainWindow::renameHeading(EditorTab *tab, int block, const QString &text)
 
 void MainWindow::runQueryBlock(const QString &query)
 {
-    if (m_runningQueries.contains(query) || m_index->root().isEmpty())
+    if (m_runningQueries.contains(query) || m_index->root().isEmpty() || m_index->scanning())
         return;
     m_runningQueries.insert(query);
     m_staleQueries.remove(query);
@@ -4141,6 +4201,8 @@ void MainWindow::runQueryBlock(const QString &query)
         watcher->deleteLater();
         m_runningQueries.remove(query);
         m_queryResults.insert(query, results);
+        if (m_staleQueries.contains(query))
+            QMetaObject::invokeMethod(this, [this, query] { runQueryBlock(query); }, Qt::QueuedConnection);
         QueryBlock::clearCache();
         for (EditorTab *tab : allTabs())
             tab->editor()->refreshDrawnBlocks();

@@ -316,3 +316,108 @@ TEST_CASE(graph_settings_filter_and_add_nodes)
         graph.step();
     CHECK(graph.settled());
 }
+
+#include "panels/TagPanel.h"
+
+#include <QLineEdit>
+#include <QTreeWidget>
+
+TEST_CASE(tag_pane_filter_and_flat_view)
+{
+    QTemporaryDir dir;
+    writeNote(dir.filePath("A.md"), "#project/alpha #project/beta #misc\n");
+    writeNote(dir.filePath("B.md"), "#project/alpha\n");
+    NoteIndex index;
+    index.setRoot(dir.path());
+    CHECK(waitFor([&index] { return !index.scanning() && index.notes().size() == 2; }));
+    TagPanel panel(&index);
+    panel.setNested(true);
+    panel.setSortByCount(false);
+    QTreeWidget *tree = panel.tree();
+    CHECK(tree->topLevelItemCount() == 2); // #misc, #project
+    CHECK(tree->topLevelItem(1)->text(0) == QStringLiteral("#project") && tree->topLevelItem(1)->childCount() == 2);
+
+    panel.filterField()->setText(QStringLiteral("#alp"));
+    CHECK(tree->topLevelItemCount() == 1);
+    CHECK(tree->topLevelItem(0)->childCount() == 1 && tree->topLevelItem(0)->child(0)->text(0) == QStringLiteral("#alpha"));
+    CHECK(tree->topLevelItem(0)->child(0)->text(1) == QStringLiteral("2"));
+
+    panel.setNested(false);
+    CHECK(tree->topLevelItemCount() == 1 && tree->topLevelItem(0)->text(0) == QStringLiteral("#project/alpha"));
+    panel.filterField()->clear();
+    QStringList names;
+    for (int i = 0; i < tree->topLevelItemCount(); ++i)
+        names << tree->topLevelItem(i)->text(0);
+    CHECK((names == QStringList{"#misc", "#project", "#project/alpha", "#project/beta"}));
+    panel.filterField()->setText(QStringLiteral("nothing"));
+    CHECK(tree->isHidden());
+    panel.setNested(true);
+}
+
+#include "app/AppSettings.h"
+#include "app/EditorTab.h"
+#include "app/MainWindow.h"
+#include "panels/CalendarPanel.h"
+
+#include <QCalendarWidget>
+#include <QSettings>
+
+TEST_CASE(calendar_marks_and_opens_daily_notes)
+{
+    QTemporaryDir dir;
+    AppSettings::instance().setValue(QLatin1String(AppSettings::dailyFolderKey), QStringLiteral("Daily"));
+    AppSettings::instance().setValue(QLatin1String(AppSettings::dailyFormatKey), QStringLiteral("YYYY-MM-DD"));
+    AppSettings::instance().setValue(QLatin1String(AppSettings::dailyTemplateKey), QString());
+    const QDate day(2026, 3, 14);
+    writeNote(dir.filePath("Daily/2026-03-14.md"), "pi day\n");
+    QSettings().remove(QStringLiteral("session"));
+    QSettings().remove(QStringLiteral("window"));
+    {
+        MainWindow window;
+        window.show();
+        window.openFolder(dir.path());
+        auto *panel = window.findChild<CalendarPanel *>();
+        CHECK(panel != nullptr);
+        if (panel) {
+            CHECK(waitFor([&] { return panel->hasNote(day); }));
+            CHECK(!panel->hasNote(day.addDays(1)));
+            panel->calendar()->setCurrentPage(2026, 3);
+            panel->refresh();
+            CHECK(panel->calendar()->dateTextFormat(day).fontWeight() == QFont::Bold);
+            CHECK(panel->calendar()->dateTextFormat(day.addDays(1)).fontWeight() != QFont::Bold);
+            // A click on a day without a note creates it and opens it.
+            emit panel->calendar()->clicked(day.addDays(1));
+            CHECK(waitFor([&] { return QFileInfo::exists(dir.filePath("Daily/2026-03-15.md")); }));
+            bool opened = false;
+            for (EditorTab *tab : window.findChildren<EditorTab *>())
+                opened = opened || tab->filePath().endsWith(QStringLiteral("2026-03-15.md"));
+            CHECK(opened);
+            CHECK(waitFor([&] { return panel->hasNote(day.addDays(1)); }));
+        }
+    }
+    QSettings().remove(QLatin1String(AppSettings::dailyFolderKey));
+    QSettings().remove(QLatin1String(AppSettings::dailyFormatKey));
+}
+
+#include "editor/EditorTheme.h"
+#include "theme/ThemeManager.h"
+
+TEST_CASE(interface_and_monospace_fonts)
+{
+    const QFont before = QApplication::font();
+    ThemeManager::instance().applyInterfaceFont(); // the system's while none is chosen
+    CHECK(QApplication::font().family() == before.family());
+    QSettings().remove(QLatin1String(AppSettings::monoFontFamilyKey));
+    const QString systemMono = EditorTheme::monospaceFont().family();
+    AppSettings::instance().setValue(QLatin1String(AppSettings::monoFontFamilyKey), QStringLiteral("Some Mono"));
+    CHECK(EditorTheme::monospaceFont().family() == QStringLiteral("Some Mono"));
+    AppSettings::instance().setValue(QLatin1String(AppSettings::monoFontFamilyKey), QString());
+    CHECK(EditorTheme::monospaceFont().family() == systemMono);
+
+    AppSettings::instance().setValue(QLatin1String(AppSettings::interfaceFontFamilyKey), QStringLiteral("Some Sans"));
+    ThemeManager::instance().applyInterfaceFont();
+    CHECK(QApplication::font().family() == QStringLiteral("Some Sans"));
+    AppSettings::instance().setValue(QLatin1String(AppSettings::interfaceFontFamilyKey), QString());
+    ThemeManager::instance().applyInterfaceFont();
+    CHECK(QApplication::font().family() == before.family());
+}

@@ -144,12 +144,16 @@ int PaletteDialog::score(const QString &query, const QString &text)
 
 void PaletteDialog::filter()
 {
-    const QString query = m_search->text().trimmed();
+    QString query = m_search->text().trimmed();
+    std::optional<std::pair<QList<Item>, QString>> scoped = m_scope ? m_scope(query) : std::nullopt;
+    const QList<Item> &items = scoped ? scoped->first : m_items;
+    if (scoped)
+        query = scoped->second.trimmed();
     QList<std::pair<int, int>> ranked; // score, index
-    for (int i = 0; i < m_items.size(); ++i) {
-        const int s = score(query, m_items[i].text);
+    for (int i = 0; i < items.size(); ++i) {
+        const int s = score(query, items[i].text);
         // The detail (folder, menu) counts too, a little less.
-        const int d = query.isEmpty() ? -1 : score(query, m_items[i].detail + u' ' + m_items[i].text);
+        const int d = query.isEmpty() ? -1 : score(query, items[i].detail + u' ' + items[i].text);
         const int best = std::max(s, d >= 0 ? d / 2 : -1);
         if (best >= 0 || query.isEmpty())
             ranked.append({query.isEmpty() ? 0 : best, i});
@@ -160,9 +164,9 @@ void PaletteDialog::filter()
     for (const auto &[s, i] : ranked) {
         if (m_shown.size() >= maxShown)
             break;
-        m_shown << m_items[i];
+        m_shown << items[i];
     }
-    if (m_fallback && !query.isEmpty()) {
+    if (m_fallback && !scoped && !query.isEmpty()) {
         if (const std::optional<Item> extra = m_fallback(query))
             m_shown << *extra;
     }

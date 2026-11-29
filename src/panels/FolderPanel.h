@@ -1,12 +1,16 @@
 #pragma once
 
+#include <QSet>
 #include <QWidget>
 
 class NotesModel;
 class QModelIndex;
 class QSortFilterProxyModel;
 class QLabel;
+class QLineEdit;
 class QListWidget;
+class QTimer;
+class QToolButton;
 class QTreeView;
 
 // Browses an arbitrary folder chosen ad hoc. Not a vault: nothing is indexed or stored there.
@@ -31,6 +35,9 @@ public:
     void collapseAll();
     QStringList selectedPaths() const;
     QTreeView *tree() const { return m_tree; }
+    // The explorer filter: names containing every word of `query`, with the folders down to them (at most `limit`).
+    static QSet<QString> filterMatches(const QString &root, const QString &query, int limit);
+    QLineEdit *filterField() const { return m_filter; }
 
 signals:
     void fileActivated(const QString &path);
@@ -63,11 +70,16 @@ private:
     void showContextMenu(const QPoint &pos);
     void showBookmarkMenu(const QPoint &pos);
     void refreshBookmarks();
+    void applyFilter();
 
     QModelIndex source(const QModelIndex &index) const; // the tree's index in the file model
     QModelIndex view(const QModelIndex &index) const;   // and back
     NotesModel *m_model;
     QSortFilterProxyModel *m_proxy;
+    QLineEdit *m_filter;
+    QTimer *m_filterTimer;
+    QToolButton *m_filterButton = nullptr;
+    int m_filterGeneration = 0;
     QTreeView *m_tree;
     QLabel *m_title;
     QLabel *m_bookmarksTitle;

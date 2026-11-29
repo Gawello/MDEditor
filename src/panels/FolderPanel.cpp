@@ -1,29 +1,35 @@
 #include "panels/FolderPanel.h"
 
 #include "app/AppSettings.h"
+#include "app/Background.h"
 #include "app/Bookmarks.h"
 #include "app/FileActions.h"
 #include "editor/EditorTheme.h"
 
 #include <QDir>
+#include <QDirIterator>
 #include <QEvent>
 #include <QFileInfo>
 #include <QFileSystemModel>
+#include <QFutureWatcher>
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QInputDialog>
 #include <QKeyEvent>
 #include <QKeySequence>
 #include <QLabel>
+#include <QLineEdit>
 #include <QListWidget>
 #include <QMenu>
 #include <QMimeData>
-#include <QUrl>
 #include <QScopedValueRollback>
-#include <QSortFilterProxyModel>
 #include <QSettings>
+#include <QSortFilterProxyModel>
+#include <QTimer>
 #include <QToolButton>
 #include <QTreeView>
+#include <QUrl>
 #include <QVBoxLayout>
 
 #include <functional>
@@ -160,8 +166,34 @@ public:
     enum class Key { Name, Modified, Created };
     Key key = Key::Name;
     void clearCache() { m_created.clear(); }
+    // The explorer's filter: only these paths (matches and the folders above them) are shown under `root`.
+    void setShown(const QString &root, std::optional<QSet<QString>> shown)
+    {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+        beginFilterChange();
+        m_root = root;
+        m_shown = std::move(shown);
+        endFilterChange(QSortFilterProxyModel::Direction::Rows);
+#else
+        m_root = root;
+        m_shown = std::move(shown);
+        invalidateFilter();
+#endif
+    }
+    bool filtering() const { return m_shown.has_value(); }
 
 protected:
+    bool filterAcceptsRow(int row, const QModelIndex &parent) const override
+    {
+        if (!m_shown)
+            return true;
+        const auto *model = static_cast<const QFileSystemModel *>(sourceModel());
+        const QString path = model->filePath(model->index(row, 0, parent));
+        if (!path.startsWith(m_root + u'/'))
+            return true; // the root and the folders above it
+        return m_shown->contains(path);
+    }
+
     bool lessThan(const QModelIndex &left, const QModelIndex &right) const override
     {
         const auto *model = static_cast<const QFileSystemModel *>(sourceModel());
@@ -192,12 +224,16 @@ private:
     }
 
     mutable QHash<QString, QDateTime> m_created;
+    QString m_root;
+    std::optional<QSet<QString>> m_shown;
 };
 
 FolderPanel::FolderPanel(QWidget *parent)
     : QWidget(parent)
     , m_model(new NotesModel(this))
     , m_proxy(new SortProxy(this))
+    , m_filter(new QLineEdit(this))
+    , m_filterTimer(new QTimer(this))
     , m_tree(new QTreeView(this))
     , m_title(new QLabel(tr("No folder open"), this))
     , m_bookmarksTitle(new QLabel(tr("Bookmarks"), this))
@@ -243,7 +279,10 @@ FolderPanel::FolderPanel(QWidget *parent)
     connect(m_bookmarks, &QWidget::customContextMenuRequested, this, &FolderPanel::showBookmarkMenu);
     connect(m_bookmarks, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
         const Bookmarks::Entry entry = Bookmarks::parse(item->data(Qt::UserRole).toString());
-        if (entry.kind == Bookmarks::Kind::Search)
+        if (entry.kind == Bookmarks::Kind::Group) { // a group's header folds it
+            Bookmarks::setCollapsed(entry.group, !Bookmarks::isCollapsed(entry.group));
+            refreshBookmarks();
+        } else if (entry.kind == Bookmarks::Kind::Search)
             emit searchRequested(entry.query);
         else if (entry.kind == Bookmarks::Kind::Heading)
             emit headingRequested(entry.path, entry.heading);
@@ -292,6 +331,32 @@ FolderPanel::FolderPanel(QWidget *parent)
     collapseButton->setAutoRaise(true);
     connect(collapseButton, &QToolButton::clicked, this, &FolderPanel::collapseAll);
 
+    // Filter: names containing every typed word; the folder is searched in the background (the model only
+    // knows folders that were opened).
+    auto *filterButton = new QToolButton(this);
+    filterButton->setText(QStringLiteral("⌕"));
+    filterButton->setToolTip(tr("Filter files"));
+    filterButton->setAutoRaise(true);
+    filterButton->setCheckable(true);
+    m_filter->setPlaceholderText(tr("Filter by name…"));
+    m_filter->setClearButtonEnabled(true);
+    m_filter->setVisible(false);
+    m_filter->installEventFilter(this);
+    m_filterTimer->setSingleShot(true);
+    m_filterTimer->setInterval(200);
+    connect(filterButton, &QToolButton::toggled, this, [this](bool on) {
+        m_filter->setVisible(on);
+        if (on) {
+            m_filter->setFocus();
+        } else {
+            m_filter->clear();
+            applyFilter();
+        }
+    });
+    connect(m_filter, &QLineEdit::textChanged, m_filterTimer, qOverload<>(&QTimer::start));
+    connect(m_filterTimer, &QTimer::timeout, this, &FolderPanel::applyFilter);
+    m_filterButton = filterButton;
+
     auto *openButton = new QToolButton(this);
     openButton->setText(QStringLiteral("…"));
     openButton->setToolTip(tr("Open folder"));
@@ -306,6 +371,7 @@ FolderPanel::FolderPanel(QWidget *parent)
     auto *header = new QHBoxLayout;
     header->setContentsMargins(12, 8, 6, 4);
     header->addWidget(m_title, 1);
+    header->addWidget(filterButton);
     header->addWidget(sortButton);
     header->addWidget(collapseButton);
     header->addWidget(openButton);
@@ -314,6 +380,10 @@ FolderPanel::FolderPanel(QWidget *parent)
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
     layout->addLayout(header);
+    auto *filterRow = new QHBoxLayout;
+    filterRow->setContentsMargins(8, 0, 6, 4);
+    filterRow->addWidget(m_filter);
+    layout->addLayout(filterRow);
     layout->addWidget(m_bookmarksTitle);
     layout->addWidget(m_bookmarks);
     layout->addWidget(m_tree, 1);
@@ -376,8 +446,20 @@ QStringList FolderPanel::selectedPaths() const
 void FolderPanel::refreshBookmarks()
 {
     m_bookmarks->clear();
+    QString group;
+    bool collapsed = false;
     for (const QString &bookmark : Bookmarks::list()) {
         const Bookmarks::Entry entry = Bookmarks::parse(bookmark);
+        if (entry.kind == Bookmarks::Kind::Group) {
+            group = entry.group;
+            collapsed = Bookmarks::isCollapsed(group);
+            auto *header = new QListWidgetItem((collapsed ? QStringLiteral("▸ ") : QStringLiteral("▾ ")) + group, m_bookmarks);
+            QFont bold = header->font();
+            bold.setBold(true);
+            header->setFont(bold);
+            header->setData(Qt::UserRole, bookmark);
+            continue;
+        }
         QString name = Bookmarks::title(entry);
         if (entry.kind == Bookmarks::Kind::Path) {
             const QFileInfo info(entry.path);
@@ -385,26 +467,73 @@ void FolderPanel::refreshBookmarks()
             name.chop(NotesModel::hiddenSuffix(name).size());
         }
         // No stat here: a bookmark on a disconnected network drive must not hang the window.
-        auto *item = new QListWidgetItem(name, m_bookmarks);
+        auto *item = new QListWidgetItem(group.isEmpty() ? name : QStringLiteral("    ") + name, m_bookmarks);
         item->setData(Qt::UserRole, bookmark);
+        item->setHidden(collapsed);
         item->setToolTip(entry.kind == Bookmarks::Kind::Search ? entry.query : QDir::toNativeSeparators(entry.path));
     }
     const bool any = m_bookmarks->count() > 0;
     m_bookmarksTitle->setVisible(any);
     m_bookmarks->setVisible(any);
-    const int rows = std::min(m_bookmarks->count(), 8);
+    int visible = 0;
+    for (int i = 0; i < m_bookmarks->count(); ++i)
+        visible += !m_bookmarks->item(i)->isHidden();
+    const int rows = std::clamp(visible, 1, 8);
     m_bookmarks->setFixedHeight(any ? rows * m_bookmarks->sizeHintForRow(0) + 6 : 0);
 }
 
 void FolderPanel::showBookmarkMenu(const QPoint &pos)
 {
     QListWidgetItem *item = m_bookmarks->itemAt(pos);
-    if (!item)
-        return;
-    const QString bookmark = item->data(Qt::UserRole).toString();
-    const QString path = Bookmarks::parse(bookmark).path;
     QMenu menu(this);
+    const auto newGroup = [this] {
+        QMetaObject::invokeMethod(this, [this] {
+            bool ok = false;
+            const QString name = QInputDialog::getText(this, tr("New Group"), tr("Name:"), QLineEdit::Normal, QString(), &ok);
+            if (ok)
+                Bookmarks::addGroup(name);
+        }, Qt::QueuedConnection);
+    };
+    if (!item) {
+        menu.addAction(tr("&New Group…"), this, newGroup);
+        menu.exec(m_bookmarks->viewport()->mapToGlobal(pos));
+        return;
+    }
+    const QString bookmark = item->data(Qt::UserRole).toString();
+    const Bookmarks::Entry entry = Bookmarks::parse(bookmark);
+    if (entry.kind == Bookmarks::Kind::Group) {
+        const QString group = entry.group;
+        menu.addAction(tr("Re&name Group…"), this, [this, group] {
+            QMetaObject::invokeMethod(this, [this, group] {
+                bool ok = false;
+                const QString name = QInputDialog::getText(this, tr("Rename Group"), tr("Name:"), QLineEdit::Normal, group, &ok);
+                if (ok)
+                    Bookmarks::renameGroup(group, name);
+            }, Qt::QueuedConnection);
+        });
+        menu.addAction(tr("&Delete Group"), this, [group] { Bookmarks::removeGroup(group); });
+        menu.addSeparator();
+        menu.addAction(tr("&New Group…"), this, newGroup);
+        menu.exec(m_bookmarks->viewport()->mapToGlobal(pos));
+        return;
+    }
+    const QString path = entry.path;
     menu.addAction(tr("&Remove Bookmark"), this, [bookmark] { Bookmarks::remove(bookmark); });
+    QMenu *move = menu.addMenu(tr("Move to &Group"));
+    const QString current = Bookmarks::groupOf(bookmark);
+    QAction *none = move->addAction(tr("No Group"), this, [bookmark] { Bookmarks::moveToGroup(bookmark, {}); });
+    none->setCheckable(true);
+    none->setChecked(current.isEmpty());
+    if (!Bookmarks::groups().isEmpty())
+        move->addSeparator();
+    for (const QString &group : Bookmarks::groups()) {
+        QAction *to = move->addAction(QString(group).replace(u'&', QStringLiteral("&&")), this,
+                                      [bookmark, group] { Bookmarks::moveToGroup(bookmark, group); });
+        to->setCheckable(true);
+        to->setChecked(group == current);
+    }
+    move->addSeparator();
+    move->addAction(tr("New Group…"), this, newGroup);
     if (!path.isEmpty()) {
         menu.addSeparator();
         menu.addAction(FileActions::showInFileManagerLabel(), this, [path] { FileActions::showInFileManager(path); });
@@ -413,9 +542,62 @@ void FolderPanel::showBookmarkMenu(const QPoint &pos)
     menu.exec(m_bookmarks->viewport()->mapToGlobal(pos));
 }
 
+QSet<QString> FolderPanel::filterMatches(const QString &root, const QString &query, int limit)
+{
+    const QStringList words = query.split(u' ', Qt::SkipEmptyParts);
+    QSet<QString> shown;
+    int found = 0;
+    QDirIterator it(root, QDir::AllDirs | QDir::Files | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
+    while (it.hasNext() && found < limit) {
+        const QString path = it.next();
+        QString name = it.fileName();
+        name.chop(NotesModel::hiddenSuffix(name).size());
+        if (!std::all_of(words.cbegin(), words.cend(), [&](const QString &w) { return name.contains(w, Qt::CaseInsensitive); }))
+            continue;
+        ++found;
+        // The match and the folders down to it.
+        for (QString p = path; p.size() > root.size() && !shown.contains(p); p = QFileInfo(p).path())
+            shown.insert(p);
+    }
+    return shown;
+}
+
+void FolderPanel::applyFilter()
+{
+    auto *proxy = static_cast<SortProxy *>(m_proxy);
+    const QString query = m_filter->text().trimmed();
+    const int generation = ++m_filterGeneration;
+    if (query.isEmpty() || m_root.isEmpty()) {
+        if (proxy->filtering()) {
+            proxy->setShown(m_root, std::nullopt);
+            m_tree->setRootIndex(view(m_model->index(m_root)));
+        }
+        return;
+    }
+    const QString root = m_root;
+    auto *watcher = new QFutureWatcher<QSet<QString>>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, generation, root, proxy] {
+        watcher->deleteLater();
+        if (generation != m_filterGeneration || root != m_root)
+            return; // typed on, or another folder
+        const QSet<QString> shown = watcher->result();
+        proxy->setShown(root, shown);
+        m_tree->setRootIndex(view(m_model->index(m_root)));
+        // Folders with matches open (the model loads them as they're asked for).
+        for (const QString &path : shown) {
+            const QModelIndex index = m_model->index(path);
+            if (m_model->isDir(index))
+                m_tree->expand(view(index));
+        }
+    });
+    watcher->setFuture(runInBackground([root, query] { return filterMatches(root, query, 2000); }));
+}
+
 void FolderPanel::setRootPath(const QString &path)
 {
     m_root = QDir(path).absolutePath();
+    if (static_cast<SortProxy *>(m_proxy)->filtering())
+        static_cast<SortProxy *>(m_proxy)->setShown(m_root, std::nullopt);
     m_model->root = m_root;
     m_model->setRootPath(m_root);
     m_tree->setRootIndex(view(m_model->index(m_root)));
@@ -461,6 +643,19 @@ bool FolderPanel::renameCurrent()
 
 bool FolderPanel::eventFilter(QObject *watched, QEvent *event)
 {
+    if (watched == m_filter && event->type() == QEvent::KeyPress) {
+        const int key = static_cast<QKeyEvent *>(event)->key();
+        if (key == Qt::Key_Escape) {
+            m_filterButton->setChecked(false);
+            return true;
+        }
+        if (key == Qt::Key_Down) { // into the results
+            m_tree->setFocus();
+            if (!m_tree->currentIndex().isValid())
+                m_tree->setCurrentIndex(m_proxy->index(0, 0, m_tree->rootIndex()));
+            return true;
+        }
+    }
     // While a name is edited, keys go to the editor, not the tree.
     if (watched == m_tree && event->type() == QEvent::KeyPress
         && static_cast<QKeyEvent *>(event)->key() == Qt::Key_Delete) {

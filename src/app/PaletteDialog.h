@@ -29,6 +29,10 @@ public:
 
     void setItems(QList<Item> items);
     void setFallback(Fallback fallback) { m_fallback = std::move(fallback); }
+    // Other items for some queries (the switcher's "Note#heading"): the items, and the part of the query that
+    // filters them. Returning nothing keeps the usual items.
+    using Scope = std::function<std::optional<std::pair<QList<Item>, QString>>(const QString &query)>;
+    void setScope(Scope scope) { m_scope = std::move(scope); }
     // Shows the dialog and runs the chosen item; false if nothing was chosen.
     bool choose();
 
@@ -51,5 +55,6 @@ private:
     QList<Item> m_items;
     QList<Item> m_shown;
     Fallback m_fallback;
+    Scope m_scope;
     int m_chosen = -1;
 };

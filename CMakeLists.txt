@@ -107,6 +107,7 @@ if(MDEDITOR_BUILD_APP)
         src/panels/FilePropertiesPanel.cpp src/panels/FilePropertiesPanel.h
         src/panels/FlowLayout.cpp src/panels/FlowLayout.h
         src/panels/FootnotesPanel.cpp src/panels/FootnotesPanel.h
+        src/panels/CalendarPanel.cpp src/panels/CalendarPanel.h
         src/panels/OutlinePanel.cpp src/panels/OutlinePanel.h
         src/panels/SearchPanel.cpp src/panels/SearchPanel.h
         src/panels/SideBar.cpp src/panels/SideBar.h

@@ -6,6 +6,7 @@
 #include "editor/CompletionPopup.h"
 #include "editor/QueryBlock.h"
 
+#include <QDate>
 #include <QFutureWatcher>
 #include <QMainWindow>
 #include <QPointer>
@@ -217,7 +218,7 @@ private:
     void setReading(EditorTab *tab, bool reading);
     void recordSnapshot(EditorTab *tab, bool force); // version history, in the background
     void showVersionHistory(EditorTab *tab);
-    void openDailyNote();
+    void openDailyNote(const QDate &date = QDate::currentDate());
     void showGraph();
     void insertTemplate(MarkdownEditor *editor);
     QString notesRoot() const; // the open folder, or where dialogs start without one
@@ -261,6 +262,7 @@ private:
     SideBar *m_sideBar = nullptr;
     OutlinePanel *m_outline = nullptr;
     FootnotesPanel *m_footnotes = nullptr;
+    class CalendarPanel *m_calendar = nullptr;
     SearchPanel *m_search = nullptr;
     TagPanel *m_tagPanel = nullptr;
     BacklinksPanel *m_backlinks = nullptr;

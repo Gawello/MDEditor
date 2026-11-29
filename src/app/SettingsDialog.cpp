@@ -482,26 +482,31 @@ QWidget *SettingsDialog::createAppearancePage()
     layout->addLayout(themeButtons);
     layout->addWidget(hint(tr("Add your own themes as JSON files in the themes folder (see docs/themes.md).")));
 
-    // Editor font.
+    // Fonts: the editor's text, the interface, code. Each is a family or the system's.
     auto *form = new QFormLayout;
-    auto *family = new QFontComboBox(page);
-    auto *useDefault = new QCheckBox(tr("System default"), page);
-    const QString currentFamily = AppSettings::instance().fontFamily();
-    useDefault->setChecked(currentFamily.isEmpty());
-    family->setEnabled(!currentFamily.isEmpty());
-    if (!currentFamily.isEmpty())
-        family->setCurrentFont(QFont(currentFamily));
-    connect(useDefault, &QCheckBox::toggled, this, [family](bool checked) {
-        family->setEnabled(!checked);
-        AppSettings::instance().setValue(AppSettings::fontFamilyKey, checked ? QString() : family->currentFont().family());
-    });
-    connect(family, &QFontComboBox::currentFontChanged, this, [useDefault](const QFont &font) {
-        if (!useDefault->isChecked())
-            AppSettings::instance().setValue(AppSettings::fontFamilyKey, font.family());
-    });
-    auto *familyRow = new QHBoxLayout;
-    familyRow->addWidget(family, 1);
-    familyRow->addWidget(useDefault);
+    const auto familyRow = [this, page](const char *key, QFontComboBox::FontFilters filters, const QString &name) {
+        auto *family = new QFontComboBox(page);
+        family->setFontFilters(filters);
+        family->setObjectName(name);
+        auto *useDefault = new QCheckBox(tr("System default"), page);
+        const QString current = AppSettings::instance().value(QLatin1String(key)).toString();
+        useDefault->setChecked(current.isEmpty());
+        family->setEnabled(!current.isEmpty());
+        if (!current.isEmpty())
+            family->setCurrentFont(QFont(current));
+        connect(useDefault, &QCheckBox::toggled, this, [family, key](bool checked) {
+            family->setEnabled(!checked);
+            AppSettings::instance().setValue(QLatin1String(key), checked ? QString() : family->currentFont().family());
+        });
+        connect(family, &QFontComboBox::currentFontChanged, this, [useDefault, key](const QFont &font) {
+            if (!useDefault->isChecked())
+                AppSettings::instance().setValue(QLatin1String(key), font.family());
+        });
+        auto *row = new QHBoxLayout;
+        row->addWidget(family, 1);
+        row->addWidget(useDefault);
+        return row;
+    };
 
     auto *size = new QDoubleSpinBox(page);
     size->setRange(8, 32);
@@ -512,8 +517,12 @@ QWidget *SettingsDialog::createAppearancePage()
     connect(size, &QDoubleSpinBox::valueChanged, this,
             [](double value) { AppSettings::instance().setValue(AppSettings::fontSizeKey, value); });
 
-    form->addRow(tr("Editor font"), familyRow);
+    form->addRow(tr("Editor font"), familyRow(AppSettings::fontFamilyKey, QFontComboBox::AllFonts, QStringLiteral("editorFont")));
     form->addRow(tr("Font size"), size);
+    form->addRow(tr("Interface font"),
+                 familyRow(AppSettings::interfaceFontFamilyKey, QFontComboBox::AllFonts, QStringLiteral("interfaceFont")));
+    form->addRow(tr("Monospace font"),
+                 familyRow(AppSettings::monoFontFamilyKey, QFontComboBox::MonospacedFonts, QStringLiteral("monospaceFont")));
     layout->addLayout(form);
     return page;
 }

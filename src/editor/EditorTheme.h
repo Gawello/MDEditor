@@ -33,6 +33,8 @@ struct EditorTheme {
     // The family `font` resolves to, plus an installed color emoji font. Left to font fallback, emoji come
     // out as empty boxes or in a gray symbol font on Linux.
     static QStringList withEmoji(const QFont &font);
+    // Code: Settings → Appearance's monospace font, else the system's.
+    static QFont monospaceFont();
 
     // An Obsidian callout's color by its type ("note", "warning", ...); unknown types are notes.
     static QColor calloutColor(const QString &type);

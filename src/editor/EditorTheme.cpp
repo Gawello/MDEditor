@@ -1,5 +1,7 @@
 #include "editor/EditorTheme.h"
 
+#include "app/AppSettings.h"
+
 #include <QHash>
 
 #include "theme/ThemeManager.h"
@@ -40,11 +42,19 @@ QStringList EditorTheme::withEmoji(const QFont &font)
     return families;
 }
 
+QFont EditorTheme::monospaceFont()
+{
+    QFont font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+    if (const QString family = AppSettings::instance().monoFontFamily(); !family.isEmpty())
+        font.setFamily(family);
+    return font;
+}
+
 EditorTheme EditorTheme::fromPalette(const QPalette &palette, const QFont &baseFont)
 {
     EditorTheme t;
     t.baseFont = baseFont;
-    t.monoFamilies = withEmoji(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    t.monoFamilies = withEmoji(monospaceFont());
 
     const QColor background = palette.color(QPalette::Base);
     const bool dark = background.lightnessF() < 0.5;

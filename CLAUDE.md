@@ -132,7 +132,7 @@ src/app/                MainWindow (tabs, menus, status bar, session), Navigatio
                         Background (runInBackground, runAndWait), ExternalChangeBar, CloudDrive (rclone),
                         CloudDrivePage, FileActions (rename/move/trash/copy/create via runAndWait, copy path,
                         show in file manager), Bookmarks (AppSettings `bookmarks`: paths,
-                        "heading:<path>\t<text>", "search:<query>"; `Bookmarks::parse`),
+                        "heading:<path>\t<text>", "search:<query>", "group:<name>" heading the entries after it; `Bookmarks::parse`),
                         RecentFiles, TabCloseButton, TablePicker, SymbolPicker + SymbolSets
 docs/                   plugins.md (plugin API), themes.md (theme JSON), obsidian-features.md (Obsidian feature map and
                         roadmap: update its status column when a feature lands), obsidian-ui-inventory.md (every
@@ -148,8 +148,9 @@ src/markdown/Mermaid    Qt-free Mermaid: parse (flowchart, sequence, state, clas
 src/notes/NoteIndex     every file under the open folder + NoteScan of each note, built off the GUI thread, refreshed
                         on activation (re-reads changed files only); resolve() for [[links]]; tagCounts()
 src/notes/Templates     moment.js-style dates, {{title}}/{{date}}/{{time}} expansion, daily note paths
-src/panels/             SideBar (right: OutlinePanel, FootnotesPanel (md::scanFootnotes), FilePropertiesPanel, BacklinksPanel, OutgoingLinksPanel (LinksPanel),
-                        SearchPanel, TagPanel, PropertiesPanel; buttons in a FlowLayout), GraphView (force layout, own window)
+src/panels/             SideBar (right: OutlinePanel, FootnotesPanel (md::scanFootnotes), FilePropertiesPanel, BacklinksPanel,
+                        OutgoingLinksPanel (LinksPanel), SearchPanel, TagPanel, PropertiesPanel, CalendarPanel (daily notes
+                        from the index); buttons in a FlowLayout), GraphView (force layout, own window)
 src/notes/PropertyTypes property types chosen by the user (AppSettings `notes/propertyTypes`, JSON, Obsidian's type names)
 src/notes/NoteEdits     changing closed notes byte-faithfully (background); Completions: [[/# suggestions
 src/app/Translation     UI language: translators from `:/translations/*.qm`, `source()` for language-independent ids
@@ -236,7 +237,8 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
   `shareFileState` copies the `Document` after save/reload/encoding changes so none sees another's save as a change
   on disk. Closing one view asks nothing while others remain; `closeEvent` asks once per file.
 - The folder tree shows `NotesModel` through `SortProxy` (folders first in both directions, natural names or
-  modification time): map tree indexes with `FolderPanel::source`/`view`. Ctrl/Shift+click only selects;
+  modification time; the ⌕ filter's `setShown` set, from `FolderPanel::filterMatches` walking the folder in the
+  background): map tree indexes with `FolderPanel::source`/`view`. Ctrl/Shift+click only selects;
   several moves go through `MainWindow::moveMany` (`relocate(..., &moved)` then one `updateLinksAfterMove`).
 - Folder panel moves: drag within the tree (`NotesModel::dropMimeData`, only items from inside the root) and
   Move To… both go through `MainWindow::relocate`, like renames: tabs, root, recent files and bookmarks follow.
@@ -353,6 +355,8 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
 
 - `AppSettings` (singleton over QSettings) emits `changed(key)`; editors and the theme manager react live.
   Keys are constants on the class (`themeKey`, `fontSizeKey`, …, `format/<lang>/command`, `plugins/enabled`).
+- Fonts: `ThemeManager::applyInterfaceFont` sets the application font (`appearance/interfaceFont`, else the one at
+  start-up); the editor's default text font follows it. Code uses `EditorTheme::monospaceFont()` (`editor/monoFontFamily`).
 - `ThemeManager::apply`: non-system themes switch the app to the **Fusion** style + `QApplication::setPalette`
   (native Windows styles ignore custom palettes); System restores the platform style and `setPalette(QPalette())`.
   `EditorTheme::fromPalette` takes accent/code/highlight colors from the current theme.

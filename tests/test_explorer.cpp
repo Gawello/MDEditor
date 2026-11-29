@@ -240,3 +240,98 @@ TEST_CASE(where_new_notes_and_attachments_go)
         tab->editor()->document()->setModified(false);
     window.close();
 }
+
+#include "app/Bookmarks.h"
+
+#include <QListWidget>
+
+TEST_CASE(bookmark_groups)
+{
+    QSettings().remove(QStringLiteral("bookmarks"));
+    QTemporaryDir dir;
+    const QString a = dir.filePath(QStringLiteral("a.md")), b = dir.filePath(QStringLiteral("b.md")), c = dir.filePath(QStringLiteral("c.md"));
+    for (const QString &path : {a, b, c})
+        writeNote(path, "x");
+    Bookmarks::add(a);
+    Bookmarks::add(b);
+    Bookmarks::add(Bookmarks::searchKey(QStringLiteral("tag:x")));
+    Bookmarks::addGroup(QStringLiteral("Work"));
+    Bookmarks::moveToGroup(b, QStringLiteral("Work"));
+    Bookmarks::moveToGroup(c, QStringLiteral("Work")); // not bookmarked yet: added there
+    CHECK(Bookmarks::groups() == QStringList{QStringLiteral("Work")});
+    CHECK(Bookmarks::groupOf(b) == QStringLiteral("Work"));
+    CHECK(Bookmarks::groupOf(c) == QStringLiteral("Work"));
+    CHECK(Bookmarks::groupOf(a).isEmpty());
+    CHECK(Bookmarks::list().indexOf(Bookmarks::groupKey(QStringLiteral("Work"))) == 2); // after the ungrouped ones
+
+    FolderPanel panel;
+    panel.setRootPath(dir.path());
+    auto *list = panel.findChild<QListWidget *>();
+    CHECK(list && list->count() == 5);
+    if (list) {
+        CHECK(list->item(2)->text() == QStringLiteral("▾ Work"));
+        Bookmarks::setCollapsed(QStringLiteral("Work"), true);
+        emit list->itemClicked(list->item(2)); // unfolds again
+        CHECK(!Bookmarks::isCollapsed(QStringLiteral("Work")));
+        emit list->itemClicked(list->item(2));
+        CHECK(Bookmarks::isCollapsed(QStringLiteral("Work")) && list->item(3)->isHidden());
+    }
+
+    Bookmarks::renameGroup(QStringLiteral("Work"), QStringLiteral("Job"));
+    CHECK(Bookmarks::groupOf(b) == QStringLiteral("Job") && Bookmarks::isCollapsed(QStringLiteral("Job")));
+    Bookmarks::moveToGroup(b, {});
+    CHECK(Bookmarks::groupOf(b).isEmpty());
+    Bookmarks::removeGroup(QStringLiteral("Job"));
+    CHECK(Bookmarks::groups().isEmpty());
+    CHECK(Bookmarks::contains(c) && Bookmarks::groupOf(c).isEmpty()); // its bookmarks stay
+    // Moving files still updates grouped bookmarks; groups aren't paths.
+    Bookmarks::addGroup(QStringLiteral("G"));
+    Bookmarks::moveToGroup(a, QStringLiteral("G"));
+    Bookmarks::moved(a, dir.filePath(QStringLiteral("z.md")));
+    CHECK(Bookmarks::groupOf(dir.filePath(QStringLiteral("z.md"))) == QStringLiteral("G"));
+    Bookmarks::removed(dir.path());
+    CHECK(Bookmarks::groups() == QStringList{QStringLiteral("G")});
+    QSettings().remove(QStringLiteral("bookmarks"));
+}
+
+#include <QLineEdit>
+
+TEST_CASE(explorer_filter_finds_names_in_closed_folders)
+{
+    QTemporaryDir dir;
+    writeNote(dir.filePath(QStringLiteral("Apple pie.md")), "x");
+    writeNote(dir.filePath(QStringLiteral("Banana.md")), "x");
+    writeNote(dir.filePath(QStringLiteral("deep/er/Green apple.md")), "x");
+    writeNote(dir.filePath(QStringLiteral("other/Cherry.md")), "x");
+
+    const QSet<QString> found = FolderPanel::filterMatches(dir.path(), QStringLiteral("APPLE"), 100);
+    CHECK(found.contains(dir.filePath(QStringLiteral("Apple pie.md"))));
+    CHECK(found.contains(dir.filePath(QStringLiteral("deep/er/Green apple.md"))));
+    CHECK(found.contains(dir.filePath(QStringLiteral("deep"))) && found.contains(dir.filePath(QStringLiteral("deep/er"))));
+    CHECK(!found.contains(dir.filePath(QStringLiteral("other"))) && found.size() == 4);
+    CHECK(FolderPanel::filterMatches(dir.path(), QStringLiteral("green app"), 100).size() == 3); // every word
+    CHECK(FolderPanel::filterMatches(dir.path(), QStringLiteral(".md"), 100).isEmpty()); // the hidden suffix isn't a name
+    CHECK(FolderPanel::filterMatches(dir.path(), QStringLiteral("a"), 1).size() <= 3);
+
+    FolderPanel panel;
+    panel.resize(300, 500);
+    panel.setRootPath(dir.path());
+    CHECK(waitFor([&] { return shownNames(panel).size() == 4; }));
+    panel.filterField()->setText(QStringLiteral("apple"));
+    CHECK(waitFor([&] {
+        QStringList names = shownNames(panel);
+        names.sort();
+        return names == QStringList{QStringLiteral("Apple pie"), QStringLiteral("deep")};
+    }));
+    // The folder with a match opens, down to it.
+    QTreeView *tree = panel.tree();
+    const QModelIndex root = tree->rootIndex();
+    QModelIndex deep;
+    for (int row = 0; row < tree->model()->rowCount(root); ++row) {
+        if (tree->model()->index(row, 0, root).data().toString() == QStringLiteral("deep"))
+            deep = tree->model()->index(row, 0, root);
+    }
+    CHECK(waitFor([&] { return deep.isValid() && tree->isExpanded(deep) && tree->model()->rowCount(deep) == 1; }));
+    panel.filterField()->clear();
+    CHECK(waitFor([&] { return shownNames(panel).size() == 4; }));
+}

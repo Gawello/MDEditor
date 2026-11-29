@@ -1,4 +1,5 @@
 #include "TestHarness.h"
+#include "notes/NoteIndex.h"
 #include "app/EditorTab.h"
 #include "app/MainWindow.h"
 #include "bases/BaseView.h"
@@ -221,7 +222,19 @@ TEST_CASE(query_blocks_show_search_results)
     };
     CHECK(waitFor([&] { return shown(2) && shown(6); }));
     // The drawing is as tall as its results: two files for "apple" (the note itself mentions it too).
-    const qreal one = editor->document()->documentLayout()->blockBoundingRect(editor->document()->findBlockByNumber(6)).height();
-    const qreal two = editor->document()->documentLayout()->blockBoundingRect(editor->document()->findBlockByNumber(2)).height();
+    const auto height = [&](int block) {
+        return editor->document()->documentLayout()->blockBoundingRect(editor->document()->findBlockByNumber(block)).height();
+    };
+    const qreal one = height(6);
+    const qreal two = height(2);
     CHECK(two > one);
+
+    // A new note mentioning it: the block searches again and grows.
+    const QString more = dir.filePath(QStringLiteral("d.md"));
+    writeFile(more, "apple crumble\n");
+    auto *index = window.findChild<NoteIndex *>();
+    CHECK(index != nullptr);
+    if (index)
+        index->update(more, QStringLiteral("apple crumble\n"));
+    CHECK(waitFor([&] { return height(2) > two; }));
 }

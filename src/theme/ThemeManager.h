@@ -2,6 +2,7 @@
 
 #include "theme/Theme.h"
 
+#include <QFont>
 #include <QList>
 #include <QObject>
 #include <QPalette>
@@ -16,6 +17,8 @@ public:
 
     // Call once QApplication exists: remembers the platform style/palette and applies the saved theme.
     void initialize();
+    // Settings → Appearance: the interface font (the system's when none is chosen).
+    void applyInterfaceFont();
 
     QList<Theme> themes() const;
     const Theme &current() const { return m_current; }
@@ -41,4 +44,5 @@ private:
     QList<Theme> m_plugin;
     Theme m_current;
     QString m_platformStyle;
+    QFont m_systemFont;
 };
