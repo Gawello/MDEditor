@@ -74,7 +74,9 @@ bool isCode(BlockType type)
 bool isImageFile(const QString &path)
 {
     static const QList<QByteArray> formats = QImageReader::supportedImageFormats();
-    return formats.contains(QFileInfo(path).suffix().toLower().toLatin1());
+    // Qt Pdf brings an image plugin for "pdf": a PDF is a document here (a viewer tab, a link), not a picture.
+    const QByteArray suffix = QFileInfo(path).suffix().toLower().toLatin1();
+    return suffix != "pdf" && formats.contains(suffix);
 }
 
 MarkdownEditor::LinkResolver &linkResolver()

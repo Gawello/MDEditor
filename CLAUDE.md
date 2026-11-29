@@ -460,6 +460,8 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
   2300 fonts). `*` and `#` hide the bug: the emoji font has them.
 - Emoji need a color emoji family in the font's list (`EditorTheme::withEmoji`). Left to fallback, Linux gives empty
   boxes or gray glyphs from a symbol font, though Qt draws the bitmap font fine once it's asked for.
+- Qt Pdf comes with an image-format plugin for "pdf", so `QImageReader::supportedImageFormats()` lists it on CI
+  (not with Ubuntu's packages unless `qt6-image-formats-plugin-pdf` is installed): `isImageFile` excludes PDFs.
 - `MainWindow`'s destructor disconnects from `qApp` first: its children are deleted before QObject drops the
   connections, and a focus change while they go (the focus in a sidebar field) ran the `focusChanged` lambda over
   deleted panes (ASan).
