@@ -223,9 +223,18 @@ bool LivePreviewHighlighter::setActiveBlock(int blockNumber)
     return true;
 }
 
+void LivePreviewHighlighter::setSourceMode(bool on)
+{
+    if (on == m_source)
+        return;
+    m_source = on;
+    if (isAttached())
+        rehighlight();
+}
+
 bool LivePreviewHighlighter::isActive(int blockNumber) const
 {
-    return blockNumber == m_activeBlock || (m_tableFirst >= 0 && blockNumber >= m_tableFirst && blockNumber <= m_tableLast);
+    return m_source || blockNumber == m_activeBlock || (m_tableFirst >= 0 && blockNumber >= m_tableFirst && blockNumber <= m_tableLast);
 }
 
 QTextCharFormat LivePreviewHighlighter::dimmed(QTextCharFormat format) const

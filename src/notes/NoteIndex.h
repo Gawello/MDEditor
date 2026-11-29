@@ -70,6 +70,7 @@ public:
         bool embed = false;
     };
     QList<Backlink> backlinks(const QString &path) const;
+    static QString slug(const QString &heading); // GitHub's anchor for a heading: "Old Goals" -> "old-goals"
     // How a [[link]] names `path`: the bare name when no other file has it ("Note", "pic.png"), else the path
     // from the open folder ("sub/Note"); Markdown notes without ".md".
     QString linkText(const QString &path) const;

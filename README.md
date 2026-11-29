@@ -11,7 +11,7 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
 - Live preview: headings, **bold**, *italic*, ~~strikethrough~~, ==highlight==, `inline code`, fenced code blocks,
   quotes, bullet/ordered lists, task lists with clickable checkboxes, horizontal rules
 - Any text file: Markdown files open with the live preview, other text files (code, config, logs, `.txt`) as
-  plain text in a monospace font. View → Live Preview (Ctrl+E) switches per tab, View → Word Wrap (Alt+Z) too.
+  plain text in a monospace font. View → Live Preview (Ctrl+E) switches notes to source mode (every marker shown, colors kept) and other files to Markdown, per tab, View → Word Wrap (Alt+Z) too.
   PDFs open in a viewer tab (below); other files that aren't text (images, archives) open in their default application
 - PDF viewer: pages one under another, page number and ‹ › buttons, zoom (Fit Width, Fit Page, steps, Ctrl+wheel,
   View → Zoom In/Out), the document's outline (☰), Find (Ctrl+F) with the matches highlighted, Copy Text of a page,
@@ -71,6 +71,8 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   their lines, and unlinked mentions of its name or aliases with a Link button that turns one into a `[[link]]`
   (closed notes are changed on disk with their own encoding and line endings). View → Outgoing Links lists this
   note's links, those to notes not created yet apart. Ctrl+hover over a link previews the note
+- Right-click a heading → Rename This Heading…: links to it (`[[Note#Heading]]`, `[x](Note.md#heading)`, `[[#Heading]]`)
+  follow, in this note and the others
 - Renaming or moving a note or folder in the open folder updates the links to it (and the relative links of the
   notes it holds): asked first by default, or always / never (Settings → Notes)
 - Images: drag an image's right edge to resize it (the width goes into the link, `![[pic.png|300]]`); right-click
@@ -80,6 +82,8 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   Ctrl/Shift+click to select several items and move, bookmark or delete them together, Search in Folder on a folder
 - Where new notes go (the open folder, the current note's folder or a given one) and where pasted images go (a
   subfolder, next to the note, or a folder in the open folder); File → Open Recent lists recent folders too
+- New links (dropped files, pasted images, `[[` suggestions) as Obsidian makes them: `[[wiki]]` or Markdown links, by the
+  shortest path, a relative one or one from the open folder (Settings → Notes)
 - Excluded files (Settings → Notes): folders and patterns left out of search, the graph, suggestions and backlinks
 - Settings → Hotkeys: every menu command's shortcut can be changed or removed (search by name or key, conflicts
   pointed out, Reset for the default)

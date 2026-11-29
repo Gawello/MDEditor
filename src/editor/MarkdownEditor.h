@@ -40,6 +40,10 @@ public:
     // Live preview on or off. Off, the text is shown as it is, in a monospace font, at full width.
     void setMarkdownMode(bool on);
     bool markdownMode() const { return m_markdown; }
+    // Obsidian's source mode: Markdown with its colors but every marker shown and nothing drawn in place of the
+    // text (tables, images, formulas, diagrams, bullets). Only meaningful in Markdown mode.
+    void setSourceMode(bool on);
+    bool sourceMode() const { return m_source; }
 
     // The document text exactly as it should be written to disk.
     QString markdown() const;
@@ -121,6 +125,9 @@ public:
     // are relative to the note.
     using LinkResolver = std::function<QString(const QString &target, bool wiki, const QString &from)>;
     static void setLinkResolver(LinkResolver resolver);
+    // A new link to the file `target` from the note at `from`, as Settings → Notes says (shortest path, relative or
+    // from the notes root, setNotesRoot; [[wiki]] or Markdown). `embed`: ![[...]] / ![](...).
+    static QString linkTo(const QString &target, const QString &from, bool embed = false);
     // Suggestions while typing [[links]] and #tags (the main window gives them from the open folder). `text` is
     // this note's text, given only for its own headings and blocks.
     using CompletionProvider =
@@ -159,12 +166,14 @@ signals:
     // `newName`: a [[Name]] link to a note that doesn't exist: the window decides where it goes.
     void linkRequested(const QString &path, const QString &anchor, bool toTheRight, bool newName = false);
     void revealRequested(const QString &path); // the link menu's Reveal in Folder Panel
+    void renameHeadingRequested(int block);    // "Rename This Heading…" on a heading line
     void renameRequested(const QString &path); // ...and Rename
     void searchRequested(const QString &text);  // the menu's Search for “selection”
     void deleteFileRequested(const QString &path); // an image's Delete Image File (the window asks first)
     void filesDropped(const QStringList &paths);
     void statusMessage(const QString &message);
     void markdownModeChanged(bool on);
+    void sourceModeChanged(bool on);
     // The editor has no table picker or symbol picker of its own: the main window shows them.
     void insertTableRequested(const QPoint &globalPos);
     void insertSymbolRequested();
@@ -266,6 +275,7 @@ private:
     void paintFolds(QPainter &painter, const QTextBlock &block, const QRectF &rect) const;
     void paintBoxes(QPainter &painter, const QRect &area);
     QString resolveLink(const QString &target, bool wiki) const;
+    QString linkSource() const; // where new links start: the note, or its folder when it isn't saved yet
     // ![[Note]] / ![[Note#Heading]]: the note rendered in a box, cached by file, date, section and width.
     struct Embed {
         QDateTime modified;
@@ -312,6 +322,7 @@ private:
     mutable QHash<QString, CachedImage> m_images; // by absolute path
     mutable bool m_hasImages = false;              // re-layout images when the width changes
     int m_layoutWidth = 0;
+    bool m_source = false;
     int m_layoutHeight = 0;               // diagrams also fit the height
     mutable bool m_hasDiagrams = false;   // diagrams or PDF pages: laid out again when the height changes
     std::optional<QTextCursor> m_batchCursor; // set while formatDocument edits

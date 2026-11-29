@@ -15,11 +15,16 @@ struct LinkToRewrite {
     bool wiki = false;
     bool embed = false;
     bool angle = false; // a Markdown link written as (<path with spaces>)
+    std::u16string anchor; // after '#', as written; empty without one
 };
 
 // The new target as it is to be written, or nothing to leave the link.
 using LinkRewriter = std::function<std::optional<std::u16string>(const LinkToRewrite &link)>;
 
 std::u16string rewriteLinks(std::u16string_view text, const LinkRewriter &rewrite);
+
+// The same for the "#anchor" part (a heading renamed): the callback gets every link with an anchor, [[#Heading]]
+// in the same note too (its target empty), and gives the new anchor, or nothing to leave it.
+std::u16string rewriteAnchors(std::u16string_view text, const LinkRewriter &rewrite);
 
 } // namespace md

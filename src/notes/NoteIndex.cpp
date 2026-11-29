@@ -345,10 +345,7 @@ void NoteIndex::indexAliases()
     }
 }
 
-namespace {
-
-// GitHub's heading anchors: lower case, punctuation dropped, spaces to '-'.
-QString slug(const QString &text)
+QString NoteIndex::slug(const QString &text)
 {
     QString result;
     for (const QChar c : text.trimmed().toLower()) {
@@ -360,7 +357,6 @@ QString slug(const QString &text)
     return result;
 }
 
-} // namespace
 
 int NoteIndex::findAnchor(const QString &text, const QString &anchor)
 {

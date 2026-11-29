@@ -179,6 +179,8 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
 
 ### Text files and menus
 
+- Source mode (`MarkdownEditor::setSourceMode`): the highlighter treats every block as active and `paintEvent` draws
+  nothing over the text (no tables, bullets, boxes); Ctrl+E toggles it for notes, Markdown mode for other files.
 - Plain-text mode: `MarkdownEditor::setMarkdownMode(false)` calls `LivePreviewHighlighter::setAttached(false)`, which
   detaches the highlighter (clearing formats) and drops every `BlockData`, so `blockType()` sees paragraphs only.
   Markdown-only behavior (lists, tables, links, task clicks, image paste, decorations) checks `m_markdown`.
@@ -293,11 +295,16 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
   mentions. The app changes other notes only through `MainWindow::changeNotes`: an open tab gets a minimal edit
   (`MarkdownEditor::applyText`, one undo step) and is saved without hooks if it had no unsaved changes; a closed
   file goes through `NoteEdits::applyToFile` (Document read/encode/write, no format-on-save or plugins).
+- New links go through `MarkdownEditor::linkTo` (Settings → Notes `notes/linkFormat`, `notes/wikiLinks`; the root is
+  `setNotesRoot`); `[[` suggestions write the path the same way (`Completions::suggest`).
 - Renames and moves (`MainWindow::relocate`) call `updateLinksAfterMove` with old → new paths, before the index is
   refreshed: the index still knows who links where. It plans per note ((target as written, wiki) → new target),
   asks per `notes/updateLinks`, then `changeNotes` runs `md::rewriteLinks` (Qt-free, keeps anchors, aliases,
   code and everything else byte for byte) on each. Bare `[[Name]]` stays bare while the name is unique; links that
   found the note by an alias are left alone; Markdown links get new relative paths (spaces as %20).
+- Heading renames (`MainWindow::renameHeading`): `md::rewriteAnchors` (the anchor counterpart of `rewriteLinks`) on
+  this note (one undo step, with the heading) and on the notes `backlinks` names; which links point here is resolved
+  on the GUI thread first, since `changeNotes` may run the change in the background.
 - Page preview: Ctrl+hover (350 ms) → `MarkdownEditor::previewLink` → `NotePreview` (a `Qt::ToolTip` QTextBrowser
   that closes when the mouse leaves it and the link's line). `MarkdownEditor::excerpt` (front matter off, a section
   or block, `[[links]]` as text) feeds both previews and embeds. Tool-tip windows need `WA_StyledBackground` for

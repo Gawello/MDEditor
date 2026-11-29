@@ -108,6 +108,8 @@ public:
 
     // Returns true if anything had to be re-highlighted.
     bool setActiveBlock(int blockNumber);
+    // Source mode: every block is shown as if the cursor were in it.
+    void setSourceMode(bool on);
     int activeBlock() const { return m_activeBlock; }
 
     void setImageSizeProvider(ImageSizeProvider provider) { m_imageSize = std::move(provider); }
@@ -145,6 +147,7 @@ private:
     DiagramSizeProvider m_diagramSize;
     std::function<int()> m_caret;
     int m_activeBlock = -1;
+    bool m_source = false;
     int m_tableFirst = -1; // block range of the table, math block or diagram containing the cursor, if any
     int m_tableLast = -1;
 };

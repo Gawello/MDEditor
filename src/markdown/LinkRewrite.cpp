@@ -34,7 +34,9 @@ bool skipped(BlockType type)
 
 } // namespace
 
-std::u16string rewriteLinks(std::u16string_view text, const LinkRewriter &rewrite)
+namespace {
+
+std::u16string rewrite(std::u16string_view text, const LinkRewriter &rewrite, bool anchors)
 {
     // Line by line with their exact offsets, so everything outside the links is copied as it is.
     std::vector<std::u16string_view> lines;
@@ -71,11 +73,20 @@ std::u16string rewriteLinks(std::u16string_view text, const LinkRewriter &rewrit
                 continue; // URLs and bare autolinks
             const size_t hash = url.find(u'#');
             const std::u16string_view target = url.substr(0, hash);
-            if (target.empty())
+            if (target.empty() && !anchors)
                 continue; // [[#Heading]]: this note
+            if (anchors && hash == std::u16string_view::npos)
+                continue;
             LinkToRewrite link{std::u16string(target), range.wiki, range.image,
-                               !range.wiki && range.urlStart > 0 && content[size_t(range.urlStart) - 1] == u'<'};
+                               !range.wiki && range.urlStart > 0 && content[size_t(range.urlStart) - 1] == u'<',
+                               hash == std::u16string_view::npos ? std::u16string() : std::u16string(url.substr(hash + 1))};
             const std::optional<std::u16string> replacement = rewrite(link);
+            if (anchors) {
+                if (!replacement || *replacement == link.anchor)
+                    continue;
+                edits.push_back({starts[i] + contentStart + size_t(range.urlStart) + hash + 1, link.anchor.size(), *replacement});
+                continue;
+            }
             if (!replacement || *replacement == link.target)
                 continue;
             edits.push_back({starts[i] + contentStart + size_t(range.urlStart), target.size(), *replacement});
@@ -92,6 +103,18 @@ std::u16string rewriteLinks(std::u16string_view text, const LinkRewriter &rewrit
     }
     result.append(text.substr(done));
     return result;
+}
+
+} // namespace
+
+std::u16string rewriteLinks(std::u16string_view text, const LinkRewriter &rewriter)
+{
+    return rewrite(text, rewriter, false);
+}
+
+std::u16string rewriteAnchors(std::u16string_view text, const LinkRewriter &rewriter)
+{
+    return rewrite(text, rewriter, true);
 }
 
 } // namespace md

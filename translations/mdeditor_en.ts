@@ -145,6 +145,20 @@
             <numerusform>Deleted %n items</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>Update %n link(s) to this heading in other notes?</source>
+        <translation>
+            <numerusform>Update %n link to this heading in other notes?</numerusform>
+            <numerusform>Update %n links to this heading in other notes?</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Updated %n link(s) to the heading</source>
+        <translation>
+            <numerusform>Updated %n link to the heading</numerusform>
+            <numerusform>Updated %n links to the heading</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>MarkdownEditor</name>

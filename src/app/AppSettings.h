@@ -43,6 +43,8 @@ public:
     static constexpr auto dailyTemplateKey = "notes/dailyTemplate"; // a note used as the template
     static constexpr auto templatesFolderKey = "notes/templatesFolder";
     static constexpr auto updateLinksKey = "notes/updateLinks"; // after a rename or move: "ask", "always", "never"
+    static constexpr auto linkFormatKey = "notes/linkFormat";   // new links: "shortest", "relative", "absolute"
+    static constexpr auto wikiLinksKey = "notes/wikiLinks";     // new links as [[wiki]] (else Markdown)
     static constexpr auto excludedKey = "notes/excluded"; // one folder or pattern per line, relative to the root
     static constexpr auto newNoteLocationKey = "notes/newNoteLocation"; // "root", "current", "folder"
     static constexpr auto newNoteFolderKey = "notes/newNoteFolder";     // for "folder", relative to the root
@@ -77,6 +79,8 @@ public:
     QString dailyTemplate() const { return value(dailyTemplateKey).toString(); }
     QString templatesFolder() const { return value(templatesFolderKey, QStringLiteral("templates")).toString(); }
     QString updateLinks() const { return value(updateLinksKey, QStringLiteral("ask")).toString(); }
+    QString linkFormat() const { return value(linkFormatKey, QStringLiteral("shortest")).toString(); }
+    bool wikiLinks() const { return value(wikiLinksKey, true).toBool(); }
     bool snapshots() const { return value(snapshotsKey, true).toBool(); }
     QString newNoteLocation() const { return value(newNoteLocationKey, QStringLiteral("root")).toString(); }
     QString newNoteFolder() const { return value(newNoteFolderKey).toString(); }

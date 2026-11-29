@@ -227,7 +227,7 @@ TEST_CASE(where_new_notes_and_attachments_go)
     QGuiApplication::clipboard()->setImage(picture);
     editor->paste();
     CHECK(QDir(dir.filePath(QStringLiteral("assets"))).entryList({QStringLiteral("pasted-image-*.png")}).size() == 1);
-    CHECK(editor->markdown().contains("](../assets/pasted-image-")); // linked from the note
+    CHECK(editor->markdown().contains("![[assets/pasted-image-")); // linked from the note, as Obsidian does
     settings.setValue(QString::fromLatin1(AppSettings::attachmentLocationKey), QStringLiteral("subfolder"));
 
     // The folder is in Open Recent.

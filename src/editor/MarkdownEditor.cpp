@@ -322,6 +322,18 @@ void MarkdownEditor::setMarkdownMode(bool on)
     emit markdownModeChanged(on);
 }
 
+void MarkdownEditor::setSourceMode(bool on)
+{
+    if (on == m_source)
+        return;
+    m_source = on;
+    const bool modified = document()->isModified();
+    m_highlighter->setSourceMode(on);
+    document()->setModified(modified);
+    viewport()->update();
+    emit sourceModeChanged(on);
+}
+
 void MarkdownEditor::applyFontSettings()
 {
     QFont base = QApplication::font();
@@ -1267,7 +1279,8 @@ void MarkdownEditor::paintEvent(QPaintEvent *event)
                                  m_theme.codeBackground);
             }
         }
-        paintBoxes(painter, area);
+        if (!m_source)
+            paintBoxes(painter, area);
     }
 
     QPlainTextEdit::paintEvent(event);
@@ -1285,6 +1298,10 @@ void MarkdownEditor::paintEvent(QPaintEvent *event)
         const auto *data = static_cast<BlockData *>(block.userData());
         if (!data || !block.isVisible() || block.blockNumber() <= skipUntil)
             continue;
+        if (m_source) { // the text as it is: nothing drawn over it
+            paintFolds(painter, block, r);
+            continue;
+        }
         if (md::isTableType(data->info.type)) {
             const QTextBlock header = tableHeader(block);
             if (header.blockNumber() != cursorTable)
@@ -1597,18 +1614,8 @@ void MarkdownEditor::pasteImage(const QImage &image)
 void MarkdownEditor::insertFileLinks(const QStringList &files, QTextCursor cursor)
 {
     QStringList links;
-    for (const QString &file : files) {
-        const QFileInfo info(file);
-        const QString name = isMarkdownFile(file) ? info.completeBaseName() : info.fileName();
-        if (QDir::cleanPath(resolveLink(name, true)) == QDir::cleanPath(info.absoluteFilePath())) {
-            links << QStringLiteral("[[%1]]").arg(name);
-            continue;
-        }
-        QString path = m_baseDirectory.isEmpty() ? info.absoluteFilePath() : QDir(m_baseDirectory).relativeFilePath(file);
-        path.replace(u'%', QStringLiteral("%25")).replace(u' ', QStringLiteral("%20"));
-        path.replace(u'(', QStringLiteral("%28")).replace(u')', QStringLiteral("%29"));
-        links << QStringLiteral("[%1](%2)").arg(name, path);
-    }
+    for (const QString &file : files)
+        links << linkTo(file, linkSource());
     cursor.clearSelection();
     cursor.beginEditBlock();
     const QString before = cursor.block().text().left(cursor.positionInBlock());
@@ -1620,17 +1627,66 @@ void MarkdownEditor::insertFileLinks(const QStringList &files, QTextCursor curso
     setFocus();
 }
 
+namespace {
+
+QString encodedPath(QString path)
+{
+    path.replace(u'%', QStringLiteral("%25")).replace(u' ', QStringLiteral("%20"));
+    path.replace(u'(', QStringLiteral("%28")).replace(u')', QStringLiteral("%29"));
+    return path;
+}
+
+} // namespace
+
+QString MarkdownEditor::linkTo(const QString &target, const QString &from, bool embed)
+{
+    const AppSettings &settings = AppSettings::instance();
+    const bool wiki = settings.wikiLinks();
+    const QString format = settings.linkFormat();
+    const QFileInfo info(target);
+    const bool note = isMarkdownFile(target);
+    const QString absolute = QDir::cleanPath(info.absoluteFilePath());
+    const QString folder = from.isEmpty() ? QString() : QFileInfo(from).absolutePath();
+    const QString root = notesRoot().isEmpty() ? QString() : QDir::cleanPath(notesRoot());
+    const bool inRoot = !root.isEmpty() && absolute.startsWith(root + u'/');
+    const QString fromRoot = inRoot ? QDir(root).relativeFilePath(absolute) : absolute;
+    const QString relative = folder.isEmpty() ? absolute : QDir(folder).relativeFilePath(absolute);
+
+    QString path;
+    if (format == u"relative") {
+        path = relative;
+    } else if (format == u"absolute") {
+        path = fromRoot;
+    } else { // the name alone when it finds this file, else the path from the root
+        const QString name = note ? info.completeBaseName() : info.fileName();
+        const QString found = linkResolver() ? linkResolver()(name, true, from) : QString();
+        path = !found.isEmpty() && QDir::cleanPath(found) == absolute ? info.fileName() : inRoot ? fromRoot : relative;
+    }
+    if (wiki) {
+        if (note && path.endsWith(u'.' + info.suffix()))
+            path.chop(info.suffix().size() + 1);
+        return (embed ? QStringLiteral("![[") : QStringLiteral("[[")) + path + QStringLiteral("]]");
+    }
+    const QString text = embed ? QString() : (note ? info.completeBaseName() : info.fileName());
+    return (embed ? QStringLiteral("![") : QStringLiteral("[")) + text + QStringLiteral("](") + encodedPath(path) + u')';
+}
+
+QString MarkdownEditor::linkSource() const
+{
+    if (!m_documentPath.isEmpty())
+        return m_documentPath;
+    return m_baseDirectory.isEmpty() ? QString() : QDir(m_baseDirectory).filePath(QStringLiteral("untitled.md"));
+}
+
 void MarkdownEditor::insertImageLinks(const QStringList &files, QTextCursor cursor)
 {
     cursor.clearSelection();
     cursor.beginEditBlock();
     cursor.movePosition(QTextCursor::EndOfBlock);
     for (const QString &file : files) {
-        QString path = m_baseDirectory.isEmpty() ? file : QDir(m_baseDirectory).relativeFilePath(file);
-        path.replace(u' ', QStringLiteral("%20"));
         if (!cursor.block().text().trimmed().isEmpty())
             cursor.insertBlock();
-        cursor.insertText(QStringLiteral("![](%1)").arg(path));
+        cursor.insertText(linkTo(file, linkSource(), true));
     }
     cursor.insertBlock(); // move on, so the image renders right away
     cursor.endEditBlock();
@@ -3318,6 +3374,13 @@ std::unique_ptr<QMenu> MarkdownEditor::createContextMenu(const QPoint &pos)
         }
         if (cursorInTable()) {
             addTableActions(menu->addMenu(tr("Ta&ble")));
+            menu->addSeparator();
+        }
+        if (blockType(clicked) == BlockType::Heading && !m_documentPath.isEmpty()) {
+            const int block = clicked.blockNumber();
+            menu->addAction(tr("Rename This Heading…"), this, [this, block] {
+                QMetaObject::invokeMethod(this, [this, block] { emit renameHeadingRequested(block); }, Qt::QueuedConnection);
+            });
             menu->addSeparator();
         }
         // Obsidian's "Search for …": the selection (one line of it) in the folder search.

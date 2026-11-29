@@ -18,7 +18,7 @@ any text file can be edited, not just Markdown.
 | Obsidian | MDEditor | Notes | Prio | Effort |
 |---|---|---|---|---|
 | Live Preview (rendered, markers on the cursor line) | ✅ | Core of the app | | |
-| Source mode (raw Markdown, still highlighted) | 🟡 | Ctrl+E switches to plain text without colors | P2 | S |
+| Source mode (raw Markdown, still highlighted) | ✅ | Ctrl+E (View → Live Preview) toggles it for notes | | |
 | Reading view (rendered, read-only, no markers anywhere) | ✅ | View → Reading Mode; no math or footnotes yet | | |
 | Headings, bold, italic, strikethrough, `==highlight==`, inline code | ✅ | | | |
 | Colored highlights (red, orange, yellow, green, blue, purple; new in 1.15) | ✅ | `==🔴text==`, as Obsidian writes it | | |
@@ -88,9 +88,9 @@ any text file can be edited, not just Markdown.
 | Aliases (`[[Note\|alias]]`, `aliases:` property) | ✅ | Links and the quick switcher find notes by alias | | |
 | Click a link to a missing note to create it | ✅ | Where new notes go (Settings → Notes); unresolved links aren't dimmed yet | | |
 | Update links when a file is renamed or moved | ✅ | Ask / always / never; folders too; open and closed notes | | |
-| Rename a heading and update the links to it | ❌ | Right-click "Rename this heading…" | P2 | M |
+| Rename a heading and update the links to it | ✅ | Right-click a heading: Rename This Heading…; [[Note#H]], [x](Note.md#slug), [[#H]] follow | | |
 | Link right-click: open in new tab / to the right / in new window; act on the target (rename, move, bookmark, reveal) | 🟡 | Open, to the right, copy address and path, reveal, rename; no move/bookmark | P3 | S |
-| New link format option (shortest / relative / absolute), wiki or Markdown links | ❌ | | P2 | S |
+| New link format option (shortest / relative / absolute), wiki or Markdown links | ✅ | Settings → Notes; used by drops, pasted images and [[ suggestions | | |
 | Backlinks (linked mentions), also under the note | 🟡 | Side panel and status bar count; not under the note | P3 | S |
 | Unlinked mentions (with "Link" button) | ✅ | Names and aliases, whole words, outside code and links | | |
 | Outgoing links pane | ✅ | Existing and not-yet-created notes | | |

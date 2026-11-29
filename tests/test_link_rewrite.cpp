@@ -77,3 +77,27 @@ TEST_CASE(rewrite_several_links_on_a_line)
     t.moves[{u"b.md", false}] = u"c.md";
     CHECK(t.apply(u"[[A]] x [b](b.md) y [[A|z]] [[B]]") == u"[[Longer name]] x [b](c.md) y [[Longer name|z]] [[B]]");
 }
+
+TEST_CASE(rewrite_heading_anchors)
+{
+    const auto renamed = [](const LinkToRewrite &link) -> std::optional<std::u16string> {
+        if (link.target != u"Plan" && link.target != u"Plan.md" && !link.target.empty())
+            return std::nullopt;
+        if (link.anchor == u"Old Goals")
+            return u"New Goals";
+        if (link.anchor == u"old-goals")
+            return u"new-goals";
+        return std::nullopt;
+    };
+    CHECK(rewriteAnchors(u"See [[Plan#Old Goals]], [[Plan#Old Goals|the goals]], ![[Plan#Old Goals]] and [[#Old Goals]].",
+                         renamed)
+          == u"See [[Plan#New Goals]], [[Plan#New Goals|the goals]], ![[Plan#New Goals]] and [[#New Goals]].");
+    CHECK(rewriteAnchors(u"[x](Plan.md#old-goals) [y](Other.md#old-goals) [[Plan#Other]] [[Plan]]", renamed)
+          == u"[x](Plan.md#new-goals) [y](Other.md#old-goals) [[Plan#Other]] [[Plan]]");
+    CHECK(rewriteAnchors(u"```\n[[Plan#Old Goals]]\n```\n`[[Plan#Old Goals]]`", renamed)
+          == u"```\n[[Plan#Old Goals]]\n```\n`[[Plan#Old Goals]]`"); // code is left alone
+    // Targets are untouched by anchors, and the other way round.
+    CHECK(rewriteLinks(u"[[#Old Goals]] [[Plan#Old Goals]]", [](const LinkToRewrite &l) -> std::optional<std::u16string> {
+              return l.target == u"Plan" ? std::optional<std::u16string>(u"Plan 2") : std::nullopt;
+          }) == u"[[#Old Goals]] [[Plan 2#Old Goals]]");
+}

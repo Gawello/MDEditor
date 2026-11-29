@@ -1207,6 +1207,14 @@
         <translation>Podgląd na żyw&amp;o</translation>
     </message>
     <message>
+        <source>Source mode</source>
+        <translation>Tryb źródłowy</translation>
+    </message>
+    <message>
+        <source>Live preview</source>
+        <translation>Podgląd na żywo</translation>
+    </message>
+    <message>
         <source>&amp;Word Wrap</source>
         <translation>&amp;Zawijanie wierszy</translation>
     </message>
@@ -1419,6 +1427,14 @@
     <message>
         <source>Change Property</source>
         <translation>Zmiana właściwości</translation>
+    </message>
+    <message>
+        <source>Rename Heading</source>
+        <translation>Zmiana nazwy nagłówka</translation>
+    </message>
+    <message>
+        <source>Heading:</source>
+        <translation>Nagłówek:</translation>
     </message>
     <message>
         <source>Open Folder</source>
@@ -2074,6 +2090,22 @@ Usunąć trwale? Tego nie da się cofnąć.</translation>
         <source>Deleted %1</source>
         <translation>Usunięto %1</translation>
     </message>
+    <message numerus="yes">
+        <source>Update %n link(s) to this heading in other notes?</source>
+        <translation>
+            <numerusform>Zaktualizować %n link do tego nagłówka w innych notatkach?</numerusform>
+            <numerusform>Zaktualizować %n linki do tego nagłówka w innych notatkach?</numerusform>
+            <numerusform>Zaktualizować %n linków do tego nagłówka w innych notatkach?</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Updated %n link(s) to the heading</source>
+        <translation>
+            <numerusform>Zaktualizowano %n link do nagłówka</numerusform>
+            <numerusform>Zaktualizowano %n linki do nagłówka</numerusform>
+            <numerusform>Zaktualizowano %n linków do nagłówka</numerusform>
+        </translation>
+    </message>
     <message>
         <source>New Note</source>
         <translation>Nowa notatka</translation>
@@ -2450,6 +2482,10 @@ Usunąć trwale? Tego nie da się cofnąć.</translation>
     <message>
         <source>Ta&amp;ble</source>
         <translation>Ta&amp;bela</translation>
+    </message>
+    <message>
+        <source>Rename This Heading…</source>
+        <translation>Zmień nazwę tego nagłówka…</translation>
     </message>
     <message>
         <source>&amp;Search for “%1”</source>
@@ -2963,6 +2999,26 @@ Usunąć trwale? Tego nie da się cofnąć.</translation>
     <message>
         <source>Update links after a rename or move</source>
         <translation>Aktualizuj linki po zmianie nazwy lub przeniesieniu</translation>
+    </message>
+    <message>
+        <source>Shortest path when possible</source>
+        <translation>Najkrótsza ścieżka, gdy to możliwe</translation>
+    </message>
+    <message>
+        <source>Relative path to file</source>
+        <translation>Ścieżka względna do pliku</translation>
+    </message>
+    <message>
+        <source>Absolute path in the open folder</source>
+        <translation>Ścieżka bezwzględna w otwartym folderze</translation>
+    </message>
+    <message>
+        <source>New link format</source>
+        <translation>Format nowych linków</translation>
+    </message>
+    <message>
+        <source>Use [[Wikilinks]] (off: Markdown links)</source>
+        <translation>Używaj [[wikilinków]] (wyłączone: linki Markdown)</translation>
     </message>
     <message>
         <source>When a note or folder in the open folder is renamed or moved, the [[links]] and Markdown links pointing to it, and the relative links of the notes it holds, can be changed to match.</source>

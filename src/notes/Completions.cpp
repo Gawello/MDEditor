@@ -1,5 +1,7 @@
 #include "notes/Completions.h"
 
+#include "app/AppSettings.h"
+
 #include "markdown/NoteScan.h"
 
 #include "app/PaletteDialog.h"
@@ -116,15 +118,27 @@ QList<Suggestion> suggest(const NoteIndex &index, const md::CompletionContext &c
         const auto better = [](const Hit &a, const Hit &b) { return a.score != b.score ? a.score > b.score : a.order < b.order; };
         const size_t shown = std::min<size_t>(hits.size(), maxSuggestions);
         std::partial_sort(hits.begin(), hits.begin() + qsizetype(shown), hits.end(), better);
+        // The path written in the link, as Settings → Notes says.
+        const QString format = AppSettings::instance().linkFormat();
+        const auto written = [&](const QString &path) {
+            if (format == u"shortest")
+                return index.linkText(path);
+            QString text = format == u"relative" && !from.isEmpty() ? QFileInfo(from).dir().relativeFilePath(path)
+                           : !index.root().isEmpty()                 ? QDir(index.root()).relativeFilePath(path)
+                                                                     : path;
+            if (MarkdownEditor::isMarkdownFile(path))
+                text.chop(QFileInfo(path).suffix().size() + 1);
+            return text;
+        };
         QList<Suggestion> result;
         for (size_t i = 0; i < shown; ++i) {
             const Hit &hit = hits[i];
             if (hit.entry >= 0) {
                 const NoteIndex::FileEntry &entry = entries[hit.entry];
-                result.append({entry.name, entry.folder, index.linkText(entry.path)});
+                result.append({entry.name, entry.folder, written(entry.path)});
             } else {
                 result.append({hit.alias, QStringLiteral("→ ") + QFileInfo(hit.aliasPath).completeBaseName(),
-                               index.linkText(hit.aliasPath) + u'|' + hit.alias});
+                               written(hit.aliasPath) + u'|' + hit.alias});
             }
         }
         return result;

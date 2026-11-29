@@ -560,7 +560,19 @@ void MainWindow::createMenus()
     view->addSeparator();
     // Per tab: Markdown files start with the live preview, other text files without.
     QAction *livePreview = view->addAction(tr("&Live Preview"), QKeySequence(Qt::CTRL | Qt::Key_E), this, [this] {
-        currentEditor()->setMarkdownMode(!currentEditor()->markdownMode());
+        // Notes switch between live preview and source mode, as in Obsidian; other files between plain text and
+        // Markdown.
+        MarkdownEditor *editor = currentEditor();
+        const EditorTab *tab = currentTab();
+        if (editor->markdownMode() && tab && (tab->isUntitled() || MarkdownEditor::isMarkdownFile(tab->filePath()))) {
+            editor->setSourceMode(!editor->sourceMode());
+            statusBar()->showMessage(editor->sourceMode() ? tr("Source mode") : tr("Live preview"), 2000);
+        } else if (!editor->markdownMode() && (!tab || tab->isUntitled() || MarkdownEditor::isMarkdownFile(tab->filePath()))) {
+            editor->setMarkdownMode(true);
+            editor->setSourceMode(false);
+        } else {
+            editor->setMarkdownMode(!editor->markdownMode());
+        }
     });
     livePreview->setCheckable(true);
     QAction *wordWrap = view->addAction(tr("&Word Wrap"), QKeySequence(Qt::ALT | Qt::Key_Z), this, [this] {
@@ -593,7 +605,7 @@ void MainWindow::createMenus()
     connect(view, &QMenu::aboutToShow, this, [this, togglePanel, toggleSideBar, livePreview, wordWrap] {
         togglePanel->setChecked(m_folderPanel->isVisible());
         toggleSideBar->setChecked(m_sideBar->isVisible());
-        livePreview->setChecked(currentEditor()->markdownMode());
+        livePreview->setChecked(currentEditor()->markdownMode() && !currentEditor()->sourceMode());
         wordWrap->setChecked(currentEditor()->lineWrapMode() != QPlainTextEdit::NoWrap);
     });
     view->addSeparator();
@@ -1908,6 +1920,22 @@ EditorTab *MainWindow::addTab(QTabWidget *pane)
                 followLink(tab, path, anchor, toTheRight, newName);
             });
     connect(tab->editor(), &MarkdownEditor::revealRequested, this, &MainWindow::revealInFolderPanel);
+    connect(tab->editor(), &MarkdownEditor::renameHeadingRequested, this, [this, tab](int block) {
+        const QTextBlock line = tab->editor()->document()->findBlockByNumber(block);
+        const md::NoteScan scan = md::scanNote(tab->editor()->document()->toPlainText().toStdU16String());
+        QString current;
+        for (const md::Heading &heading : scan.headings) {
+            if (heading.line == block)
+                current = QString::fromStdU16String(heading.text);
+        }
+        if (!line.isValid() || current.isEmpty())
+            return;
+        bool ok = false;
+        const QString text = QInputDialog::getText(this, tr("Rename Heading"), tr("Heading:"), QLineEdit::Normal, current, &ok)
+                                 .trimmed();
+        if (ok && !text.isEmpty() && text != current)
+            renameHeading(tab, block, text);
+    });
     connect(tab->editor(), &MarkdownEditor::renameRequested, this, &MainWindow::renameFile);
     connect(tab->editor(), &MarkdownEditor::deleteFileRequested, this, &MainWindow::deletePath);
     connect(tab, &EditorTab::readerLinkClicked, tab, [tab](const QString &target) { tab->editor()->openLink(target); });
@@ -3635,6 +3663,102 @@ void MainWindow::deletePath(const QString &path)
     m_history.remove(QDir::cleanPath(path));
     updateHistoryActions();
     statusBar()->showMessage(tr("Deleted %1").arg(info.fileName()), 5000);
+}
+
+bool MainWindow::renameHeading(EditorTab *tab, int block, const QString &text)
+{
+    if (!tab || tab->isUntitled())
+        return false;
+    MarkdownEditor *editor = tab->editor();
+    const QString path = tab->filePath();
+    const QString before = editor->document()->toPlainText();
+    const md::NoteScan scan = md::scanNote(before.toStdU16String());
+    QString old;
+    for (const md::Heading &heading : scan.headings) {
+        if (heading.line == block)
+            old = QString::fromStdU16String(heading.text);
+    }
+    const QTextBlock line = editor->document()->findBlockByNumber(block);
+    const auto *data = static_cast<const BlockData *>(line.userData());
+    if (old.isEmpty() || !data || text.trimmed().isEmpty())
+        return false;
+
+    // The anchor a link writes for `old`, rewritten for `text` in the same style: the heading's text (encoded in
+    // Markdown links) or its slug.
+    const auto newAnchor = [old, text](const md::LinkToRewrite &link) -> std::optional<std::u16string> {
+        const QString anchor = QString::fromStdU16String(link.anchor);
+        const QString decoded = link.wiki ? anchor : QUrl::fromPercentEncoding(anchor.toUtf8());
+        if (decoded.compare(old, Qt::CaseInsensitive) == 0) {
+            QString written = text;
+            if (!link.wiki)
+                written.replace(u'%', QStringLiteral("%25")).replace(u' ', QStringLiteral("%20"));
+            return written.toStdU16String();
+        }
+        if (!decoded.contains(u' ') && decoded == NoteIndex::slug(old))
+            return NoteIndex::slug(text).toStdU16String();
+        return std::nullopt;
+    };
+
+    // This note: the heading and its own [[#Heading]] links, one undo step.
+    QStringList lines = before.split(u'\n');
+    const int contentStart = std::min(data->info.contentStart, int(lines[block].size()));
+    QString headingLine = lines[block];
+    const int at = int(headingLine.indexOf(old, contentStart));
+    headingLine = at >= 0 ? headingLine.left(at) + text + headingLine.mid(at + old.size()) : headingLine.left(contentStart) + text;
+    lines[block] = headingLine;
+    const std::u16string mine = md::rewriteAnchors(lines.join(u'\n').toStdU16String(), [&](const md::LinkToRewrite &link) -> std::optional<std::u16string> {
+        if (!link.target.empty() && m_index->resolveIndexed(QString::fromStdU16String(link.target), link.wiki, path) != path)
+            return std::nullopt;
+        return newAnchor(link);
+    });
+    editor->applyText(QString::fromStdU16String(mine));
+
+    // Other notes.
+    const QString mode = AppSettings::instance().updateLinks();
+    QSet<QString> sources;
+    int count = 0;
+    for (const NoteIndex::Backlink &link : m_index->backlinks(path)) {
+        const QString decoded = QUrl::fromPercentEncoding(link.anchor.toUtf8());
+        if (link.source != path && (decoded.compare(old, Qt::CaseInsensitive) == 0 || decoded == NoteIndex::slug(old))) {
+            sources.insert(link.source);
+            ++count;
+        }
+    }
+    if (sources.isEmpty() || mode == u"never")
+        return true;
+    if (mode != u"always") {
+        const auto answer = QMessageBox::question(this, tr("Update Links"),
+                                                  tr("Update %n link(s) to this heading in other notes?", nullptr, count),
+                                                  QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
+        if (answer != QMessageBox::Yes)
+            return true;
+    }
+    QList<std::pair<QString, std::function<std::optional<QString>(const QString &)>>> changes;
+    for (const QString &source : std::as_const(sources)) {
+        // The links written to this note, worked out here: the change may run off the GUI thread, away from the index.
+        QSet<std::pair<QString, bool>> toThisNote;
+        if (const auto note = m_index->notes().value(source)) {
+            for (const md::NoteLink &link : note->scan.links) {
+                const QString written = QString::fromStdU16String(link.target);
+                if (m_index->resolveIndexed(written, link.wiki, source) == path)
+                    toThisNote.insert({written, link.wiki});
+            }
+        }
+        changes.append({source, [toThisNote, newAnchor](const QString &note) -> std::optional<QString> {
+            const std::u16string result = md::rewriteAnchors(note.toStdU16String(), [&](const md::LinkToRewrite &link) -> std::optional<std::u16string> {
+                if (link.target.empty() || !toThisNote.contains({QString::fromStdU16String(link.target), link.wiki}))
+                    return std::nullopt;
+                return newAnchor(link);
+            });
+            return QString::fromStdU16String(result);
+        }});
+    }
+    const QStringList failed = changeNotes(changes);
+    if (!failed.isEmpty())
+        QMessageBox::warning(this, tr("Update Links"), failed.join(u'\n'));
+    else
+        statusBar()->showMessage(tr("Updated %n link(s) to the heading", nullptr, count), 5000);
+    return true;
 }
 
 void MainWindow::refreshBases()

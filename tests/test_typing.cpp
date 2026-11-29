@@ -322,9 +322,27 @@ TEST_CASE(dropped_files_become_links)
     editor.setMarkdown(QStringLiteral("See"));
     editor.moveCursor(QTextCursor::End);
     dropFiles(editor, {report, note}, editor.cursorRect().center());
-    CHECK(text(editor) == "See [Q1 report.pdf](docs/Q1%20report.pdf) [[Other]]");
+    // Obsidian's defaults: [[wiki]] links, the name alone when it finds the file.
+    CHECK(text(editor) == "See [[docs/Q1 report.pdf]] [[Other]]");
     editor.undo();
     CHECK(text(editor) == "See");
+    // Markdown links (Settings → Notes), relative or from the notes root.
+    AppSettings::instance().setValue(QString::fromLatin1(AppSettings::wikiLinksKey), false);
+    dropFiles(editor, {report, note}, editor.cursorRect().center());
+    CHECK(text(editor) == "See [Q1 report.pdf](docs/Q1%20report.pdf) [Other](Other.md)");
+    editor.undo();
+    AppSettings::instance().setValue(QString::fromLatin1(AppSettings::wikiLinksKey), true);
+    AppSettings::instance().setValue(QString::fromLatin1(AppSettings::linkFormatKey), QStringLiteral("absolute"));
+    MarkdownEditor::setNotesRoot(dir.path());
+    CHECK(MarkdownEditor::linkTo(note, dir.filePath(QStringLiteral("docs/x.md"))) == "[[Other]]");
+    CHECK(MarkdownEditor::linkTo(report, dir.filePath(QStringLiteral("x.md")), true) == "![[docs/Q1 report.pdf]]");
+    AppSettings::instance().setValue(QString::fromLatin1(AppSettings::linkFormatKey), QStringLiteral("relative"));
+    CHECK(MarkdownEditor::linkTo(note, dir.filePath(QStringLiteral("docs/x.md"))) == "[[../Other]]");
+    AppSettings::instance().setValue(QString::fromLatin1(AppSettings::wikiLinksKey), false);
+    CHECK(MarkdownEditor::linkTo(note, dir.filePath(QStringLiteral("docs/x.md"))) == "[Other](../Other.md)");
+    AppSettings::instance().setValue(QString::fromLatin1(AppSettings::wikiLinksKey), true);
+    AppSettings::instance().setValue(QString::fromLatin1(AppSettings::linkFormatKey), QStringLiteral("shortest"));
+    MarkdownEditor::setNotesRoot({});
 
     // Plain-text files open what's dropped instead.
     QStringList opened;

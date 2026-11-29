@@ -197,6 +197,23 @@ QWidget *SettingsDialog::createNotesPage()
         AppSettings::instance().setValue(QString::fromLatin1(AppSettings::updateLinksKey), updateLinks->currentData());
     });
     links->addRow(tr("Update links after a rename or move"), updateLinks);
+    auto *linkFormat = new QComboBox(page);
+    linkFormat->setObjectName(QStringLiteral("linkFormat"));
+    linkFormat->addItem(tr("Shortest path when possible"), QStringLiteral("shortest"));
+    linkFormat->addItem(tr("Relative path to file"), QStringLiteral("relative"));
+    linkFormat->addItem(tr("Absolute path in the open folder"), QStringLiteral("absolute"));
+    linkFormat->setCurrentIndex(std::max(0, linkFormat->findData(settings.linkFormat())));
+    connect(linkFormat, &QComboBox::currentIndexChanged, this, [linkFormat] {
+        AppSettings::instance().setValue(QString::fromLatin1(AppSettings::linkFormatKey), linkFormat->currentData());
+    });
+    links->addRow(tr("New link format"), linkFormat);
+    auto *wikiLinks = new QCheckBox(tr("Use [[Wikilinks]] (off: Markdown links)"), page);
+    wikiLinks->setObjectName(QStringLiteral("wikiLinks"));
+    wikiLinks->setChecked(settings.wikiLinks());
+    connect(wikiLinks, &QCheckBox::toggled, this, [](bool on) {
+        AppSettings::instance().setValue(QString::fromLatin1(AppSettings::wikiLinksKey), on);
+    });
+    links->addRow(QString(), wikiLinks);
     layout->addLayout(links);
     layout->addWidget(hint(tr("When a note or folder in the open folder is renamed or moved, the [[links]] and "
                               "Markdown links pointing to it, and the relative links of the notes it holds, can be "

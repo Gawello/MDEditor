@@ -209,3 +209,52 @@ TEST_CASE(renaming_from_the_inline_title)
     AppSettings::instance().setValue(QString::fromLatin1(AppSettings::inlineTitleKey), true);
     prepare(QStringLiteral("ask"));
 }
+
+TEST_CASE(renaming_a_heading_updates_links_to_it)
+{
+    QTemporaryDir dir;
+    const auto write = [&dir](const QString &name, const QByteArray &data) {
+        QFile file(dir.filePath(name));
+        CHECK(file.open(QIODevice::WriteOnly));
+        file.write(data);
+        return QFileInfo(file).absoluteFilePath();
+    };
+    const auto read = [](const QString &path) {
+        QFile file(path);
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const QString plan = write(QStringLiteral("Plan.md"), "# Plan\n\n## Old Goals\n\ntext, see [[#Old Goals]]\n");
+    const QString closed = write(QStringLiteral("A.md"), "[[Plan#Old Goals]] and [x](Plan.md#old-goals), [[Plan#Other]]\r\n");
+    const QString open = write(QStringLiteral("B.md"), "Open: [[Plan#Old Goals|the goals]]\n");
+    QSettings().remove(QStringLiteral("session"));
+    AppSettings::instance().setValue(QString::fromLatin1(AppSettings::updateLinksKey), QStringLiteral("always"));
+    {
+        MainWindow window;
+        window.show();
+        window.openFolder(dir.path());
+        CHECK(window.openFile(open));
+        CHECK(window.openFile(plan));
+        EditorTab *tab = nullptr;
+        for (EditorTab *candidate : window.findChildren<EditorTab *>())
+            tab = candidate->filePath() == plan ? candidate : tab;
+        CHECK(tab != nullptr);
+        QElapsedTimer wait;
+        wait.start();
+        while (!window.findChild<NoteIndex *>()->notes().contains(closed) && wait.elapsed() < 5000)
+            QApplication::processEvents();
+        CHECK(!window.renameHeading(tab, 0 + 1, QStringLiteral("x"))); // line 1 is blank
+        CHECK(window.renameHeading(tab, 2, QStringLiteral("New Goals")));
+        CHECK(tab->editor()->markdown() == QStringLiteral("# Plan\n\n## New Goals\n\ntext, see [[#New Goals]]\n"));
+        tab->editor()->undo(); // one step for this note
+        CHECK(tab->editor()->markdown() == QStringLiteral("# Plan\n\n## Old Goals\n\ntext, see [[#Old Goals]]\n"));
+        tab->editor()->redo();
+        CHECK(read(closed) == "[[Plan#New Goals]] and [x](Plan.md#new-goals), [[Plan#Other]]\r\n"); // CRLF kept
+        EditorTab *openTab = nullptr;
+        for (EditorTab *candidate : window.findChildren<EditorTab *>())
+            openTab = candidate->filePath() == open ? candidate : openTab;
+        CHECK(openTab && openTab->editor()->markdown() == QStringLiteral("Open: [[Plan#New Goals|the goals]]\n"));
+        for (EditorTab *candidate : window.findChildren<EditorTab *>())
+            candidate->editor()->document()->setModified(false);
+    }
+    AppSettings::instance().setValue(QString::fromLatin1(AppSettings::updateLinksKey), QStringLiteral("ask"));
+}

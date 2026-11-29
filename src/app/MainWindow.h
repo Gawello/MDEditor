@@ -74,6 +74,9 @@ public:
     QList<PopoutWindow *> popouts() const;
     // Obsidian's Slides: the note full screen, a slide at a time, from the slide the cursor is in.
     PresentationWindow *startPresentation(EditorTab *tab);
+    // The heading on line `block` of `tab`'s note gets `text`; links to it ([[Note#Heading]], [x](Note.md#heading),
+    // [[#Heading]]) follow, in other notes as Settings → Notes says. False if it isn't a heading.
+    bool renameHeading(EditorTab *tab, int block, const QString &text);
 
 protected:
     void changeEvent(QEvent *event) override;
