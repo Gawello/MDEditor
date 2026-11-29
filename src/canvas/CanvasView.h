@@ -3,6 +3,7 @@
 #include "markdown/JsonCanvas.h"
 
 #include <QGraphicsView>
+#include <QImage>
 #include <QHash>
 #include <QPointer>
 
@@ -60,6 +61,12 @@ public:
     void zoomToFit();
     qreal zoom() const;
 
+    // Obsidian's canvas settings and commands.
+    static bool snapToGrid(); // positions and sizes on a 20 px grid (AppSettings "canvas/snapToGrid", on by default)
+    QImage exportImage() const; // everything, at twice its size, on the window color
+    // A text card becomes a file card for the note at `absolutePath` (written by whoever asked).
+    void convertToFile(const QString &id, const QString &absolutePath);
+
     // Used by the items.
     QColor colorFor(const QString &color) const;
     const canvas::Node *node(const QString &id) const;
@@ -70,6 +77,8 @@ public:
 signals:
     void changed(const QString &json);
     void openFileRequested(const QString &path, const QString &subpath);
+    // "Convert to File…" on a text card: the note to create, named after the card's first line.
+    void convertToFileRequested(const QString &id, const QString &name, const QString &text);
     void statusMessage(const QString &message);
 
 protected:

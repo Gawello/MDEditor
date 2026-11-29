@@ -370,10 +370,23 @@ std::vector<Language> makeLanguages()
         l.keywords = words(u"graph flowchart subgraph end direction sequenceDiagram participant actor loop alt else "
                            u"opt par and critical option break rect note over of left right activate deactivate "
                            u"autonumber title classDiagram class stateDiagram stateDiagram-v2 state as pie showData "
-                           u"classDef style linkStyle click box create destroy");
+                           u"classDef style linkStyle click box create destroy gantt dateFormat axisFormat excludes section "
+                           u"erDiagram mindmap timeline");
         l.constants = words(u"TD TB BT LR RL");
         l.lineComments = {u"%%"};
         l.quotes = u"\"";
+        all.push_back(l);
+    }
+    {
+        Language l; // Obsidian's ```base blocks: YAML
+        l.name = u"Base";
+        l.aliases = list(u"base");
+        l.suffixes = list(u"base");
+        l.constants = words(u"true false null yes no on off ~ ASC DESC");
+        l.keywords = words(u"filters formulas properties views type name order sort limit groupBy summaries and or not");
+        l.lineComments = {u"#"};
+        l.hashCommentAtWordStart = true;
+        l.propertyBeforeColon = true;
         all.push_back(l);
     }
     for (Language &l : all) {

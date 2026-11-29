@@ -49,7 +49,8 @@ public:
     std::vector<MathGlyph> math; // inline formulas
     QString mathBlock;           // TeX of a display block drawn on this line ($$ ... $$)
     bool mathShown = false;      // the line is laid out to show `mathBlock`
-    QString diagram;             // the first line of a ```mermaid fence: the diagram's source, drawn there
+    QString diagram;             // the first line of a ```mermaid or ```base fence: its source, drawn there
+    int diagramLanguage = 0;     // which of them
     bool diagramShown = false;   // the line is laid out to show `diagram`
     bool inDiagram = false;      // a line of a fence drawn as a diagram (collapsed)
     QString callout;             // the first line of a callout: its type, lower case
@@ -71,7 +72,8 @@ struct MathMetrics {
 };
 using MathSizeProvider = std::function<MathMetrics(const QString &tex, bool display)>;
 // Size of a drawn Mermaid diagram; an empty size when it can't be drawn (the code stays).
-using DiagramSizeProvider = std::function<QSizeF(const QString &source)>;
+// `language`: the fence's syntax::languageForName ("mermaid", "base").
+using DiagramSizeProvider = std::function<QSizeF(int language, const QString &source)>;
 
 // Obsidian's highlight colors: the emoji written after "==" and the color shown.
 const std::vector<std::pair<QString, QColor>> &highlightColors();
@@ -85,7 +87,7 @@ QTextBlock tableEnd(QTextBlock block);    // last block of the table containing 
 QTextBlock mathBlockStart(QTextBlock block);
 QTextBlock mathBlockEnd(QTextBlock block);
 QTextBlock frontmatterEnd(QTextBlock block); // the closing line of the frontmatter `block` is in
-// ```mermaid fences, drawn as diagrams: whether `block` is a line of one, and its first and last lines.
+// ```mermaid and ```base fences, drawn in place: whether `block` is a line of one, and its first and last lines.
 bool isDiagramBlock(const QTextBlock &block);
 QTextBlock fenceStart(QTextBlock block);
 QTextBlock fenceEnd(QTextBlock block);

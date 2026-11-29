@@ -27,7 +27,7 @@ any text file can be edited, not just Markdown.
 | Tables with rich editing | ✅ | Row/column menus, sort, alignment, Prettify | | |
 | Code blocks with syntax colors | ✅ | ~22 languages | | |
 | Math (`$…$`, `$$…$$`, MathJax) | 🟡 | MicroTeX covers most LaTeX; no MathJax extensions | P3 | M |
-| Mermaid diagrams | 🟡 | Native renderer: flowchart, sequence, state, class, pie (also in PDF/HTML export). Missing: gantt, ER, journey, git graph, mindmap, timeline and the rest; click handlers | P2 | L |
+| Mermaid diagrams | 🟡 | Native renderer: flowchart, sequence, state, class, ER, Gantt, mind map, timeline, pie (also in PDF/HTML export). Missing: journey, git graph, quadrant, XY, sankey and the rest; click handlers | P2 | L |
 | Callouts (`> [!type]`, foldable `+`/`-`) | ✅ | Missing: icons, nested callouts, custom types | P2 | S |
 | Comments `%%…%%` | ✅ | | | |
 | Footnotes `[^1]` | ✅ | Superscript, hover text, Ctrl+click to definition | | |
@@ -70,7 +70,7 @@ any text file can be edited, not just Markdown.
 | Move line up / down, delete paragraph (Ctrl+D) | ✅ | Alt+↑/↓ | | |
 | Toggle checkbox (Ctrl+L), cycle bullet → checkbox → plain | ✅ | | | |
 | Follow the link under the cursor from the keyboard (Alt+Enter; Ctrl+Enter in a new tab) | ✅ | Ctrl+Alt+Enter: other pane | | |
-| Insert current date / time | ❌ | Template date formats | P3 | S |
+| Insert current date / time | ✅ | Format → Insert → Current Date / Current Time | | |
 | "Search for “selection”" in the right-click menu | ✅ | | | |
 | Image right-click menu: copy image, swap file, remove, delete file; resize by dragging | ✅ | No "swap file" | | |
 | Callout right-click: change type (Info, Tip, Warning…), edit | ❌ | | P3 | S |
@@ -121,7 +121,7 @@ any text file can be edited, not just Markdown.
 | Quick switcher (Ctrl+O), create a note from it | ✅ | | | |
 | Quick switcher: aliases, headings (`#`), attachments filter | 🟡 | Aliases | P2 | S |
 | Command palette (Ctrl+P) | ✅ | | | |
-| Pinned commands, recently used first | ❌ | | P3 | S |
+| Pinned commands, recently used first | 🟡 | Recently used first; no pinned commands | P3 | S |
 | Search in the folder | ✅ | Text, match case, regex, tag results | | |
 | Search operators (`path:`, `file:`, `tag:`, `line:`, `section:`, `block:`, `task:`, `[property:value]`) | ✅ | | | |
 | Explain search, sort results, more context, copy results | ❌ | | P3 | S |
@@ -131,8 +131,8 @@ any text file can be edited, not just Markdown.
 | Outline (table of contents, auto-scroll to the current section) | ✅ | | | |
 | Outline: filter, collapse all, drag a heading to move its section | ❌ | | P3 | M |
 | Tags pane: sort by name / frequency, nested or flat, filter | 🟡 | Sorted list with counts | P3 | S |
-| Footnotes pane, file properties pane, all properties pane | 🟡 | File and all properties; no footnotes pane | P3 | S |
-| Random note | ❌ | | P3 | S |
+| Footnotes pane, file properties pane, all properties pane | ✅ | View → Footnotes, File Properties, All Properties | | |
+| Random note | ✅ | Go → Open Random Note | | |
 | Recent files | ✅ | File → Open Recent | | |
 | Default file to open at startup (last session / new note / a file / daily note) | 🟡 | Restores the last session | P3 | S |
 
@@ -145,7 +145,7 @@ any text file can be edited, not just Markdown.
 | Explorer toolbar: auto-reveal current file, expand / collapse all, filter | 🟡 | The current file is always shown; collapse all; no filter | P3 | S |
 | Select several files (Ctrl/Shift+click): move, delete, bookmark, new folder with them | ✅ | No "new folder with them" | | |
 | "Search in folder" on a folder | ✅ | | | |
-| Copy path relative to the open folder, as an app URL | 🟡 | Absolute path only | P3 | S |
+| Copy path relative to the open folder, as an app URL | 🟡 | Full path, relative to the folder, file name; no app URL | P3 | S |
 | Multiple vaults, vault switcher | ➖ | No vaults by design; recent folders are in File → Open Recent | | |
 | Default location for new notes / attachments, attachment subfolder | ✅ | Settings → Notes / Editor | | |
 | Excluded files (hidden from search, graph, switcher) | ✅ | Folders and patterns; out of the index entirely | | |
@@ -155,7 +155,7 @@ any text file can be edited, not just Markdown.
 | Open in default app, reveal in file manager, copy path | ✅ | | | |
 | File recovery (snapshots of notes, browse and restore) | ✅ | On open and save; interval and days in Settings | | |
 | Note composer (merge notes, extract selection to a new note) | ✅ | Extract selection or heading; merge into | | |
-| Unique note creator (timestamp prefix, Zettelkasten) | ❌ | | P3 | S |
+| Unique note creator (timestamp prefix, Zettelkasten) | ✅ | File → New Unique Note (yyyyMMddHHmm) | | |
 | Format converter / importer (Roam, Notion, Bear, Evernote…) | ❌ | | P3 | L |
 | Download remote attachments into the folder | ❌ | | P3 | S |
 
@@ -170,7 +170,7 @@ any text file can be edited, not just Markdown.
 | Tab list drop-down (all open tabs, close all, bookmark all) | ❌ | | P3 | S |
 | "Open linked view" for a note: its local graph, backlinks, outline, properties beside it | ❌ | | P3 | S |
 | Status bar: backlink and property counts, editing mode switch | 🟡 | Words, encoding and line endings shown | P3 | S |
-| Window always on top | ❌ | | P3 | S |
+| Window always on top | ✅ | View → Always on Top | | |
 | Pinned tabs | ✅ | Tab menu Pin/Unpin, File → Toggle Pin Tab; a pin instead of the close button (click unpins); Ctrl+W, middle click and Close Others/All skip them; never reused; kept in the session | | |
 | Stacked tabs | ❌ | | P3 | M |
 | Linked panes (one follows the other) | ❌ | | P3 | M |
@@ -180,19 +180,19 @@ any text file can be edited, not just Markdown.
 | Workspaces (save and restore layouts) | ✅ | File → Workspaces: save, open, delete; panes and their tabs, pins, current tab, folder, panels | | |
 | Tab title bar / breadcrumbs, "editing mode" in the status bar | ❌ | | P3 | S |
 | Ribbon (icon bar) | ➖ | Menus and the palette cover it | | |
-| Full screen / focus mode | ❌ | | P3 | S |
+| Full screen / focus mode | 🟡 | View → Full Screen (F11); no focus mode | P3 | S |
 
 ## 8. Bigger views (core plugins)
 
 | Obsidian | MDEditor | Notes | Prio | Effort |
 |---|---|---|---|---|
-| Canvas (`.canvas`, JSON Canvas: cards, notes, media, groups, arrows) | 🟡 | Same file format, written byte-faithfully. Cards (text, file, link), groups, labeled colored arrows, editing, drop, undo. Missing: web page previews (link cards show the address), snap to grid, export as image, convert card to file | P2 | L |
-| Bases (`.base`: table and card views of notes by properties, filters, formulas) | 🟡 | Tables and cards, filters, formulas, sort, group, limit, summaries, editable property cells; expressions checked against Obsidian 1.15. Missing: list view, ```base blocks in notes, `this` (the embedding note), filter editor UI, rich cell rendering (links as chips, images) | P2 | L |
+| Canvas (`.canvas`, JSON Canvas: cards, notes, media, groups, arrows) | 🟡 | Same file format, written byte-faithfully. Cards (text, file, link), groups, labeled colored arrows, editing, drop, undo. Snap to grid, export as image, convert card to file. Missing: web page previews (link cards show the address), card alignment tools | P2 | L |
+| Bases (`.base`: table and card views of notes by properties, filters, formulas) | 🟡 | Tables and cards, filters, formulas, sort, group, limit, summaries, editable property cells; expressions checked against Obsidian 1.15. Also ```base blocks in notes (a table image, `this` = the note). Missing: list view, interactive embedded bases, filter editor UI, rich cell rendering (links as chips, images) | P2 | L |
 | Slides (presentation from `---`-separated notes) | ✅ | View → Start Presentation, tab menu; rendered like the reading view | P3 | M |
 | Audio recorder (record into an attachment) | ❌ | QtMultimedia | P3 | M |
 | Web viewer (open web links in a tab, save as note) | ❌ | Needs QtWebEngine (large) | P3 | L |
 | PDF viewer with annotations links | 🟡 | Viewer tab (Qt Pdf): pages, zoom, outline, search, copy page text, passwords, `#page=N` links. Missing: text selection, annotations, links to a selection (`#selection=`), dark mode | P3 | M |
-| Footnotes view (all footnotes of the note) | ❌ | | P3 | S |
+| Footnotes view (all footnotes of the note) | ✅ | View → Footnotes | | |
 | Daily notes (folder, date format, template) | ✅ | | | |
 | Templates (folder, `{{title}}`, `{{date}}`, `{{time}}`) | ✅ | | | |
 | Calendar for daily notes | ❌ | Community plugin in Obsidian; cheap here | P3 | S |

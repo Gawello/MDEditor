@@ -77,9 +77,9 @@ TEST_CASE(mermaid_diagram_types)
     CHECK(parse(u"pie\n\"a\": 1").type == DiagramType::Pie);
     CHECK(parse(u"stateDiagram-v2\n[*] --> A").type == DiagramType::State);
     CHECK(parse(u"classDiagram\nA <|-- B").type == DiagramType::Class);
-    const Diagram gantt = parse(u"gantt\ntitle x");
-    CHECK(gantt.type == DiagramType::Unsupported);
-    CHECK(gantt.typeName == u"gantt");
+    const Diagram journey = parse(u"journey\ntitle x");
+    CHECK(journey.type == DiagramType::Unsupported);
+    CHECK(journey.typeName == u"journey");
     CHECK(parse(u"").isEmpty());
     // Front matter, comments and directives before the type.
     const Diagram titled = parse(u"---\ntitle: Flow\n---\n%%{init: {'theme':'dark'}}%%\n%% note\ngraph TD\nA-->B");
@@ -477,6 +477,10 @@ TEST_CASE(mermaid_survives_every_truncation)
         u"stateDiagram-v2\n[*] --> A\nstate B {\n[*] --> C\nC --> [*]\n}\nA --> B : go\nstate f <<fork>>\nB --> [*]",
         u"classDiagram\nA <|-- B\nA \"1\" *-- \"n\" C : has\nclass B {\n+x\n+y()\n}\n<<interface>> A\nB ..|> D",
         u"pie showData title T\n\"a\" : 1\n\"b\" : 2.5",
+        u"gantt\ntitle G\nsection S\nA :a1, 2024-01-01, 3d\nB :after a1, 2w\nC :crit, milestone, 2024-02-01, 0d\nD : 12h",
+        u"erDiagram\nA ||--o{ B : x\nB }|..|{ C : \"y z\"\nA {\n string name PK\n}",
+        u"mindmap\n  root((R))\n    a\n      [b]\n    ))c((",
+        u"timeline\n title T\n section S\n 2020 : a : b\n      : c\n 2021 : d",
     };
     for (const std::u16string &source : sources) {
         for (size_t length = 0; length <= source.size(); ++length) {
@@ -487,4 +491,93 @@ TEST_CASE(mermaid_survives_every_truncation)
                 CHECK(e.from >= 0 && e.to >= 0 && size_t(e.from) < d.graph.nodes.size() && size_t(e.to) < d.graph.nodes.size());
         }
     }
+}
+
+TEST_CASE(mermaid_gantt_charts)
+{
+    const Diagram d = parse(u"gantt\n"
+                            u"    title A Gantt Diagram\n"
+                            u"    dateFormat YYYY-MM-DD\n"
+                            u"    axisFormat %d.%m\n"
+                            u"    excludes weekends\n"
+                            u"    section Section\n"
+                            u"    A task           :a1, 2014-01-01, 30d\n"
+                            u"    Another task     :after a1, 20d\n"
+                            u"    section Another\n"
+                            u"    Task in sec      :2014-01-12, 12d\n"
+                            u"    another task     : 24d\n"
+                            u"    Done task        :done, des1, 2014-01-06,2014-01-08\n"
+                            u"    Crit             :crit, active, 2014-01-06, 24h\n"
+                            u"    Milestone        :milestone, m1, 2014-01-20, 0d\n");
+    CHECK(d.type == DiagramType::Gantt);
+    CHECK(d.title == u"A Gantt Diagram");
+    const Gantt &g = d.gantt;
+    CHECK(g.axisFormat == u"%d.%m");
+    CHECK(g.sections.size() == 2);
+    CHECK(g.tasks.size() == 7);
+    const double jan1 = daysFromDate(2014, 1, 1);
+    CHECK(g.tasks[0].id == u"a1" && g.tasks[0].start == jan1 && g.tasks[0].end == jan1 + 30);
+    CHECK(g.tasks[1].start == jan1 + 30 && g.tasks[1].end == jan1 + 50); // after a1
+    CHECK(g.tasks[2].section == 1 && g.tasks[2].start == jan1 + 11);
+    CHECK(g.tasks[3].start == g.tasks[2].end && g.tasks[3].end == g.tasks[2].end + 24); // after the previous one
+    CHECK(g.tasks[4].done && g.tasks[4].end == jan1 + 7);
+    CHECK(g.tasks[5].critical && g.tasks[5].active && g.tasks[5].end - g.tasks[5].start == 1);
+    CHECK(g.tasks[6].milestone && g.tasks[6].start == g.tasks[6].end);
+    int y = 0, m = 0, day = 0;
+    dateFromDays(jan1 + 59, &y, &m, &day);
+    CHECK(y == 2014 && m == 3 && day == 1);
+}
+
+TEST_CASE(mermaid_er_mindmap_and_timeline)
+{
+    const Diagram er = parse(u"erDiagram\n"
+                             u"    CUSTOMER ||--o{ ORDER : places\n"
+                             u"    ORDER ||--|{ LINE-ITEM : contains\n"
+                             u"    CUSTOMER }|..|{ DELIVERY-ADDRESS : uses\n"
+                             u"    CUSTOMER {\n"
+                             u"        string name\n"
+                             u"        string custNumber PK \"the id\"\n"
+                             u"    }\n");
+    CHECK(er.type == DiagramType::Er);
+    CHECK(er.graph.nodes.size() == 4);
+    const Edge *places = edgeBetween(er.graph, u"CUSTOMER", u"ORDER");
+    CHECK(places && places->fromLabel == u"1" && places->toLabel == u"0..*" && places->label == u"places");
+    CHECK(places->endArrow == Arrow::None);
+    const Edge *uses = edgeBetween(er.graph, u"CUSTOMER", u"DELIVERY-ADDRESS");
+    CHECK(uses && uses->line == LineStyle::Dotted && uses->fromLabel == u"1..*" && uses->toLabel == u"1..*");
+    CHECK(nodeNamed(er.graph, u"CUSTOMER")->attributes == (std::vector<std::u16string>{u"string name", u"string custNumber PK the id"}));
+    CHECK(nodeNamed(er.graph, u"LINE-ITEM")->shape == Shape::Entity);
+
+    const Diagram mind = parse(u"mindmap\n"
+                               u"  root((Mind map))\n"
+                               u"    Origins\n"
+                               u"      Long history\n"
+                               u"      ::icon(fa fa-book)\n"
+                               u"    Research\n"
+                               u"      [Effectiveness]\n"
+                               u"    Tools\n");
+    CHECK(mind.type == DiagramType::Mindmap);
+    CHECK(mind.graph.nodes.size() == 6);
+    CHECK(mind.graph.nodes[0].label == u"Mind map" && mind.graph.nodes[0].shape == Shape::Circle);
+    CHECK(mind.graph.edges.size() == 5);
+    CHECK(mind.graph.edges[1].from == 1 && mind.graph.edges[1].to == 2); // Long history under Origins
+    CHECK(mind.graph.edges[2].from == 0 && mind.graph.edges[2].to == 3); // Research under the root
+    CHECK(mind.graph.nodes[4].shape == Shape::Rect && mind.graph.nodes[4].label == u"Effectiveness");
+
+    const Diagram time = parse(u"timeline\n"
+                               u"    title History of Social Media\n"
+                               u"    section Early\n"
+                               u"    2002 : LinkedIn\n"
+                               u"    2004 : Facebook : Google\n"
+                               u"         : Flickr\n"
+                               u"    section Later\n"
+                               u"    2005 : YouTube\n");
+    CHECK(time.type == DiagramType::Timeline);
+    CHECK(time.title == u"History of Social Media");
+    CHECK(time.timeline.periods.size() == 3);
+    CHECK(time.timeline.periods[1].events == (std::vector<std::u16string>{u"Facebook", u"Google", u"Flickr"}));
+    CHECK(time.timeline.periods[2].section == 1);
+    // Nothing to draw: empty.
+    CHECK(parse(u"gantt\ntitle x\n").isEmpty());
+    CHECK(parse(u"timeline\n").isEmpty());
 }

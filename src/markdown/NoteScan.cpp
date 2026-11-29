@@ -128,6 +128,54 @@ bool blockId(std::u16string_view content, BlockId &block)
 
 } // namespace
 
+std::vector<NoteFootnote> scanFootnotes(std::u16string_view text)
+{
+    std::vector<NoteFootnote> notes;
+    const std::vector<std::u16string_view> lines = splitLines(text);
+    const std::vector<BlockInfo> blocks = parseBlocks(lines);
+    const auto find = [&](std::u16string_view label) -> NoteFootnote & {
+        for (NoteFootnote &f : notes) {
+            if (f.label == label)
+                return f;
+        }
+        notes.push_back({std::u16string(label), {}, -1, {}});
+        return notes.back();
+    };
+    for (size_t i = 0; i < lines.size(); ++i) {
+        const BlockType type = blocks[i].type;
+        if (type == BlockType::CodeLine || type == BlockType::FenceOpen || type == BlockType::FenceClose || isMathType(type)
+            || isFrontmatterType(type))
+            continue;
+        const size_t start = std::min<size_t>(size_t(blocks[i].contentStart), lines[i].size());
+        const std::u16string_view content = lines[i].substr(start);
+        const InlineResult inline_ = parseInline(content);
+        for (const FootnoteRange &range : inline_.footnotes) {
+            const std::u16string_view label = content.substr(size_t(range.labelStart), size_t(range.labelEnd - range.labelStart));
+            NoteFootnote &note = find(label);
+            if (!range.definition) {
+                if (note.references.empty() || note.references.back() != int(i))
+                    note.references.push_back(int(i));
+                continue;
+            }
+            note.definitionLine = int(i);
+            size_t after = size_t(range.end);
+            if (after < content.size() && content[after] == u':')
+                ++after;
+            std::u16string body(trim(content.substr(after)));
+            // Indented lines below continue the definition.
+            for (size_t j = i + 1; j < lines.size(); ++j) {
+                const std::u16string_view next = lines[j];
+                if (next.empty() || !(next[0] == u' ' || next[0] == u'\t'))
+                    break;
+                body += u' ';
+                body += trim(next);
+            }
+            note.text = body;
+        }
+    }
+    return notes;
+}
+
 NoteScan scanNote(std::u16string_view text)
 {
     NoteScan scan;

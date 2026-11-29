@@ -51,13 +51,16 @@ TEST_CASE(mermaid_renderer_draws_supported_diagrams)
     const MermaidRenderer::Style style = testStyle();
     for (const QString &source :
          {flowchart, QStringLiteral("sequenceDiagram\nA->>B: hi\nB-->>A: back"), QStringLiteral("pie\n\"a\": 2\n\"b\": 1"),
-          QStringLiteral("stateDiagram-v2\n[*] --> A\nA --> [*]"), QStringLiteral("classDiagram\nA <|-- B\nA : +x")}) {
+          QStringLiteral("stateDiagram-v2\n[*] --> A\nA --> [*]"), QStringLiteral("classDiagram\nA <|-- B\nA : +x"),
+          QStringLiteral("gantt\nsection S\nTask :a1, 2024-01-01, 3d\nNext :after a1, 2d"),
+          QStringLiteral("erDiagram\nA ||--o{ B : has"), QStringLiteral("mindmap\n  root\n    child"),
+          QStringLiteral("timeline\n  2020 : one : two")}) {
         CHECK(MermaidRenderer::canDraw(source));
         const QImage image = MermaidRenderer::image(source, style);
         CHECK(!image.isNull());
         CHECK(image.width() > 20 && image.height() > 20);
     }
-    CHECK(!MermaidRenderer::canDraw(QStringLiteral("gantt\ntitle A\nsection S\ntask :a1, 2024-01-01, 3d")));
+    CHECK(!MermaidRenderer::canDraw(QStringLiteral("journey\ntitle A\nsection S\n  task: 5: Me")));
     CHECK(!MermaidRenderer::canDraw(QStringLiteral("graph TD")));
     CHECK(MermaidRenderer::image(QStringLiteral("not a diagram"), style).isNull());
 
@@ -123,7 +126,7 @@ TEST_CASE(mermaid_fences_that_cant_be_drawn_stay_code)
     MarkdownEditor editor;
     editor.resize(700, 500);
     // Unsupported type, nothing to draw, an ordinary code fence, and an unclosed fence at the end.
-    editor.setMarkdown(QStringLiteral("```mermaid\ngantt\ntitle X\n```\n\n```mermaid\ngraph TD\n```\n\n```js\nlet a\n```\n\n"
+    editor.setMarkdown(QStringLiteral("```mermaid\njourney\ntitle X\n```\n\n```mermaid\ngraph TD\n```\n\n```js\nlet a\n```\n\n"
                                       "```mermaid\ngraph TD\nA-->B\n\nend"));
     cursorTo(editor, 0);
     editor.setTextCursor(QTextCursor(editor.document()->findBlockByNumber(9)));
@@ -147,7 +150,7 @@ TEST_CASE(mermaid_diagrams_are_exported_as_images)
 {
     QTemporaryDir dir;
     Export::Options options{QStringLiteral("Diagram"), dir.path(), QFont(), 300, {}};
-    const QString note = QStringLiteral("Before\n\n```mermaid\n") + flowchart + QStringLiteral("\n```\n\nAfter\n\n```mermaid\ngantt\n```\n");
+    const QString note = QStringLiteral("Before\n\n```mermaid\n") + flowchart + QStringLiteral("\n```\n\nAfter\n\n```mermaid\njourney\n```\n");
     std::unique_ptr<QTextDocument> document(Export::document(note, options));
     int images = 0;
     for (QTextBlock block = document->begin(); block.isValid(); block = block.next()) {
@@ -165,7 +168,7 @@ TEST_CASE(mermaid_diagrams_are_exported_as_images)
     const QString text = document->toPlainText();
     CHECK(text.contains(QStringLiteral("Before")) && text.contains(QStringLiteral("After")));
     CHECK(!text.contains(QStringLiteral("-->|yes|")));
-    CHECK(text.contains(QStringLiteral("gantt"))); // what can't be drawn stays code
+    CHECK(text.contains(QStringLiteral("journey"))); // what can't be drawn stays code
 
     const QString html = dir.filePath(QStringLiteral("note.html"));
     QString error;

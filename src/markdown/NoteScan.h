@@ -51,6 +51,16 @@ struct NoteScan {
 
 NoteScan scanNote(std::u16string_view text);
 
+// A note's footnotes ([^label] references and their "[^label]: text" definitions), in the order of their first
+// appearance. Lines counted from 0; code blocks are skipped.
+struct NoteFootnote {
+    std::u16string label;
+    std::u16string text;           // the definition's text (indented continuation lines joined), empty if none
+    int definitionLine = -1;
+    std::vector<int> references;   // lines with a reference
+};
+std::vector<NoteFootnote> scanFootnotes(std::u16string_view text);
+
 // Splits on '\n', dropping a '\r' before it.
 std::vector<std::u16string_view> splitLines(std::u16string_view text);
 

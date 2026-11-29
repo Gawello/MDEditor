@@ -28,6 +28,7 @@ class SymbolPicker;
 class UpdateController;
 class NoteIndex;
 class OutlinePanel;
+class FootnotesPanel;
 class QLabel;
 class SearchPanel;
 class SideBar;
@@ -77,6 +78,8 @@ public:
     // The heading on line `block` of `tab`'s note gets `text`; links to it ([[Note#Heading]], [x](Note.md#heading),
     // [[#Heading]]) follow, in other notes as Settings → Notes says. False if it isn't a heading.
     bool renameHeading(EditorTab *tab, int block, const QString &text);
+    void openRandomNote();  // Go → Open Random Note: any other note of the open folder
+    QString newUniqueNote(); // File → New Unique Note: named by the time (yyyyMMddHHmm); its path
 
 protected:
     void changeEvent(QEvent *event) override;
@@ -246,8 +249,11 @@ private:
     QFutureWatcher<std::shared_ptr<const bases::Context>> *m_baseBuild = nullptr;
     QTimer *m_baseRefresh = nullptr;
     bool m_basesAgain = false;
+    bool m_basesWanted = false; // a note shows a ```base block: keep the files built
+    std::shared_ptr<const bases::Context> m_baseContext;
     SideBar *m_sideBar = nullptr;
     OutlinePanel *m_outline = nullptr;
+    FootnotesPanel *m_footnotes = nullptr;
     SearchPanel *m_search = nullptr;
     TagPanel *m_tagPanel = nullptr;
     BacklinksPanel *m_backlinks = nullptr;

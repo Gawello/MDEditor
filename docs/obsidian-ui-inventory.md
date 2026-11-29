@@ -141,9 +141,9 @@ The menu is built from groups; which groups appear depends on what's under the m
 | View | Entries | MDEditor |
 |---|---|---|
 | Canvas toolbar | Drag to add card / note from vault / media from vault, Canvas settings, Zoom in/out, Reset zoom, Zoom to fit (Shift+1), Undo, Redo, Help | 🟡 in the background menu and keys (no toolbar) |
-| Canvas background | Add card, Add note from vault, Add media from vault, Add web page, Create group, Paste, Snap to grid, Snap to objects, Read-only | 🟡 Add card, note/file, web page, group, zoom |
-| Canvas card | Zoom to selection, Edit, Convert to file…, Remove (plus color and alignment in the card toolbar) | 🟡 all but Convert to file and alignment |
-| Canvas commands | Create new canvas, Convert to file, Export as image, Jump to group | 🟡 File → New Canvas |
+| Canvas background | Add card, Add note from vault, Add media from vault, Add web page, Create group, Paste, Snap to grid, Snap to objects, Read-only | 🟡 Add card, note/file, web page, group, zoom, snap to grid, export as image |
+| Canvas card | Zoom to selection, Edit, Convert to file…, Remove (plus color and alignment in the card toolbar) | 🟡 all but alignment |
+| Canvas commands | Create new canvas, Convert to file, Export as image, Jump to group | 🟡 all but Jump to group (in menus) |
 | Bases toolbar | View switcher (Table, Cards…), result count, Display, sort, filter, properties | 🟡 views, add view, count, properties; sort from the columns; no filter editor |
 | Bases column header | Hide column, Summarize…, Sort A→Z / Z→A, Edit property… | 🟡 all but Edit property |
 | Bases row | File menu | 🟡 click opens the file |

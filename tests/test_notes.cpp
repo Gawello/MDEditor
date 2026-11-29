@@ -133,3 +133,22 @@ TEST_CASE(fold_ranges)
     CHECK(foldEnd(blocks, 1) == 1);
     CHECK(foldEnd(blocks, 12) == 13);
 }
+
+TEST_CASE(footnotes_of_a_note)
+{
+    const auto notes = md::scanFootnotes(u"Text with a note[^1] and another[^long].\n"
+                                         u"Again[^1].\n"
+                                         u"\n"
+                                         u"```\n[^1] in code\n```\n"
+                                         u"[^1]: The first note.\n"
+                                         u"[^long]: A longer one\n"
+                                         u"    over two lines.\n"
+                                         u"[^unused]: Never referenced.\n"
+                                         u"Missing[^none].\n");
+    CHECK(notes.size() == 4);
+    CHECK(notes[0].label == u"1" && notes[0].text == u"The first note." && notes[0].definitionLine == 6);
+    CHECK((notes[0].references == std::vector<int>{0, 1}));
+    CHECK(notes[1].label == u"long" && notes[1].text == u"A longer one over two lines.");
+    CHECK(notes[2].label == u"unused" && notes[2].references.empty());
+    CHECK(notes[3].label == u"none" && notes[3].definitionLine == -1);
+}

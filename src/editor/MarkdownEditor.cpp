@@ -4,8 +4,10 @@
 #include "editor/CodeHighlighter.h"
 #include "spell/SpellChecker.h"
 #include "editor/LivePreviewHighlighter.h"
+#include "editor/BaseBlock.h"
 #include "editor/MermaidRenderer.h"
 #include "editor/RemoteImages.h"
+#include "notes/Templates.h"
 #include "pdf/PdfPages.h"
 #include "format/CodeFormatters.h"
 #include "format/FormatterRegistry.h"
@@ -155,8 +157,8 @@ MarkdownEditor::MarkdownEditor(QWidget *parent)
     });
     m_highlighter->setImageSizeProvider(
         [this](const QString &target, int requestedWidth) { return imageDisplaySize(target, requestedWidth); });
-    m_highlighter->setDiagramSizeProvider([this](const QString &source) {
-        const QPixmap &drawn = diagram(source);
+    m_highlighter->setDiagramSizeProvider([this](int language, const QString &source) {
+        const QPixmap &drawn = diagram(language, source);
         return drawn.isNull() ? QSizeF() : drawn.deviceIndependentSize();
     });
 
@@ -320,6 +322,12 @@ void MarkdownEditor::setMarkdownMode(bool on)
     applyTheme();
     refreshActiveBlock();
     emit markdownModeChanged(on);
+}
+
+void MarkdownEditor::refreshDrawnBlocks()
+{
+    if (m_markdown && document()->toRawText().contains(QStringLiteral("```base")))
+        m_highlighter->rehighlight();
 }
 
 void MarkdownEditor::setSourceMode(bool on)
@@ -1915,16 +1923,19 @@ void MarkdownEditor::paintMath(QPainter &painter, const QTextBlock &block, const
     }
 }
 
-const QPixmap &MarkdownEditor::diagram(const QString &source) const
+const QPixmap &MarkdownEditor::diagram(int language, const QString &source) const
 {
+    static const int base = syntax::languageForName(u"base");
     // Drawn to fit the column, and the window's height: a line taller than the view can't be scrolled through.
     m_hasImages = true;
     m_hasDiagrams = true;
     const qreal column = viewport()->width() - 2 * document()->documentMargin();
     const qreal height = viewport()->height() - 2 * imageVerticalPadding - 16;
-    return MermaidRenderer::instance().render(source, MermaidRenderer::styleFor(m_theme, font(), palette().base().color()),
-                                              QSizeF(std::max<qreal>(column, 120), std::max<qreal>(height, 160)),
-                                              devicePixelRatioF());
+    const MermaidRenderer::Style style = MermaidRenderer::styleFor(m_theme, font(), palette().base().color());
+    const QSizeF available(std::max<qreal>(column, 120), std::max<qreal>(height, 160));
+    if (language == base)
+        return BaseBlock::render(source, m_documentPath, style, available, devicePixelRatioF());
+    return MermaidRenderer::instance().render(source, style, available, devicePixelRatioF());
 }
 
 // A ```mermaid fence drawn on its first line, centered in the text column.
@@ -1932,7 +1943,7 @@ void MarkdownEditor::paintDiagram(QPainter &painter, const QTextBlock &block, co
 {
     if (!data.diagramShown)
         return;
-    const QPixmap &drawn = diagram(data.diagram);
+    const QPixmap &drawn = diagram(data.diagramLanguage, data.diagram);
     if (drawn.isNull())
         return;
     const QRectF rect = blockBoundingGeometry(block).translated(contentOffset());
@@ -3230,6 +3241,13 @@ void MarkdownEditor::addInsertActions(QMenu *menu, const EditorGetter &target)
     add(tr("&Math Block"), [](MarkdownEditor *editor) { editor->insertSnippet(Snippet::MathBlock); });
     add(tr("&Horizontal Rule"), [](MarkdownEditor *editor) { editor->insertSnippet(Snippet::HorizontalRule); });
     add(tr("&Footnote"), [](MarkdownEditor *editor) { editor->insertSnippet(Snippet::Footnote); });
+    // Obsidian's Templates commands: today's date and the time, in the templates' default formats.
+    add(tr("Current &Date"), [](MarkdownEditor *editor) {
+        editor->insertPlainText(Templates::formatDate(QDateTime::currentDateTime(), QStringLiteral("YYYY-MM-DD")));
+    });
+    add(tr("Current T&ime"), [](MarkdownEditor *editor) {
+        editor->insertPlainText(Templates::formatDate(QDateTime::currentDateTime(), QStringLiteral("HH:mm")));
+    });
     menu->addSeparator();
     add(tr("&Symbol or Emoji…"), [](MarkdownEditor *editor) { emit editor->insertSymbolRequested(); });
     add(tr("Tem&plate…"), [](MarkdownEditor *editor) { emit editor->insertTemplateRequested(); });

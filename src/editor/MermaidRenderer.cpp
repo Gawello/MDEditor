@@ -231,7 +231,8 @@ QSizeF nodeSize(const Node &node, const MermaidRenderer::Style &style, bool hori
         return {18, 18};
     case Shape::Fork:
         return horizontal ? QSizeF(8, 64) : QSizeF(64, 8);
-    case Shape::Class: {
+    case Shape::Class:
+    case Shape::Entity: {
         const QFont bold = boldFont(style.font);
         qreal width = textSize(toQString(node.label), bold).width();
         qreal height = textSize(toQString(node.label), bold).height() + 2 * classPad;
@@ -241,6 +242,10 @@ QSizeF nodeSize(const Node &node, const MermaidRenderer::Style &style, bool hori
         }
         const qreal line = QFontMetricsF(style.font).height();
         for (const auto *list : {&node.attributes, &node.methods}) {
+            if (node.shape == Shape::Entity && list == &node.methods)
+                continue;
+            if (node.shape == Shape::Entity && list->empty())
+                continue;
             for (const std::u16string &member : *list)
                 width = std::max(width, textSize(toQString(member), style.font).width());
             height += qreal(list->size()) * line + 2 * classPad;
@@ -344,7 +349,8 @@ void drawNode(QPainter &painter, const Node &node, const QRectF &r, const Mermai
         painter.setBrush(style.text);
         painter.drawRoundedRect(r, 2, 2);
         break;
-    case Shape::Class: {
+    case Shape::Class:
+    case Shape::Entity: {
         painter.drawRect(r);
         const QFont bold = boldFont(style.font);
         const qreal line = QFontMetricsF(style.font).height();
@@ -361,6 +367,8 @@ void drawNode(QPainter &painter, const Node &node, const QRectF &r, const Mermai
         top += name.height() + classPad;
         painter.setFont(style.font);
         for (const auto *list : {&node.attributes, &node.methods}) {
+            if (node.shape == Shape::Entity && (list == &node.methods || list->empty()))
+                continue;
             painter.setPen(QPen(border, 1.3));
             painter.drawLine(QPointF(x, top), QPointF(x + w, top));
             top += classPad;
@@ -926,6 +934,251 @@ Drawing drawPie(const Pie &pie, const MermaidRenderer::Style &style)
     return drawing;
 }
 
+// --- Gantt charts ---
+
+// strftime-like: %Y %y %m %d %e %b %B %a %A %H %M.
+QString formatDay(double days, const QString &format)
+{
+    int y = 0, m = 0, d = 0;
+    dateFromDays(days, &y, &m, &d);
+    static const char *const months[] = {"January", "February", "March",     "April",   "May",      "June",
+                                         "July",    "August",   "September", "October", "November", "December"};
+    static const char *const weekdays[] = {"Thursday", "Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday"};
+    const int weekday = int(((long long)std::floor(days) % 7 + 7) % 7);
+    const double fraction = days - std::floor(days);
+    const int hours = int(fraction * 24 + 1e-6), minutes = int(std::round((fraction * 24 - hours) * 60)) % 60;
+    QString out;
+    for (qsizetype i = 0; i < format.size(); ++i) {
+        if (format[i] != u'%' || i + 1 >= format.size()) {
+            out += format[i];
+            continue;
+        }
+        const QChar f = format[++i];
+        switch (f.unicode()) {
+        case 'Y': out += QString::number(y); break;
+        case 'y': out += QStringLiteral("%1").arg(y % 100, 2, 10, QLatin1Char('0')); break;
+        case 'm': out += QStringLiteral("%1").arg(m, 2, 10, QLatin1Char('0')); break;
+        case 'd': out += QStringLiteral("%1").arg(d, 2, 10, QLatin1Char('0')); break;
+        case 'e': out += QString::number(d); break;
+        case 'b': out += QString::fromLatin1(months[m - 1]).left(3); break;
+        case 'B': out += QString::fromLatin1(months[m - 1]); break;
+        case 'a': out += QString::fromLatin1(weekdays[weekday]).left(3); break;
+        case 'A': out += QString::fromLatin1(weekdays[weekday]); break;
+        case 'H': out += QStringLiteral("%1").arg(hours, 2, 10, QLatin1Char('0')); break;
+        case 'M': out += QStringLiteral("%1").arg(minutes, 2, 10, QLatin1Char('0')); break;
+        default: out += u'%' + QString(f);
+        }
+    }
+    return out;
+}
+
+Drawing drawGantt(const Gantt &gantt, const MermaidRenderer::Style &style)
+{
+    const QFontMetricsF metrics(style.font);
+    const qreal row = metrics.height() + 12;
+    double first = gantt.tasks.front().start, last = gantt.tasks.front().end;
+    for (const GanttTask &t : gantt.tasks) {
+        first = std::min(first, t.start);
+        last = std::max(last, t.end);
+    }
+    if (last - first < 1)
+        last = first + 1;
+    const double span = last - first;
+    qreal labels = 0;
+    for (const std::u16string &section : gantt.sections)
+        labels = std::max(labels, metrics.horizontalAdvance(toQString(section)));
+    labels = gantt.sections.empty() ? 0 : labels + 24;
+    const qreal chart = std::clamp(span * 24.0, 420.0, 900.0);
+    const qreal scale = chart / span;
+    // Ticks: about eight, on whole days, weeks or months.
+    double step = 1;
+    for (double candidate : {1.0, 2.0, 7.0, 14.0, 30.0, 61.0, 91.0, 182.0, 365.0}) {
+        step = candidate;
+        if (span / candidate <= 10)
+            break;
+    }
+    const QString format = gantt.axisFormat.empty() ? (step >= 30 ? QStringLiteral("%b %Y") : QStringLiteral("%Y-%m-%d"))
+                                                    : toQString(gantt.axisFormat);
+    const qreal axis = metrics.height() + 10;
+    const qreal height = qreal(gantt.tasks.size()) * row + axis + 8;
+    Drawing drawing;
+    // Room on the right for the last tick's label and the names written after their bars.
+    qreal overflow = 70;
+    for (const GanttTask &t : gantt.tasks)
+        overflow = std::max(overflow, (t.end - first) * scale + metrics.horizontalAdvance(toQString(t.name)) + 12 - chart);
+    drawing.size = {labels + chart + overflow, height};
+    const auto copy = std::make_shared<Gantt>(gantt);
+    const qreal drawingWidth = drawing.size.width();
+    drawing.paint = [=](QPainter &painter) {
+        const Gantt &g = *copy;
+        const auto x = [&](double day) { return labels + (day - first) * scale; };
+        painter.setFont(style.font);
+        // Section bands.
+        for (int section = -1; section < int(g.sections.size()); ++section) {
+            int firstRow = -1, lastRow = -1;
+            for (size_t i = 0; i < g.tasks.size(); ++i) {
+                if (g.tasks[i].section == section) {
+                    if (firstRow < 0)
+                        firstRow = int(i);
+                    lastRow = int(i);
+                }
+            }
+            if (firstRow < 0)
+                continue;
+            QColor band = section % 2 == 0 ? style.groupFill : style.background;
+            if (section >= 0) {
+                QColor tint = sliceColor(style.accent, size_t(section), style.background.lightnessF() < 0.5);
+                tint.setAlphaF(0.12f);
+                band = tint;
+            }
+            const QRectF r(0, firstRow * row, drawingWidth, (lastRow - firstRow + 1) * row);
+            painter.fillRect(r, band);
+            if (section >= 0) {
+                painter.setPen(style.text);
+                drawText(painter, QRectF(8, r.top(), labels - 12, r.height()), toQString(g.sections[size_t(section)]),
+                         Qt::AlignLeft | Qt::AlignVCenter);
+            }
+        }
+        // Grid and axis.
+        QColor grid = style.line;
+        grid.setAlphaF(0.25f);
+        const qreal bottom = qreal(g.tasks.size()) * row;
+        for (double day = std::ceil(first / step) * step; day <= last + 1e-9; day += step) {
+            painter.setPen(QPen(grid, 1));
+            painter.drawLine(QPointF(x(day), 0), QPointF(x(day), bottom));
+            painter.setPen(style.text);
+            drawText(painter, QRectF(x(day) - 60, bottom + 4, 120, axis), formatDay(day, format), Qt::AlignHCenter | Qt::AlignTop);
+        }
+        // Tasks.
+        for (size_t i = 0; i < g.tasks.size(); ++i) {
+            const GanttTask &t = g.tasks[i];
+            const qreal top = qreal(i) * row + 4;
+            const QString name = toQString(t.name);
+            if (t.milestone) {
+                const QPointF c(x(t.start), top + (row - 8) / 2);
+                const qreal r = (row - 8) / 2;
+                painter.setPen(QPen(style.nodeBorder, 1.3));
+                painter.setBrush(t.critical ? QColor(0xe0, 0x50, 0x50) : style.accent);
+                painter.drawPolygon(QPolygonF{c + QPointF(0, -r), c + QPointF(r, 0), c + QPointF(0, r), c + QPointF(-r, 0)});
+                painter.setPen(style.text);
+                drawText(painter, QRectF(c.x() + r + 6, top, 400, row - 8), name, Qt::AlignLeft | Qt::AlignVCenter);
+                continue;
+            }
+            const QRectF bar(x(t.start), top, std::max<qreal>(2, (t.end - t.start) * scale), row - 8);
+            QColor fill = style.nodeFill, border = style.nodeBorder;
+            if (t.done) {
+                fill = EditorTheme::mix(style.background, style.text, 0.15);
+                border = EditorTheme::mix(style.background, style.text, 0.4);
+            } else if (t.active) {
+                fill = EditorTheme::mix(style.background, style.accent, 0.35);
+            }
+            if (t.critical)
+                border = QColor(0xe0, 0x50, 0x50);
+            painter.setPen(QPen(border, t.critical ? 2 : 1.2));
+            painter.setBrush(fill);
+            painter.drawRoundedRect(bar, 3, 3);
+            painter.setPen(style.text);
+            const qreal textWidth = metrics.horizontalAdvance(name);
+            if (textWidth + 8 <= bar.width())
+                drawText(painter, bar, name);
+            else
+                drawText(painter, QRectF(bar.right() + 6, top, 400, bar.height()), name, Qt::AlignLeft | Qt::AlignVCenter);
+        }
+    };
+    return drawing;
+}
+
+// --- Timelines ---
+
+Drawing drawTimeline(const Timeline &timeline, const MermaidRenderer::Style &style)
+{
+    const QFontMetricsF metrics(style.font);
+    const qreal boxWidth = 150;
+    const qreal gap = 16;
+    const qreal lineHeight = metrics.height();
+    // By value: the painting runs after this function returned.
+    const auto boxHeight = [metrics, boxWidth](const QString &text) {
+        return std::ceil(metrics.boundingRect(QRectF(0, 0, boxWidth - 16, 1000), Qt::TextWordWrap, text).height()) + 12;
+    };
+    qreal periodHeight = lineHeight + 12;
+    qreal eventsHeight = 0;
+    for (const TimelinePeriod &p : timeline.periods) {
+        periodHeight = std::max(periodHeight, boxHeight(toQString(p.label)));
+        qreal h = 0;
+        for (const std::u16string &e : p.events)
+            h += boxHeight(toQString(e)) + 8;
+        eventsHeight = std::max(eventsHeight, h);
+    }
+    const bool sections = !timeline.sections.empty();
+    const qreal sectionHeight = sections ? lineHeight + 14 : 0;
+    const qreal width = qreal(timeline.periods.size()) * (boxWidth + gap) + gap;
+    const qreal axisY = sectionHeight + periodHeight + 24;
+    Drawing drawing;
+    drawing.size = {width, axisY + 24 + eventsHeight + 8};
+    const auto copy = std::make_shared<Timeline>(timeline);
+    drawing.paint = [=](QPainter &painter) {
+        const Timeline &t = *copy;
+        const bool dark = style.background.lightnessF() < 0.5;
+        painter.setFont(style.font);
+        // Sections above their periods.
+        if (sections) {
+            for (int s = 0; s < int(t.sections.size()); ++s) {
+                int first = -1, last = -1;
+                for (size_t i = 0; i < t.periods.size(); ++i) {
+                    if (t.periods[i].section == s) {
+                        if (first < 0)
+                            first = int(i);
+                        last = int(i);
+                    }
+                }
+                if (first < 0)
+                    continue;
+                const QRectF r(gap + first * (boxWidth + gap), 0, (last - first + 1) * (boxWidth + gap) - gap, lineHeight + 8);
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(sliceColor(style.accent, size_t(s), dark));
+                painter.drawRoundedRect(r, 4, 4);
+                painter.setPen(dark ? Qt::black : Qt::white);
+                drawText(painter, r, toQString(t.sections[size_t(s)]));
+            }
+        }
+        painter.setPen(QPen(style.line, 2));
+        painter.drawLine(QPointF(gap / 2, axisY), QPointF(width - gap / 2, axisY));
+        for (size_t i = 0; i < t.periods.size(); ++i) {
+            const TimelinePeriod &p = t.periods[i];
+            const qreal left = gap + qreal(i) * (boxWidth + gap);
+            const QColor color = sliceColor(style.accent, size_t(p.section >= 0 ? p.section : int(i)), dark);
+            const QRectF period(left, sectionHeight, boxWidth, periodHeight);
+            painter.setPen(QPen(color.darker(120), 1.2));
+            painter.setBrush(color);
+            painter.drawRoundedRect(period, 5, 5);
+            painter.setPen(dark ? Qt::black : Qt::white);
+            painter.drawText(period.adjusted(8, 6, -8, -6), Qt::AlignCenter | Qt::TextWordWrap, toQString(p.label));
+            painter.setPen(QPen(style.line, 1.5));
+            painter.drawLine(QPointF(period.center().x(), period.bottom()), QPointF(period.center().x(), axisY));
+            painter.setBrush(style.line);
+            painter.drawEllipse(QPointF(period.center().x(), axisY), 4, 4);
+            qreal top = axisY + 24;
+            for (const std::u16string &event : p.events) {
+                const QString text = toQString(event);
+                const QRectF box(left, top, boxWidth, boxHeight(text));
+                QPen dashed(style.line, 1);
+                dashed.setDashPattern({2, 3});
+                painter.setPen(dashed);
+                painter.drawLine(QPointF(box.center().x(), top - 8 < axisY ? axisY : top - 8), QPointF(box.center().x(), top));
+                QColor tint = color;
+                tint.setAlphaF(0.25f);
+                painter.setPen(QPen(color, 1));
+                painter.setBrush(tint);
+                painter.drawRoundedRect(box, 4, 4);
+                painter.setPen(style.text);
+                painter.drawText(box.adjusted(8, 6, -8, -6), Qt::AlignCenter | Qt::TextWordWrap, text);
+                top += box.height() + 8;
+            }
+        }
+    };
+    return drawing;
+}
+
 Drawing drawingFor(const QString &source, const MermaidRenderer::Style &style)
 {
     const Diagram diagram = parse(source.toStdU16String());
@@ -936,7 +1189,15 @@ Drawing drawingFor(const QString &source, const MermaidRenderer::Style &style)
     case DiagramType::Flowchart:
     case DiagramType::State:
     case DiagramType::Class:
+    case DiagramType::Er:
+    case DiagramType::Mindmap:
         body = drawGraph(diagram.graph, style);
+        break;
+    case DiagramType::Gantt:
+        body = drawGantt(diagram.gantt, style);
+        break;
+    case DiagramType::Timeline:
+        body = drawTimeline(diagram.timeline, style);
         break;
     case DiagramType::Sequence:
         body = drawSequence(diagram.sequence, style);

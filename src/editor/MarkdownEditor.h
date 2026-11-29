@@ -43,6 +43,8 @@ public:
     // Obsidian's source mode: Markdown with its colors but every marker shown and nothing drawn in place of the
     // text (tables, images, formulas, diagrams, bullets). Only meaningful in Markdown mode.
     void setSourceMode(bool on);
+    // ```base blocks drawn again (the folder's files changed).
+    void refreshDrawnBlocks();
     bool sourceMode() const { return m_source; }
 
     // The document text exactly as it should be written to disk.
@@ -259,7 +261,7 @@ private:
     void paintEntities(QPainter &painter, const QTextBlock &block, const BlockData &data) const;
     void paintMath(QPainter &painter, const QTextBlock &block, const BlockData &data) const;
     const MathRenderer::Formula &formula(const QString &tex, bool display) const;
-    const QPixmap &diagram(const QString &source) const;
+    const QPixmap &diagram(int language, const QString &source) const;
     void paintDiagram(QPainter &painter, const QTextBlock &block, const BlockData &data) const;
     QRectF characterRect(const QTextBlock &block, int position) const;
     bool continueList();

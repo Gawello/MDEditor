@@ -1,5 +1,6 @@
 #include "canvas/CanvasView.h"
 
+#include "app/AppSettings.h"
 #include "editor/MarkdownEditor.h"
 #include "pdf/PdfPages.h"
 
@@ -53,6 +54,13 @@ constexpr qreal cornerSize = 14;  // the resize handle
 constexpr qreal dotRadius = 5;    // the connection handles on the sides
 constexpr qreal cardPadding = 12;
 constexpr qreal minimumCardSize = 40;
+
+constexpr qreal gridSize = 20;
+
+qreal snapped(qreal value)
+{
+    return CanvasView::snapToGrid() ? std::round(value / gridSize) * gridSize : std::round(value);
+}
 
 QRectF rectOf(const canvas::Node &n)
 {
@@ -661,15 +669,21 @@ void CanvasView::nodeMoved(CanvasNodeItem *item)
     updateEdges(item->id());
 }
 
+bool CanvasView::snapToGrid()
+{
+    return AppSettings::instance().value(QStringLiteral("canvas/snapToGrid"), true).toBool();
+}
+
 void CanvasView::commitMoves()
 {
     bool moved = false;
     for (auto it = m_nodes.constBegin(); it != m_nodes.constEnd(); ++it) {
         canvas::Node *n = m_canvas.node(us(it.key()));
         const QRectF r = it.value()->sceneCardRect();
-        if (n && (std::round(r.x()) != n->x || std::round(r.y()) != n->y)) {
-            n->x = std::round(r.x());
-            n->y = std::round(r.y());
+        // Only what moved snaps: cards that stayed keep their place, even off the grid.
+        if (n && (std::round(r.x()) != std::round(n->x) || std::round(r.y()) != std::round(n->y))) {
+            n->x = snapped(r.x());
+            n->y = snapped(r.y());
             moved = true;
         }
     }
@@ -705,8 +719,8 @@ void CanvasView::commit()
 QString CanvasView::addNode(canvas::Node node)
 {
     node.id = canvas::newId(m_canvas);
-    node.x = std::round(node.x);
-    node.y = std::round(node.y);
+    node.x = snapped(node.x);
+    node.y = snapped(node.y);
     const QString id = qs(node.id);
     if (node.type == u"group")
         m_canvas.nodes.insert(m_canvas.nodes.begin(), std::move(node)); // under the cards
@@ -796,10 +810,10 @@ void CanvasView::setNodeRect(const QString &id, const QRectF &rect)
     canvas::Node *n = m_canvas.node(us(id));
     if (!n)
         return;
-    n->x = std::round(rect.x());
-    n->y = std::round(rect.y());
-    n->width = std::round(std::max(minimumCardSize, rect.width()));
-    n->height = std::round(std::max(minimumCardSize, rect.height()));
+    n->x = snapped(rect.x());
+    n->y = snapped(rect.y());
+    n->width = std::max(minimumCardSize, snapped(rect.width()));
+    n->height = std::max(minimumCardSize, snapped(rect.height()));
     commit();
 }
 
@@ -1187,8 +1201,25 @@ void CanvasView::showNodeMenu(CanvasNodeItem *item, const QPoint &globalPos)
     if (!n)
         return;
     QMenu menu(this);
-    if (n->type == u"text")
+    if (n->type == u"text") {
         menu.addAction(tr("&Edit"), this, [this, id] { editText(id); });
+        menu.addAction(tr("Con&vert to File…"), this, [this, id] {
+            const canvas::Node *card = node(id);
+            if (!card)
+                return;
+            const QString text = qs(card->text);
+            // Named after the first line, as Obsidian suggests it.
+            QString name = text.section(u'\n', 0, 0).trimmed();
+            while (name.startsWith(u'#'))
+                name.remove(0, 1);
+            name = name.trimmed();
+            static const QString forbidden = QStringLiteral("\\/:*?\"<>|#^[]");
+            for (const QChar c : forbidden)
+                name.remove(c);
+            name = name.left(60).trimmed();
+            emit convertToFileRequested(id, name.isEmpty() ? tr("Untitled") : name, text);
+        });
+    }
     else if (n->type == u"file" || n->type == u"link")
         menu.addAction(tr("&Open"), this, [this, id] { open(id); });
     else if (n->type == u"group")
@@ -1291,10 +1322,60 @@ void CanvasView::showBackgroundMenu(QPointF scenePos, const QPoint &globalPos)
         addGroup(QRectF(scenePos - QPointF(200, 150), QSizeF(400, 300)));
     });
     menu.addSeparator();
+    QAction *snap = menu.addAction(tr("&Snap to Grid"), this, [](bool on) {
+        AppSettings::instance().setValue(QStringLiteral("canvas/snapToGrid"), on);
+    });
+    snap->setCheckable(true);
+    snap->setChecked(snapToGrid());
+    menu.addAction(tr("E&xport as Image…"), this, [this] {
+        const QString path = QFileDialog::getSaveFileName(this, tr("Export as Image"), m_root, tr("PNG image (*.png)"));
+        if (path.isEmpty())
+            return;
+        const QImage image = exportImage();
+        emit statusMessage(!image.isNull() && image.save(path, "PNG") ? tr("Exported to %1").arg(QDir::toNativeSeparators(path))
+                                                                      : tr("Cannot write %1").arg(QDir::toNativeSeparators(path)));
+    });
+    menu.addSeparator();
     menu.addAction(tr("Zoom to &Fit") + u'\t' + QStringLiteral("Shift+1"), this, &CanvasView::zoomToFit);
     menu.addAction(tr("Zoom &In"), this, &CanvasView::zoomIn);
     menu.addAction(tr("Zoom &Out"), this, &CanvasView::zoomOut);
     menu.exec(globalPos);
+}
+
+QImage CanvasView::exportImage() const
+{
+    QRectF bounds;
+    for (QGraphicsItem *item : scene()->items()) {
+        if (item->isVisible() && item != m_editorProxy && item != m_connectLine)
+            bounds |= item->sceneBoundingRect();
+    }
+    if (bounds.isEmpty())
+        return {};
+    bounds.adjust(-40, -40, 40, 40);
+    const qreal scale = std::min(2.0, 16000.0 / std::max(bounds.width(), bounds.height()));
+    QImage image((bounds.size() * scale).toSize(), QImage::Format_ARGB32_Premultiplied);
+    image.fill(palette().color(QPalette::Window));
+    QPainter painter(&image);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setRenderHint(QPainter::TextAntialiasing);
+    const QList<QGraphicsItem *> selected = scene()->selectedItems();
+    for (QGraphicsItem *item : selected)
+        item->setSelected(false); // no selection marks in the picture
+    scene()->render(&painter, QRectF(QPointF(0, 0), bounds.size() * scale), bounds);
+    for (QGraphicsItem *item : selected)
+        item->setSelected(true);
+    return image;
+}
+
+void CanvasView::convertToFile(const QString &id, const QString &absolutePath)
+{
+    canvas::Node *n = m_canvas.node(us(id));
+    if (!n)
+        return;
+    n->type = u"file";
+    n->file = us(relativeFile(absolutePath));
+    n->text.clear();
+    commit();
 }
 
 // The first canvas shown is zoomed to fit once the view has its size.

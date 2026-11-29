@@ -100,6 +100,7 @@ signals:
     void statusMessage(const QString &message);
     void openFileRequested(const QString &path, const QString &anchor); // a card on the canvas, a row of a base
     void baseShown(); // a base view appeared: it needs the folder's files
+    void canvasCardToFile(const QString &id, const QString &name, const QString &text); // Convert to File…
     void propertyEditRequested(const QString &path, const QString &key, const QString &value, bool list);
     void diskCheckFinished();
 

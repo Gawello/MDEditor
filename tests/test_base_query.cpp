@@ -242,3 +242,14 @@ TEST_CASE(base_dates_and_durations)
     CHECK(shown(u"now().hour") == u"12");
     CHECK(shown(u"date(\"x\")") == u"Invalid date \"x\"");
 }
+
+TEST_CASE(base_this_is_the_embedding_note)
+{
+    const Context context = vault();
+    const auto base = yaml::parse(u"filters:\n  and:\n    - file.hasLink(this.file)\n");
+    // Notes linking to Dune (index 0): Idea.
+    const ViewResult result = run(*base, 0, context, 0);
+    CHECK(result.total == 1);
+    CHECK(context.files[size_t(result.groups[0].rows[0].file)].basename == u"Idea");
+    CHECK(display(evaluate(u"this.file.name", *base, 3, context, 0), context) == u"Dune.md");
+}

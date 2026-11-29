@@ -769,9 +769,10 @@ std::optional<double> asNumber(const Value &v)
 
 class Evaluator {
 public:
-    Evaluator(const Context &context, const json::Value &base)
+    Evaluator(const Context &context, const json::Value &base, int thisFile = -1)
         : m_context(context)
         , m_base(base)
+        , m_this(thisFile >= 0 ? thisFile : context.thisFile)
     {
     }
 
@@ -990,7 +991,7 @@ private:
         if (name == u"file")
             return fileValue(m_file);
         if (name == u"this")
-            return fileValue(m_context.thisFile);
+            return fileValue(m_this);
         if (name == u"note") {
             Value v;
             v.type = Type::Object;
@@ -1715,6 +1716,7 @@ private:
 
     const Context &m_context;
     const json::Value &m_base;
+    int m_this = -1;
     int m_file = -1;
     std::map<U, Value> m_locals;
     std::set<U> m_active;
@@ -2120,13 +2122,13 @@ std::vector<std::u16string> viewNames(const json::Value &base)
     return names;
 }
 
-Value evaluate(std::u16string_view expression, const json::Value &base, int file, const Context &context)
+Value evaluate(std::u16string_view expression, const json::Value &base, int file, const Context &context, int thisFile)
 {
-    Evaluator evaluator(context, base);
+    Evaluator evaluator(context, base, thisFile);
     return evaluator.run(expression, file);
 }
 
-ViewResult run(const json::Value &base, int viewIndex, const Context &context)
+ViewResult run(const json::Value &base, int viewIndex, const Context &context, int thisFile)
 {
     ViewResult result;
     if (base.type != json::Value::Type::Object && base.type != json::Value::Type::Null) {
@@ -2170,7 +2172,7 @@ ViewResult run(const json::Value &base, int viewIndex, const Context &context)
         result.imageProperty = normalizedId(image->string);
 
     // Rows: every file passing the base's filters and the view's.
-    Evaluator evaluator(context, base);
+    Evaluator evaluator(context, base, thisFile);
     const json::Value *baseFilters = base.find(u"filters");
     const json::Value *viewFilters = view.find(u"filters");
     std::vector<Row> rows;

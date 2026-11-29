@@ -92,6 +92,7 @@ if(MDEDITOR_BUILD_APP)
         src/editor/MarkdownEditor.cpp src/editor/MarkdownEditor.h
         src/editor/MathRenderer.cpp src/editor/MathRenderer.h
         src/editor/MermaidRenderer.cpp src/editor/MermaidRenderer.h
+        src/editor/BaseBlock.cpp src/editor/BaseBlock.h
         src/notes/NoteIndex.cpp src/notes/NoteIndex.h
         src/pdf/PdfPages.cpp src/pdf/PdfPages.h
         src/pdf/PdfViewer.cpp src/pdf/PdfViewer.h
@@ -104,6 +105,7 @@ if(MDEDITOR_BUILD_APP)
         src/panels/PropertiesPanel.cpp src/panels/PropertiesPanel.h
         src/panels/FilePropertiesPanel.cpp src/panels/FilePropertiesPanel.h
         src/panels/FlowLayout.cpp src/panels/FlowLayout.h
+        src/panels/FootnotesPanel.cpp src/panels/FootnotesPanel.h
         src/panels/OutlinePanel.cpp src/panels/OutlinePanel.h
         src/panels/SearchPanel.cpp src/panels/SearchPanel.h
         src/panels/SideBar.cpp src/panels/SideBar.h

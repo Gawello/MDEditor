@@ -249,6 +249,7 @@ void EditorTab::showCanvas()
         m_canvas->setRootFolder(QFileInfo(filePath()).absolutePath());
         static_cast<QVBoxLayout *>(layout())->insertWidget(layout()->indexOf(m_editor), m_canvas, 1);
         connect(m_canvas, &CanvasView::statusMessage, this, &EditorTab::statusMessage);
+        connect(m_canvas, &CanvasView::convertToFileRequested, this, &EditorTab::canvasCardToFile);
         connect(m_canvas, &CanvasView::openFileRequested, this, [this](const QString &path, const QString &subpath) {
             emit openFileRequested(path, subpath.startsWith(u'#') ? subpath.mid(1) : subpath);
         });

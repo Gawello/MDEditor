@@ -142,13 +142,13 @@ src/markdown/NoteScan   Qt-free: a note's headings, tags (inline + frontmatter),
                         foldEnd. Completion: what's being typed ([[note, [[note#heading, #tag)
 src/markdown/Frontmatter Qt-free typed properties: parse (lists, quoting, nested = `complex`), infer/convert types, and
                         edits that rewrite one property's lines only (set, remove, rename, sort, clear, copy, paste)
-src/markdown/Mermaid    Qt-free Mermaid: parse (flowchart, sequence, state, class, pie) and MermaidLayout.cpp's layered
+src/markdown/Mermaid    Qt-free Mermaid: parse (flowchart, sequence, state, class, ER, mind map: graphs; Gantt, timeline, pie) and MermaidLayout.cpp's layered
                         graph layout (ranks doubled so edge labels get a rank of their own, barycenter ordering with
                         groups kept together, isotonic straightening, sibling groups pushed apart)
 src/notes/NoteIndex     every file under the open folder + NoteScan of each note, built off the GUI thread, refreshed
                         on activation (re-reads changed files only); resolve() for [[links]]; tagCounts()
 src/notes/Templates     moment.js-style dates, {{title}}/{{date}}/{{time}} expansion, daily note paths
-src/panels/             SideBar (right: OutlinePanel, FilePropertiesPanel, BacklinksPanel, OutgoingLinksPanel (LinksPanel),
+src/panels/             SideBar (right: OutlinePanel, FootnotesPanel (md::scanFootnotes), FilePropertiesPanel, BacklinksPanel, OutgoingLinksPanel (LinksPanel),
                         SearchPanel, TagPanel, PropertiesPanel; buttons in a FlowLayout), GraphView (force layout, own window)
 src/notes/PropertyTypes property types chosen by the user (AppSettings `notes/propertyTypes`, JSON, Obsidian's type names)
 src/notes/NoteEdits     changing closed notes byte-faithfully (background); Completions: [[/# suggestions
@@ -213,7 +213,11 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
 - Bases: like canvases, the YAML stays in the hidden editor (`showBase`). `MainWindow::refreshBases` (250 ms after
   `NoteIndex::changed` or a base appearing) builds one shared context in the background for every BaseView. Edited
   property cells go through `changeNotes` with `md::setProperty`. `NoteIndex::Note::frontmatter` holds the parsed
-  front matter for this. `this` isn't set (the context is shared).
+  front matter for this. `this` isn't set in base tabs (the context is shared); `bases::run(..., thisFile)` sets it.
+- ```base blocks in notes are drawn like Mermaid fences (`isDrawnLanguage`, the provider gets the fence's language):
+  `BaseBlock::render` draws the first view as a table image from the files `MainWindow` hands out
+  (`BaseBlock::setFilesProvider`, built on first request, `m_basesWanted`), and `refreshDrawnBlocks` redraws them
+  when the files change.
 - PDFs: `EditorTab::load` hands `.pdf` to `loadPdf` (bytes via `Document::readBytes` off the GUI thread, then
   `PdfViewer::open`, which keeps a QBuffer the QPdfDocument reads). The editor stays empty, read-only and hidden,
   so the tab is never modified; `save` is a no-op for its own path and copies the bytes for Save As; `reload`

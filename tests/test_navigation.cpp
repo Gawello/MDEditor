@@ -8,6 +8,7 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QMouseEvent>
 #include <QSettings>
@@ -449,4 +450,129 @@ TEST_CASE(workspaces_save_and_open_layouts)
     CHECK(MainWindow::workspaces() == QStringList{QStringLiteral("Writing")});
     QSettings().remove(QLatin1String(MainWindow::workspacesKey));
     closeQuietly(window);
+}
+
+#include "panels/FootnotesPanel.h"
+
+#include <QTreeWidget>
+
+TEST_CASE(footnotes_panel_lists_and_jumps)
+{
+    QTemporaryDir dir;
+    const QString path = dir.filePath(QStringLiteral("f.md"));
+    QFile file(path);
+    CHECK(file.open(QIODevice::WriteOnly));
+    file.write("One[^a] and two[^b].\n\nMore[^a].\n\n[^a]: First.\n[^b]: Second.\n");
+    file.close();
+    QSettings().remove(QStringLiteral("session"));
+    QSettings().remove(QStringLiteral("window"));
+    MainWindow window;
+    window.resize(1000, 700);
+    window.show();
+    CHECK(window.openFile(path));
+    QAction *toggle = nullptr;
+    for (QAction *a : window.findChildren<QAction *>()) {
+        if (a->text() == QStringLiteral("Footnotes"))
+            toggle = a;
+    }
+    CHECK(toggle != nullptr);
+    if (!toggle)
+        return;
+    toggle->trigger();
+    auto *panel = window.findChild<FootnotesPanel *>(QStringLiteral("footnotes"));
+    CHECK(panel && panel->isVisible());
+    if (!panel)
+        return;
+    QTreeWidget *tree = panel->tree();
+    CHECK(tree->topLevelItemCount() == 2);
+    CHECK(tree->topLevelItem(0)->text(0) == QStringLiteral("[a] First."));
+    CHECK(tree->topLevelItem(0)->childCount() == 3); // two references and the definition
+    EditorTab *tab = nullptr;
+    for (EditorTab *t : window.findChildren<EditorTab *>())
+        tab = t->filePath() == QFileInfo(path).absoluteFilePath() ? t : tab;
+    CHECK(tab != nullptr);
+    emit tree->itemClicked(tree->topLevelItem(0)->child(1), 0);
+    CHECK(tab->editor()->textCursor().blockNumber() == 2);
+    emit tree->itemClicked(tree->topLevelItem(1)->child(1), 0);
+    CHECK(tab->editor()->textCursor().blockNumber() == 5);
+}
+
+#include "app/PaletteDialog.h"
+
+#include <QDateTime>
+
+TEST_CASE(small_obsidian_commands)
+{
+    QTemporaryDir dir;
+    for (const char *name : {"a.md", "b.md", "c.md"}) {
+        QFile file(dir.filePath(QString::fromLatin1(name)));
+        CHECK(file.open(QIODevice::WriteOnly));
+        file.write("x\n");
+    }
+    QSettings().remove(QStringLiteral("session"));
+    QSettings().remove(QStringLiteral("window"));
+    MainWindow window;
+    window.show();
+    window.openFolder(dir.path());
+    QElapsedTimer wait;
+    wait.start();
+    while (wait.elapsed() < 3000) {
+        QApplication::processEvents();
+        if (window.findChildren<EditorTab *>().size() >= 1 && QDir(dir.path()).entryList({QStringLiteral("*.md")}).size() == 3)
+            break;
+    }
+    const auto action = [&](const QString &text) -> QAction * {
+        for (QAction *a : window.findChildren<QAction *>()) {
+            if (QString(a->text()).section(u'\t', 0, 0).remove(u'&') == text)
+                return a;
+        }
+        return nullptr;
+    };
+
+    // Random note: one of the folder's notes, not the one shown.
+    CHECK(window.openFile(dir.filePath(QStringLiteral("a.md"))));
+    QApplication::processEvents();
+    for (int i = 0; i < 5; ++i) {
+        window.openRandomNote();
+        const QList<EditorTab *> tabs = window.findChildren<EditorTab *>();
+        CHECK(tabs.size() >= 1);
+    }
+    bool openedOther = false;
+    for (EditorTab *tab : window.findChildren<EditorTab *>())
+        openedOther = openedOther || tab->filePath().endsWith(QStringLiteral("b.md")) || tab->filePath().endsWith(QStringLiteral("c.md"));
+    CHECK(openedOther);
+
+    // Unique note: named by the minute, a free name each time.
+    const QString first = window.newUniqueNote();
+    const QString second = window.newUniqueNote();
+    CHECK(QFileInfo(first).completeBaseName().size() == 12);
+    CHECK(QFileInfo(first).completeBaseName().startsWith(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd"))));
+    CHECK(first != second && QFile::exists(first) && QFile::exists(second));
+
+    // Insert ▸ Current Date / Time.
+    EditorTab *tab = nullptr;
+    for (EditorTab *t : window.findChildren<EditorTab *>())
+        tab = t->filePath() == second ? t : tab;
+    CHECK(tab != nullptr);
+    QList<QAction *> dates;
+    for (QAction *a : window.findChildren<QAction *>()) {
+        if (QString(a->text()).remove(u'&') == QStringLiteral("Current Date"))
+            dates << a;
+    }
+    CHECK(!dates.isEmpty());
+    if (tab && !dates.isEmpty()) {
+        tab->editor()->setFocus();
+        dates.front()->trigger();
+        CHECK(tab->editor()->markdown() == QDate::currentDate().toString(QStringLiteral("yyyy-MM-dd")));
+        tab->editor()->document()->setModified(false);
+    }
+
+    // Full screen and always on top.
+    CHECK(action(QStringLiteral("Full Screen")) && action(QStringLiteral("Always on Top")));
+    action(QStringLiteral("Always on Top"))->trigger();
+    CHECK(window.windowFlags() & Qt::WindowStaysOnTopHint);
+    action(QStringLiteral("Always on Top"))->trigger();
+    CHECK(!(window.windowFlags() & Qt::WindowStaysOnTopHint));
+    for (EditorTab *t : window.findChildren<EditorTab *>())
+        t->editor()->document()->setModified(false);
 }

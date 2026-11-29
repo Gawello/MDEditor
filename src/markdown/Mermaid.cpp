@@ -1,6 +1,7 @@
 #include "markdown/Mermaid.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <string>
 #include <unordered_map>
@@ -1338,7 +1339,390 @@ void parsePie(const std::vector<View> &lines, size_t first, Diagram &diagram)
     }
 }
 
+// --- Gantt charts ---
+
+long long civilDays(long long y, unsigned m, unsigned d)
+{
+    y -= m <= 2;
+    const long long era = (y >= 0 ? y : y - 399) / 400;
+    const unsigned yoe = unsigned(y - era * 400);
+    const unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + doe - 719468;
+}
+
+// "2024-01-10", "2024-01-10 10:30" (dateFormat YYYY-MM-DD, the default and by far the most common).
+bool ganttDate(View text, double *days)
+{
+    text = trim(text);
+    const auto digits = [&](size_t at, size_t n, int *out) {
+        if (at + n > text.size())
+            return false;
+        int v = 0;
+        for (size_t i = at; i < at + n; ++i) {
+            if (text[i] < u'0' || text[i] > u'9')
+                return false;
+            v = v * 10 + (text[i] - u'0');
+        }
+        *out = v;
+        return true;
+    };
+    int y = 0, m = 0, d = 0, h = 0, mi = 0;
+    if (!digits(0, 4, &y) || text.size() < 10 || text[4] != u'-' || !digits(5, 2, &m) || text[7] != u'-' || !digits(8, 2, &d)
+        || m < 1 || m > 12 || d < 1 || d > 31)
+        return false;
+    if (text.size() >= 16 && (text[10] == u' ' || text[10] == u'T'))
+        if (!digits(11, 2, &h) || text[13] != u':' || !digits(14, 2, &mi))
+            return false;
+    *days = double(civilDays(y, unsigned(m), unsigned(d))) + h / 24.0 + mi / 1440.0;
+    return true;
+}
+
+// "3d", "2w", "12h", "30m", "1.5d": in days.
+bool ganttDuration(View text, double *days)
+{
+    text = trim(text);
+    if (text.size() < 2)
+        return false;
+    const char16_t unit = text.back();
+    const std::string number(text.begin(), text.end() - 1);
+    char *end = nullptr;
+    const double n = std::strtod(number.c_str(), &end);
+    if (end == number.c_str() || *end)
+        return false;
+    switch (unit) {
+    case u'd': *days = n; return true;
+    case u'w': *days = n * 7; return true;
+    case u'h': *days = n / 24; return true;
+    case u'm': *days = n / 1440; return true;
+    case u's': *days = n / 86400; return true;
+    default: return false;
+    }
+}
+
+void parseGantt(const std::vector<View> &lines, size_t first, Diagram &diagram)
+{
+    Gantt &gantt = diagram.gantt;
+    double previousEnd = 0;
+    bool havePrevious = false;
+    for (size_t i = first + 1; i < lines.size(); ++i) {
+        const View line = trim(lines[i]);
+        View rest;
+        if (line.empty() || startsWith(line, u"%%") || keyword(line, u"dateFormat") || keyword(line, u"excludes")
+            || keyword(line, u"includes") || keyword(line, u"todayMarker") || keyword(line, u"tickInterval")
+            || keyword(line, u"weekday") || startsWith(line, u"accTitle") || startsWith(line, u"accDescr"))
+            continue;
+        if (keyword(line, u"title", &rest)) {
+            diagram.title = cleanLabel(rest);
+            continue;
+        }
+        if (keyword(line, u"axisFormat", &rest)) {
+            gantt.axisFormat = String(rest);
+            continue;
+        }
+        if (keyword(line, u"section", &rest)) {
+            gantt.sections.push_back(cleanLabel(rest));
+            continue;
+        }
+        const size_t colon = line.find(u':');
+        if (colon == View::npos)
+            continue;
+        GanttTask task;
+        task.name = cleanLabel(line.substr(0, colon));
+        task.section = int(gantt.sections.size()) - 1;
+        std::vector<String> parts = splitList(line.substr(colon + 1));
+        // Leading tags, then [id,] start, end (or just end / duration).
+        while (!parts.empty()) {
+            const String tag = lower(parts.front());
+            if (tag == u"done")
+                task.done = true;
+            else if (tag == u"active")
+                task.active = true;
+            else if (tag == u"crit")
+                task.critical = true;
+            else if (tag == u"milestone")
+                task.milestone = true;
+            else
+                break;
+            parts.erase(parts.begin());
+        }
+        if (parts.size() >= 3) {
+            task.id = parts.front();
+            parts.erase(parts.begin());
+        }
+        double start = havePrevious ? previousEnd : 0;
+        bool startKnown = havePrevious;
+        String endText;
+        if (parts.size() >= 2) {
+            const View startText = parts[0];
+            if (startsWith(startText, u"after ")) {
+                double latest = 0;
+                bool found = false;
+                for (const String &id : splitList(startText.substr(6), u' ')) {
+                    for (const GanttTask &other : gantt.tasks) {
+                        if (other.id == id) {
+                            latest = found ? std::max(latest, other.end) : other.end;
+                            found = true;
+                        }
+                    }
+                }
+                if (found) {
+                    start = latest;
+                    startKnown = true;
+                }
+            } else if (ganttDate(startText, &start)) {
+                startKnown = true;
+            }
+            endText = parts[1];
+        } else if (parts.size() == 1) {
+            if (ganttDate(parts[0], &start)) { // a date alone: a milestone-like point
+                startKnown = true;
+                endText = u"0d";
+            } else {
+                endText = parts[0];
+            }
+        }
+        if (!startKnown)
+            continue; // nothing to place it after
+        double end = start;
+        double length = 0;
+        if (ganttDuration(endText, &length))
+            end = start + length;
+        else if (!ganttDate(endText, &end))
+            end = start + 1;
+        task.start = start;
+        task.end = std::max(end, start);
+        if (task.milestone)
+            task.end = task.start;
+        previousEnd = task.end;
+        havePrevious = true;
+        gantt.tasks.push_back(std::move(task));
+    }
+}
+
+// --- Entity relationship diagrams ---
+
+// "|o" / "o|": zero or one; "||": one; "}o" / "o{": zero or more; "}|" / "|{": one or more.
+String cardinality(View marker)
+{
+    const String m(marker);
+    if (m == u"|o" || m == u"o|")
+        return u"0..1";
+    if (m == u"||")
+        return u"1";
+    if (m == u"}o" || m == u"o{")
+        return u"0..*";
+    if (m == u"}|" || m == u"|{")
+        return u"1..*";
+    return {};
+}
+
+void parseEr(const std::vector<View> &lines, size_t first, Diagram &diagram)
+{
+    Graph &graph = diagram.graph;
+    GraphBuilder builder(graph);
+    int open = -1;
+    const auto entity = [&](View name) {
+        name = trim(name);
+        String label;
+        const size_t bracket = name.find(u'[');
+        if (bracket != View::npos) {
+            const size_t close = name.rfind(u']');
+            label = cleanLabel(name.substr(bracket + 1, close == View::npos ? View::npos : close - bracket - 1));
+            name = trim(name.substr(0, bracket));
+        }
+        const int index = builder.node(name);
+        Node &node = graph.nodes[size_t(index)];
+        node.shape = Shape::Entity;
+        if (!label.empty())
+            node.label = label;
+        return index;
+    };
+    for (size_t i = first + 1; i < lines.size(); ++i) {
+        const View line = trim(lines[i]);
+        if (line.empty() || startsWith(line, u"%%") || startsWith(line, u"accTitle") || startsWith(line, u"accDescr"))
+            continue;
+        View rest;
+        if (keyword(line, u"direction", &rest)) {
+            graph.direction = directionFrom(rest);
+            continue;
+        }
+        if (open >= 0) {
+            if (line == u"}") {
+                open = -1;
+                continue;
+            }
+            // type name [PK|FK|UK] ["comment"]
+            String attribute;
+            for (const String &word : splitList(line, u' ')) {
+                if (!attribute.empty())
+                    attribute += u' ';
+                attribute += word.front() == u'"' ? cleanLabel(word) : word;
+            }
+            graph.nodes[size_t(open)].attributes.push_back(attribute);
+            continue;
+        }
+        if (line.back() == u'{') {
+            open = entity(line.substr(0, line.size() - 1));
+            continue;
+        }
+        // A relationship: A ||--o{ B : label
+        size_t link = View::npos;
+        bool dotted = false;
+        for (size_t j = 2; j + 3 < line.size(); ++j) {
+            if ((line.substr(j, 2) == u"--" || line.substr(j, 2) == u"..") && line[j - 1] != u' ' && line[j + 2] != u' ') {
+                link = j;
+                dotted = line[j] == u'.';
+                break;
+            }
+        }
+        if (link == View::npos || link < 2 || link + 4 > line.size()) {
+            if (!line.empty())
+                entity(line);
+            continue;
+        }
+        const View left = trim(line.substr(0, link - 2));
+        const View leftMark = line.substr(link - 2, 2);
+        const View rightMark = line.substr(link + 2, 2);
+        View right = trim(line.substr(link + 4));
+        String label;
+        if (const size_t c = right.find(u':'); c != View::npos) {
+            label = cleanLabel(right.substr(c + 1));
+            right = trim(right.substr(0, c));
+        }
+        Edge edge;
+        edge.from = entity(left);
+        edge.to = entity(right);
+        edge.fromLabel = cardinality(leftMark);
+        edge.toLabel = cardinality(rightMark);
+        edge.label = label;
+        edge.line = dotted ? LineStyle::Dotted : LineStyle::Solid;
+        edge.endArrow = Arrow::None;
+        builder.addEdge(std::move(edge));
+    }
+    builder.finish();
+}
+
+// --- Mind maps ---
+
+void parseMindmap(const std::vector<View> &rawLines, size_t first, Diagram &diagram)
+{
+    Graph &graph = diagram.graph;
+    graph.direction = Direction::LeftRight;
+    std::vector<std::pair<int, int>> stack; // indentation, node
+    int counter = 0;
+    for (size_t i = first + 1; i < rawLines.size(); ++i) {
+        const View raw = rawLines[i];
+        size_t indent = 0;
+        while (indent < raw.size() && (raw[indent] == u' ' || raw[indent] == u'	'))
+            indent += 1;
+        const View line = trim(raw);
+        if (line.empty() || startsWith(line, u"%%") || startsWith(line, u"::icon") || startsWith(line, u":::"))
+            continue;
+        Node node;
+        node.shape = Shape::Round;
+        // id((text)), id[text], ((text)), )text(, {{text}} or just text.
+        struct Shaped {
+            View open, close;
+            Shape shape;
+        };
+        static const Shaped shapes[] = {{u"((", u"))", Shape::Circle}, {u"))", u"((", Shape::Hexagon},
+                                        {u"{{", u"}}", Shape::Hexagon}, {u"[", u"]", Shape::Rect},
+                                        {u"(", u")", Shape::Round},    {u")", u"(", Shape::Stadium}};
+        String text(line);
+        for (const Shaped &shape : shapes) {
+            const size_t open = line.find(shape.open);
+            if (open == View::npos || line.size() < open + shape.open.size() + shape.close.size()
+                || line.substr(line.size() - shape.close.size()) != shape.close)
+                continue;
+            text = cleanLabel(line.substr(open + shape.open.size(), line.size() - shape.close.size() - open - shape.open.size()));
+            node.shape = shape.shape;
+            break;
+        }
+        node.label = cleanLabel(text);
+        node.id = u"\x02" + String(1, char16_t(u'a' + counter % 26)) + String(1, char16_t(u'0' + counter / 26 % 10));
+        ++counter;
+        graph.nodes.push_back(std::move(node));
+        const int index = int(graph.nodes.size()) - 1;
+        while (!stack.empty() && stack.back().first >= int(indent))
+            stack.pop_back();
+        if (!stack.empty()) {
+            Edge edge;
+            edge.from = stack.back().second;
+            edge.to = index;
+            edge.endArrow = Arrow::None;
+            graph.edges.push_back(edge);
+        }
+        stack.emplace_back(int(indent), index);
+    }
+}
+
+// --- Timelines ---
+
+void parseTimeline(const std::vector<View> &lines, size_t first, Diagram &diagram)
+{
+    Timeline &timeline = diagram.timeline;
+    for (size_t i = first + 1; i < lines.size(); ++i) {
+        const View line = trim(lines[i]);
+        View rest;
+        if (line.empty() || startsWith(line, u"%%") || startsWith(line, u"accTitle") || startsWith(line, u"accDescr"))
+            continue;
+        if (keyword(line, u"title", &rest)) {
+            diagram.title = cleanLabel(rest);
+            continue;
+        }
+        if (keyword(line, u"section", &rest)) {
+            timeline.sections.push_back(cleanLabel(rest));
+            continue;
+        }
+        // "period : event : event", or ": event" continuing the last period.
+        std::vector<String> parts;
+        size_t start = 0;
+        for (size_t j = 0; j <= line.size(); ++j) {
+            if (j == line.size() || line[j] == u':') {
+                parts.push_back(String(trim(line.substr(start, j - start))));
+                start = j + 1;
+            }
+        }
+        if (!parts.empty() && parts.front().empty() && !timeline.periods.empty()) {
+            for (size_t j = 1; j < parts.size(); ++j) {
+                if (!parts[j].empty())
+                    timeline.periods.back().events.push_back(cleanLabel(parts[j]));
+            }
+            continue;
+        }
+        TimelinePeriod period;
+        period.label = cleanLabel(parts.front());
+        period.section = int(timeline.sections.size()) - 1;
+        for (size_t j = 1; j < parts.size(); ++j) {
+            if (!parts[j].empty())
+                period.events.push_back(cleanLabel(parts[j]));
+        }
+        timeline.periods.push_back(std::move(period));
+    }
+}
+
 } // namespace
+
+double daysFromDate(int year, int month, int day)
+{
+    return double(civilDays(year, unsigned(month), unsigned(day)));
+}
+
+void dateFromDays(double days, int *year, int *month, int *day)
+{
+    const long long z = (long long)std::floor(days) + 719468;
+    const long long era = (z >= 0 ? z : z - 146096) / 146097;
+    const unsigned doe = unsigned(z - era * 146097);
+    const unsigned yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    const unsigned doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    const unsigned mp = (5 * doy + 2) / 153;
+    const unsigned d = doy - (153 * mp + 2) / 5 + 1;
+    const unsigned m = mp < 10 ? mp + 3 : mp - 9;
+    *year = int((long long)yoe + era * 400 + (m <= 2));
+    *month = int(m);
+    *day = int(d);
+}
 
 bool Diagram::isEmpty() const
 {
@@ -1349,6 +1733,13 @@ bool Diagram::isEmpty() const
         return graph.nodes.empty();
     case DiagramType::Sequence:
         return sequence.participants.empty();
+    case DiagramType::Er:
+    case DiagramType::Mindmap:
+        return graph.nodes.empty();
+    case DiagramType::Gantt:
+        return gantt.tasks.empty();
+    case DiagramType::Timeline:
+        return timeline.periods.empty();
     case DiagramType::Pie:
         return pie.slices.empty() || std::none_of(pie.slices.begin(), pie.slices.end(),
                                                   [](const PieSlice &s) { return s.value > 0; });
@@ -1405,6 +1796,18 @@ Diagram parse(std::u16string_view source)
     } else if (type == u"classdiagram" || type == u"classdiagram-v2") {
         diagram.type = DiagramType::Class;
         parseClass(trimmed, i, diagram);
+    } else if (type == u"gantt") {
+        diagram.type = DiagramType::Gantt;
+        parseGantt(trimmed, i, diagram);
+    } else if (type == u"erdiagram") {
+        diagram.type = DiagramType::Er;
+        parseEr(trimmed, i, diagram);
+    } else if (type == u"mindmap") {
+        diagram.type = DiagramType::Mindmap;
+        parseMindmap(lines, i, diagram); // indentation matters
+    } else if (type == u"timeline") {
+        diagram.type = DiagramType::Timeline;
+        parseTimeline(trimmed, i, diagram);
     }
     return diagram;
 }

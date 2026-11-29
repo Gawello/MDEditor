@@ -153,3 +153,41 @@ TEST_CASE(bases_without_a_folder_or_with_broken_yaml)
     CHECK(view.result().total == 1);
     CHECK(view.table()->rowCount() == 1);
 }
+
+#include "editor/LivePreviewHighlighter.h"
+
+#include <QTextBlock>
+#include <QTextCursor>
+
+TEST_CASE(base_blocks_are_drawn_in_notes)
+{
+    QTemporaryDir dir;
+    writeFile(dir.filePath(QStringLiteral("Dune.md")), "---\ntags: [book]\n---\n");
+    writeFile(dir.filePath(QStringLiteral("Emma.md")), "---\ntags: [book]\n---\nSee [[Shelf]]\n");
+    const QString shelf = dir.filePath(QStringLiteral("Shelf.md"));
+    writeFile(shelf, "# Shelf\n\n```base\nfilters:\n  and:\n    - file.hasTag(\"book\")\nviews:\n  - type: table\n    name: Books\n```\n\n"
+                     "```base\nfilters:\n  and:\n    - file.hasLink(this.file)\n```\n\nend\n");
+    QSettings().remove(QStringLiteral("session"));
+    MainWindow window;
+    window.resize(900, 700);
+    window.show();
+    window.openFolder(dir.path());
+    CHECK(window.openFile(shelf));
+    EditorTab *tab = nullptr;
+    for (EditorTab *candidate : window.findChildren<EditorTab *>())
+        tab = candidate->filePath() == QFileInfo(shelf).absoluteFilePath() ? candidate : tab;
+    CHECK(tab != nullptr);
+    if (!tab)
+        return;
+    MarkdownEditor *editor = tab->editor();
+    editor->setTextCursor(QTextCursor(editor->document()->lastBlock()));
+    const auto shown = [&](int block) {
+        const auto *data = static_cast<const BlockData *>(editor->document()->findBlockByNumber(block).userData());
+        return data && data->diagramShown;
+    };
+    CHECK(waitFor([&] { return shown(2) && shown(11); }));
+    // The cursor in a block shows its YAML.
+    editor->setTextCursor(QTextCursor(editor->document()->findBlockByNumber(4)));
+    CHECK(!shown(2));
+    CHECK(shown(11));
+}

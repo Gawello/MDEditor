@@ -20,6 +20,7 @@
 #include "app/PresentationWindow.h"
 #include "bases/BaseData.h"
 #include "bases/BaseView.h"
+#include "editor/BaseBlock.h"
 #include "canvas/CanvasView.h"
 #include "app/UpdateController.h"
 #include "document/Encodings.h"
@@ -37,6 +38,7 @@
 #include "pdf/PdfViewer.h"
 #include "notes/Templates.h"
 #include "panels/FolderPanel.h"
+#include "panels/FootnotesPanel.h"
 #include "panels/GraphView.h"
 #include "panels/LinksPanel.h"
 #include "panels/PropertiesPanel.h"
@@ -69,6 +71,7 @@
 #include <QScopeGuard>
 #include <QPushButton>
 #include <QScrollBar>
+#include <QRandomGenerator>
 #include <QScreen>
 #include <QSettings>
 #include <QLineEdit>
@@ -158,6 +161,8 @@ MainWindow::MainWindow(QWidget *parent)
     m_index = new NoteIndex(this);
     m_sideBar = new SideBar(this);
     m_outline = new OutlinePanel(m_sideBar);
+    m_footnotes = new FootnotesPanel(m_sideBar);
+    m_footnotes->setObjectName(QStringLiteral("footnotes"));
     m_search = new SearchPanel(m_index, m_sideBar);
     m_tagPanel = new TagPanel(m_index, m_sideBar);
     m_backlinks = new BacklinksPanel(m_index, m_sideBar);
@@ -174,6 +179,7 @@ MainWindow::MainWindow(QWidget *parent)
     m_backlinks->setObjectName(QStringLiteral("backlinks"));
     m_outgoing->setObjectName(QStringLiteral("outgoing"));
     m_sideBar->addPage(tr("Outline"), m_outline);
+    m_sideBar->addPage(tr("Footnotes"), m_footnotes);
     m_sideBar->addPage(tr("File Properties"), m_fileProperties);
     m_sideBar->addPage(tr("Backlinks"), m_backlinks);
     m_sideBar->addPage(tr("Outgoing"), m_outgoing);
@@ -211,6 +217,14 @@ MainWindow::MainWindow(QWidget *parent)
                 m_backlinks->refresh();
             });
     connect(m_index, &NoteIndex::changed, this, &MainWindow::updateBacklinkCount);
+    // ```base blocks in notes: the files as built for bases; the first request starts a build.
+    BaseBlock::setFilesProvider([this]() -> BaseBlock::Files {
+        if (m_index->root().isEmpty())
+            return {};
+        if (!m_baseContext && !m_baseBuild->isRunning())
+            QMetaObject::invokeMethod(this, [this] { m_basesWanted = true; refreshBases(); }, Qt::QueuedConnection);
+        return {m_baseContext, m_index->root()};
+    });
     m_baseRefresh = new QTimer(this);
     m_baseRefresh->setSingleShot(true);
     m_baseRefresh->setInterval(250);
@@ -219,9 +233,11 @@ MainWindow::MainWindow(QWidget *parent)
     m_baseBuild = new QFutureWatcher<std::shared_ptr<const bases::Context>>(this);
     connect(m_baseBuild, &QFutureWatcherBase::finished, this, [this] {
         const auto context = m_baseBuild->result();
+        m_baseContext = context;
         for (EditorTab *tab : allTabs()) {
             if (BaseView *base = tab->baseView())
                 base->setContext(context, m_index->root());
+            tab->editor()->refreshDrawnBlocks();
         }
         if (std::exchange(m_basesAgain, false))
             refreshBases();
@@ -381,6 +397,10 @@ void MainWindow::createMenus()
 {
     QMenu *file = menuBar()->addMenu(tr("&File"));
     file->addAction(tr("&New Tab"), QKeySequence::New, this, &MainWindow::newFile);
+    file->addAction(tr("New Unique Note"), this, [this] {
+        // Obsidian's unique note creator: a timestamp for a name (Zettelkasten).
+        QMetaObject::invokeMethod(this, [this] { newUniqueNote(); }, Qt::QueuedConnection);
+    });
     file->addAction(tr("New Base"), this, [this] {
         QMetaObject::invokeMethod(this, [this] { newBase(newNoteFolder()); }, Qt::QueuedConnection);
     });
@@ -548,6 +568,7 @@ void MainWindow::createMenus()
     toggleSideBar->setCheckable(true);
     view->addAction(tr("O&utline"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_L), this,
                     [this] { toggleSidePage(m_outline); });
+    view->addAction(tr("Footnotes"), this, [this] { toggleSidePage(m_footnotes); });
     view->addAction(tr("Ta&gs"), this, [this] { toggleSidePage(m_tagPanel); });
     view->addAction(tr("Bac&klinks"), this, [this] { toggleSidePage(m_backlinks); });
     view->addAction(tr("Outgoing Link&s"), this, [this] { toggleSidePage(m_outgoing); });
@@ -655,6 +676,23 @@ void MainWindow::createMenus()
         else
             currentEditor()->zoomOut(1);
     });
+    view->addSeparator();
+    QAction *fullScreen = view->addAction(tr("Full Screen"), QKeySequence::FullScreen, this, [this] {
+        if (isFullScreen())
+            showNormal();
+        else
+            showFullScreen();
+    });
+    fullScreen->setCheckable(true);
+    QAction *onTop = view->addAction(tr("Always on Top"), this, [this](bool on) {
+        setWindowFlag(Qt::WindowStaysOnTopHint, on);
+        show(); // changing the flags hides the window
+    });
+    onTop->setCheckable(true);
+    connect(view, &QMenu::aboutToShow, this, [this, fullScreen, onTop] {
+        fullScreen->setChecked(isFullScreen());
+        onTop->setChecked(windowFlags() & Qt::WindowStaysOnTopHint);
+    });
 
     // Back / Forward like Obsidian (Ctrl+Alt+arrows) and browsers (Alt+arrows); the mouse's side buttons too.
     QMenu *go = menuBar()->addMenu(tr("&Go"));
@@ -693,6 +731,8 @@ void MainWindow::createMenus()
         Bookmarks::add(Bookmarks::searchKey(query));
         statusBar()->showMessage(tr("Bookmarked the search “%1”").arg(query), 5000);
     });
+    go->addSeparator();
+    go->addAction(tr("Open &Random Note"), this, [this] { openRandomNote(); });
     updateHistoryActions();
 
     m_pluginsMenu = menuBar()->addMenu(tr("&Plugins"));
@@ -947,6 +987,8 @@ void MainWindow::updateMarkdownActions()
     // Called whenever the current tab or its mode changes: what follows the current editor follows here.
     if (m_outline)
         m_outline->setEditor(currentTab() ? currentEditor() : nullptr);
+    if (m_footnotes)
+        m_footnotes->setEditor(currentTab() ? currentEditor() : nullptr);
     if (m_fileProperties)
         m_fileProperties->setEditor(currentTab() ? currentEditor() : nullptr);
     if (m_backlinks)
@@ -1887,6 +1929,26 @@ EditorTab *MainWindow::addTab(QTabWidget *pane)
         }
     });
     connect(tab, &EditorTab::baseShown, m_baseRefresh, qOverload<>(&QTimer::start));
+    connect(tab, &EditorTab::canvasCardToFile, this, [this, guard = QPointer<EditorTab>(tab)](const QString &id, const QString &name,
+                                                                                              const QString &text) {
+        if (!guard || !guard->canvasView())
+            return;
+        // Next to where new notes go; a free name.
+        const QDir folder(newNoteFolder());
+        QString path = folder.filePath(name + QStringLiteral(".md"));
+        for (int n = 1; QFileInfo::exists(path); ++n)
+            path = folder.filePath(QStringLiteral("%1 %2.md").arg(name).arg(n));
+        const QByteArray data = text.toUtf8();
+        const auto written = runAndWait([path, data] { return Document::write(path, data); }, tr("Writing %1…").arg(name), this);
+        if (!written || !written->ok) {
+            QMessageBox::warning(this, tr("Convert to File"),
+                                 tr("Cannot create %1:\n%2").arg(QDir::toNativeSeparators(path), written ? written->error : QString()));
+            return;
+        }
+        m_index->update(path, text);
+        guard->canvasView()->convertToFile(id, path);
+        statusBar()->showMessage(tr("Created %1").arg(QFileInfo(path).fileName()), 5000);
+    });
     connect(tab, &EditorTab::propertyEditRequested, this,
             [this](const QString &path, const QString &key, const QString &value, bool list) {
                 std::vector<std::u16string> values;
@@ -2310,8 +2372,55 @@ void MainWindow::showQuickSwitcher()
 void MainWindow::showCommandPalette()
 {
     PaletteDialog dialog(this, tr("Type a command…"));
-    dialog.setItems(commandItems());
+    // Recently used commands first, as in Obsidian; each run moves to the top.
+    QList<PaletteDialog::Item> items = commandItems();
+    const QStringList recent = AppSettings::instance().value(QStringLiteral("palette/recent")).toStringList();
+    const auto keyOf = [](const PaletteDialog::Item &item) { return item.detail + QStringLiteral(" › ") + item.text; };
+    std::stable_sort(items.begin(), items.end(), [&](const PaletteDialog::Item &a, const PaletteDialog::Item &b) {
+        const qsizetype ra = recent.indexOf(keyOf(a)), rb = recent.indexOf(keyOf(b));
+        return (ra < 0 ? recent.size() : ra) < (rb < 0 ? recent.size() : rb);
+    });
+    for (PaletteDialog::Item &item : items) {
+        item.run = [run = item.run, key = keyOf(item)] {
+            QStringList list = AppSettings::instance().value(QStringLiteral("palette/recent")).toStringList();
+            list.removeAll(key);
+            list.prepend(key);
+            AppSettings::instance().setValue(QStringLiteral("palette/recent"), QStringList(list.mid(0, 20)));
+            run();
+        };
+    }
+    dialog.setItems(items);
     dialog.choose();
+}
+
+void MainWindow::openRandomNote()
+{
+    QStringList notes;
+    for (const QString &path : m_index->files()) {
+        if (MarkdownEditor::isMarkdownFile(path) && !RecentFiles::samePath(path, currentTab() ? currentTab()->filePath() : QString()))
+            notes << path;
+    }
+    if (notes.isEmpty()) {
+        statusBar()->showMessage(tr("No notes in the open folder"), 4000);
+        return;
+    }
+    openFile(notes.at(QRandomGenerator::global()->bounded(int(notes.size()))));
+}
+
+QString MainWindow::newUniqueNote()
+{
+    const QDir folder(newNoteFolder());
+    const QString stamp = QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMddHHmm"));
+    QString path = folder.filePath(stamp + QStringLiteral(".md"));
+    for (int n = 1; QFileInfo::exists(path); ++n)
+        path = folder.filePath(QStringLiteral("%1 %2.md").arg(stamp).arg(n));
+    const FileActions::Result result = FileActions::createFile(path, this);
+    if (!result.ok) {
+        QMessageBox::warning(this, tr("New Unique Note"), tr("Cannot create %1:\n%2").arg(QDir::toNativeSeparators(path), result.error));
+        return {};
+    }
+    openFile(result.path);
+    return result.path;
 }
 
 QList<PaletteDialog::Item> MainWindow::commandItems()
@@ -3768,9 +3877,10 @@ void MainWindow::refreshBases()
         if (BaseView *base = tab->baseView())
             views << base;
     }
-    if (views.isEmpty())
+    if (views.isEmpty() && !m_basesWanted)
         return;
     if (m_index->root().isEmpty()) {
+        m_baseContext.reset();
         for (BaseView *base : std::as_const(views))
             base->setContext(nullptr, {});
         return;

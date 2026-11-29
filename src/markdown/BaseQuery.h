@@ -98,10 +98,11 @@ struct ViewResult {
 
 // The names of the views (at least one: a base without views shows a table of everything).
 std::vector<std::u16string> viewNames(const json::Value &base);
-ViewResult run(const json::Value &base, int view, const Context &context);
+// `thisFile`: the file `this` names (a note embedding the base); -1: the context's.
+ViewResult run(const json::Value &base, int view, const Context &context, int thisFile = -1);
 
 // Evaluates one expression for one file (the tests; formula previews).
-Value evaluate(std::u16string_view expression, const json::Value &base, int file, const Context &context);
+Value evaluate(std::u16string_view expression, const json::Value &base, int file, const Context &context, int thisFile = -1);
 
 // "rating" and "note.rating" are the same property; file. and formula. ids stay as they are.
 std::u16string normalizedId(std::u16string_view id);

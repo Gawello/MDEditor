@@ -75,6 +75,13 @@ int mermaidLanguage()
     return language;
 }
 
+// Fences drawn in place of their code: Mermaid diagrams and embedded bases.
+bool isDrawnLanguage(int language)
+{
+    static const int base = syntax::languageForName(u"base");
+    return language != 0 && (language == mermaidLanguage() || language == base);
+}
+
 // Fences longer than this aren't drawn: their lines look for the first one.
 constexpr int maxDiagramLines = 3000;
 
@@ -101,7 +108,7 @@ int fenceLanguage(const QTextBlock &block)
 
 bool isDiagramBlock(const QTextBlock &block)
 {
-    return block.isValid() && isFenceLine(blockType(block)) && fenceLanguage(block) == mermaidLanguage();
+    return block.isValid() && isFenceLine(blockType(block)) && isDrawnLanguage(fenceLanguage(block));
 }
 
 QTextBlock fenceStart(QTextBlock block)
@@ -312,6 +319,7 @@ void LivePreviewHighlighter::highlightBlock(const QString &text)
     data->mathBlock.clear();
     data->mathShown = false;
     data->diagram.clear();
+    data->diagramLanguage = 0;
     data->diagramShown = false;
     data->inDiagram = false;
     data->callout.clear();
@@ -328,18 +336,18 @@ void LivePreviewHighlighter::highlightBlock(const QString &text)
     case BlockType::Blank:
         return;
     case BlockType::FenceOpen:
-        if ((nextState.code >> syntax::stateBits) == mermaidLanguage()
+        if (isDrawnLanguage(nextState.code >> syntax::stateBits)
             && highlightDiagramStart(text, result.next, data, active))
             return;
         setFormat(0, length, dimmed(codeFormat()));
         return;
     case BlockType::FenceClose:
-        if ((previous.code >> syntax::stateBits) == mermaidLanguage() && highlightDiagramLine(text, data, active))
+        if (isDrawnLanguage(previous.code >> syntax::stateBits) && highlightDiagramLine(text, data, active))
             return;
         setFormat(0, length, dimmed(codeFormat()));
         return;
     case BlockType::CodeLine: {
-        if (codeLanguage == mermaidLanguage() && highlightDiagramLine(text, data, active))
+        if (isDrawnLanguage(codeLanguage) && highlightDiagramLine(text, data, active))
             return;
         setFormat(0, length, codeFormat());
         if (codeLanguage) {
@@ -818,12 +826,15 @@ bool LivePreviewHighlighter::highlightDiagramStart(const QString &text, const md
     if (!closed)
         return false;
     const QString source = lines.join(u'\n');
-    const QSizeF size = m_diagramSize(source);
+    const int language = inside.code >> syntax::stateBits ? inside.code >> syntax::stateBits
+                                                          : syntax::languageForName(toView(text).substr(size_t(data->info.contentStart)));
+    const QSizeF size = m_diagramSize(language, source);
     if (size.isEmpty())
         return false;
     setFormat(0, int(text.size()), collapsed({}));
     setFormat(0, 1, tallSlot(size.height() + 2 * imageVerticalPadding));
     data->diagram = source;
+    data->diagramLanguage = language;
     data->diagramShown = true;
     return true;
 }

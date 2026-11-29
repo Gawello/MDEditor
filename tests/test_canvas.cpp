@@ -5,6 +5,8 @@
 #include "editor/MarkdownEditor.h"
 
 #include <QAction>
+#include <QImage>
+#include <cmath>
 #include <QApplication>
 #include <QElapsedTimer>
 #include <QFile>
@@ -129,11 +131,11 @@ TEST_CASE(canvas_files_open_as_boards)
     CHECK(!edge.isEmpty());
     CHECK(canvas->connectNodes(added, added).isEmpty());
     canvas->setColor({added, edge}, QStringLiteral("4"));
-    canvas->setNodeRect(added, QRectF(10.4, 320, 300, 90));
+    canvas->setNodeRect(added, QRectF(10.4, 320, 300, 90)); // onto the 20 px grid
     canvas->setText(added, QStringLiteral("Changed"));
     canvas->setEdgeLabel(edge, QStringLiteral("because"));
     const canvas::Node *node = canvas->node(added);
-    CHECK(node && node->x == 10 && node->width == 300 && node->color == u"4" && node->text == u"Changed");
+    CHECK(node && node->x == 20 && node->width == 300 && node->color == u"4" && node->text == u"Changed");
     CHECK(canvas->model().edges.back().label == u"because");
     CHECK(tab->editor()->markdown().contains(QStringLiteral("\"label\":\"because\"")));
     canvas->remove({QStringLiteral("t1")});
@@ -247,4 +249,49 @@ TEST_CASE(new_canvases_and_groups)
     view.zoomIn();
     CHECK(view.zoom() > 1);
     view.zoomToFit();
+}
+
+TEST_CASE(canvas_snaps_exports_and_converts_cards)
+{
+    QTemporaryDir dir;
+    const QString path = dir.filePath(QStringLiteral("snap.canvas"));
+    writeFile(path, "{\"nodes\":[{\"id\":\"a\",\"type\":\"text\",\"text\":\"# Card idea\\nbody\",\"x\":3,\"y\":7,\"width\":250,\"height\":60}],\"edges\":[]}");
+    QSettings().remove(QStringLiteral("session"));
+    MainWindow window;
+    window.resize(900, 600);
+    window.show();
+    window.openFolder(dir.path());
+    CHECK(window.openFile(path));
+    CanvasView *canvas = nullptr;
+    for (EditorTab *tab : window.findChildren<EditorTab *>())
+        canvas = tab->canvasView() ? tab->canvasView() : canvas;
+    CHECK(canvas != nullptr);
+    if (!canvas)
+        return;
+    CHECK(CanvasView::snapToGrid());
+    // A card left alone keeps its place; one that's moved or resized lands on the grid.
+    canvas->setNodeRect(QStringLiteral("a"), QRectF(33, 47, 251, 73));
+    const canvas::Node *card = canvas->node(QStringLiteral("a"));
+    CHECK(card->x == 40 && card->y == 40 && card->width == 260 && card->height == 80);
+    const QString added = canvas->addText(QPointF(101, 99), QStringLiteral("x"));
+    CHECK(std::fmod(canvas->node(added)->x, 20) == 0 && std::fmod(canvas->node(added)->y, 20) == 0);
+
+    // Export as Image: everything, at twice the size.
+    const QImage image = canvas->exportImage();
+    CHECK(!image.isNull());
+    CHECK(image.width() > 2 * 260);
+
+    // Convert to File: a note with the card's text, and the card shows it.
+    emit canvas->convertToFileRequested(QStringLiteral("a"), QStringLiteral("Card idea"), QStringLiteral("# Card idea\nbody"));
+    const QString note = dir.filePath(QStringLiteral("Card idea.md"));
+    CHECK(QFile::exists(note));
+    CHECK(readFile(note) == "# Card idea\nbody");
+    CHECK(canvas->node(QStringLiteral("a"))->type == u"file");
+    CHECK(canvas->node(QStringLiteral("a"))->file == u"Card idea.md");
+    // The same name again: a free one.
+    emit canvas->convertToFileRequested(added, QStringLiteral("Card idea"), QStringLiteral("x"));
+    CHECK(QFile::exists(dir.filePath(QStringLiteral("Card idea 1.md"))));
+    action(window, QStringLiteral("Save"))->trigger();
+    CHECK(readFile(path).contains("\"type\":\"file\",\"x\":40"));
+    window.close();
 }

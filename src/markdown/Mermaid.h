@@ -10,7 +10,7 @@
 
 namespace mermaid {
 
-enum class DiagramType { Unsupported, Flowchart, Sequence, Pie, State, Class };
+enum class DiagramType { Unsupported, Flowchart, Sequence, Pie, State, Class, Gantt, Er, Mindmap, Timeline };
 
 enum class Direction { TopDown, BottomUp, LeftRight, RightLeft };
 
@@ -19,6 +19,7 @@ enum class Shape {
     Parallelogram, ParallelogramAlt, Trapezoid, TrapezoidAlt,
     Start, End, Fork, Choice, // state diagrams
     Class,                    // class diagrams: name, members and methods in compartments
+    Entity,                   // ER diagrams: name and attributes
 };
 
 enum class LineStyle { Solid, Dotted, Thick, Invisible };
@@ -100,6 +101,33 @@ struct Pie {
     std::vector<PieSlice> slices;
 };
 
+// Gantt charts: times in days from 1970-01-01 (fractions for hours).
+struct GanttTask {
+    std::u16string name;
+    std::u16string id;
+    int section = -1;
+    double start = 0;
+    double end = 0;
+    bool done = false, active = false, critical = false, milestone = false;
+};
+
+struct Gantt {
+    std::vector<std::u16string> sections;
+    std::vector<GanttTask> tasks;
+    std::u16string axisFormat; // strftime-like ("%m-%d"); empty: the default
+};
+
+struct TimelinePeriod {
+    std::u16string label;
+    std::vector<std::u16string> events;
+    int section = -1;
+};
+
+struct Timeline {
+    std::vector<std::u16string> sections;
+    std::vector<TimelinePeriod> periods;
+};
+
 struct Diagram {
     DiagramType type = DiagramType::Unsupported;
     std::u16string typeName; // the first word ("graph", "gantt"), also for unsupported types
@@ -107,11 +135,17 @@ struct Diagram {
     Graph graph;
     Sequence sequence;
     Pie pie;
+    Gantt gantt;
+    Timeline timeline;
 
     bool isEmpty() const;
 };
 
 Diagram parse(std::u16string_view source);
+
+// Days from 1970-01-01 for a date (and back), proleptic Gregorian.
+double daysFromDate(int year, int month, int day);
+void dateFromDays(double days, int *year, int *month, int *day);
 
 // --- Layout of graphs ---
 

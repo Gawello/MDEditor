@@ -36,6 +36,25 @@
     </message>
 </context>
 <context>
+    <name>BaseBlock</name>
+    <message numerus="yes">
+        <source>%n result(s)</source>
+        <translation>
+            <numerusform>%n wynik</numerusform>
+            <numerusform>%n wyniki</numerusform>
+            <numerusform>%n wyników</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>… and %n more</source>
+        <translation>
+            <numerusform>… i jeszcze %n</numerusform>
+            <numerusform>… i jeszcze %n</numerusform>
+            <numerusform>… i jeszcze %n</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>BaseView</name>
     <message>
         <source>Add View</source>
@@ -172,6 +191,14 @@
         <translation>&amp;Edytuj</translation>
     </message>
     <message>
+        <source>Con&amp;vert to File…</source>
+        <translation>Zamień na &amp;plik…</translation>
+    </message>
+    <message>
+        <source>Untitled</source>
+        <translation>Bez tytułu</translation>
+    </message>
+    <message>
         <source>&amp;Open</source>
         <translation>&amp;Otwórz</translation>
     </message>
@@ -230,6 +257,30 @@
     <message>
         <source>Address:</source>
         <translation>Adres:</translation>
+    </message>
+    <message>
+        <source>&amp;Snap to Grid</source>
+        <translation>P&amp;rzyciągaj do siatki</translation>
+    </message>
+    <message>
+        <source>E&amp;xport as Image…</source>
+        <translation>&amp;Eksportuj jako obraz…</translation>
+    </message>
+    <message>
+        <source>Export as Image</source>
+        <translation>Eksport jako obraz</translation>
+    </message>
+    <message>
+        <source>PNG image (*.png)</source>
+        <translation>Obraz PNG (*.png)</translation>
+    </message>
+    <message>
+        <source>Exported to %1</source>
+        <translation>Wyeksportowano do %1</translation>
+    </message>
+    <message>
+        <source>Cannot write %1</source>
+        <translation>Nie można zapisać %1</translation>
     </message>
     <message>
         <source>Zoom to &amp;Fit</source>
@@ -843,6 +894,25 @@
     </message>
 </context>
 <context>
+    <name>FootnotesPanel</name>
+    <message>
+        <source>No footnotes</source>
+        <translation>Brak przypisów</translation>
+    </message>
+    <message>
+        <source>(no definition)</source>
+        <translation>(brak definicji)</translation>
+    </message>
+    <message>
+        <source>Line %1: %2</source>
+        <translation>Wiersz %1: %2</translation>
+    </message>
+    <message>
+        <source>Definition (line %1)</source>
+        <translation>Definicja (wiersz %1)</translation>
+    </message>
+</context>
+<context>
     <name>GraphView</name>
     <message>
         <source>Open a folder to see how its notes link together.</source>
@@ -903,6 +973,10 @@
         <translation>Konspekt</translation>
     </message>
     <message>
+        <source>Footnotes</source>
+        <translation>Przypisy</translation>
+    </message>
+    <message>
         <source>File Properties</source>
         <translation>Właściwości pliku</translation>
     </message>
@@ -957,6 +1031,10 @@
     <message>
         <source>&amp;New Tab</source>
         <translation>&amp;Nowa karta</translation>
+    </message>
+    <message>
+        <source>New Unique Note</source>
+        <translation>Nowa unikalna notatka</translation>
     </message>
     <message>
         <source>New Base</source>
@@ -1275,12 +1353,24 @@
         <translation>Po&amp;mniejsz</translation>
     </message>
     <message>
+        <source>Always on Top</source>
+        <translation>Zawsze na wierzchu</translation>
+    </message>
+    <message>
         <source>&amp;Go</source>
         <translation>P&amp;rzejdź</translation>
     </message>
     <message>
+        <source>Open &amp;Random Note</source>
+        <translation>Otwórz &amp;losową notatkę</translation>
+    </message>
+    <message>
         <source>&amp;Back</source>
         <translation>&amp;Wstecz</translation>
+    </message>
+    <message>
+        <source>Full Screen</source>
+        <translation>Pełny ekran</translation>
     </message>
     <message>
         <source>&amp;Forward</source>
@@ -1425,6 +1515,14 @@
         <translation>&amp;Usuń obszar roboczy</translation>
     </message>
     <message>
+        <source>Writing %1…</source>
+        <translation>Zapisywanie %1…</translation>
+    </message>
+    <message>
+        <source>Convert to File</source>
+        <translation>Zamiana na plik</translation>
+    </message>
+    <message>
         <source>Change Property</source>
         <translation>Zmiana właściwości</translation>
     </message>
@@ -1559,6 +1657,10 @@ Zapisać %2 jako UTF-8?</translation>
     <message>
         <source>Type a command…</source>
         <translation>Wpisz polecenie…</translation>
+    </message>
+    <message>
+        <source>No notes in the open folder</source>
+        <translation>Brak notatek w otwartym folderze</translation>
     </message>
     <message>
         <source>Create Note</source>
@@ -2358,6 +2460,14 @@ Usunąć trwale? Tego nie da się cofnąć.</translation>
     <message>
         <source>&amp;Footnote</source>
         <translation>&amp;Przypis</translation>
+    </message>
+    <message>
+        <source>Current &amp;Date</source>
+        <translation>Bieżąca &amp;data</translation>
+    </message>
+    <message>
+        <source>Current T&amp;ime</source>
+        <translation>Bieżąca &amp;godzina</translation>
     </message>
     <message>
         <source>&amp;Symbol or Emoji…</source>
