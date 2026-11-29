@@ -58,6 +58,7 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   summarize or group; Properties picks the columns; `+` adds a view. Property cells are editable and change the
   note's front matter. File → New Base, or the folder panel's New Base. A ` ```base ` block in a note is drawn as
   a table of its first view (`this` is the note: `file.hasLink(this.file)` lists the notes linking to it)
+- ` ```query ` blocks (Obsidian's embedded search): the matching files with their lines, drawn in the note and kept up to date
 - Presentations (View → Start Presentation, or the tab's menu): the note full screen, one slide at a time, slides
   separated by `---` lines; arrows, Space, Page Up/Down, Home/End or a click move between them, Esc ends (back in the
   note at the last slide shown). Images, tables and diagrams are drawn
@@ -146,7 +147,7 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   `{{title}}`, `{{date}}`, `{{time}}` and `{{date:dddd, D MMMM}}`; folders and date format in Settings → Notes
 - Graph view (View → Graph View, Ctrl+G): notes and their links, laid out by a force simulation; drag, zoom, click to
   open, or only the current note and its neighbors (to a chosen depth). Settings beside it: a filter (path words or
-  `tag:x`), tags, attachments and not-yet-created notes as nodes, orphans, arrows, and the four forces
+  `tag:x`), color groups (a query and a color), tags, attachments and not-yet-created notes as nodes, orphans, arrows, and the four forces
 - Word and character count in the status bar (of the selection, if any)
 - Tabs (Ctrl+N new, Ctrl+W or middle click to close, Ctrl+Tab to switch); open tabs are restored on the next start.
   Pinned tabs (tab menu → Pin) show a pin instead of the close button and stay open through Ctrl+W, middle

@@ -40,7 +40,7 @@ any text file can be edited, not just Markdown.
 | Embedded notes `![[Note]]` and sections `![[Note#Heading]]` | ✅ | | | |
 | Embedded blocks `![[Note#^id]]` | ✅ | | | |
 | Embedded PDF, audio, video | 🟡 | `![[doc.pdf#page=N]]` shows the page (Qt Pdf); audio/video would need QtMultimedia | P3 | M |
-| Embedded search results (` ```query `) | ❌ | | P3 | M |
+| Embedded search results (` ```query `) | ✅ | Drawn in place: matching files with their lines, kept up to date | | |
 | Strict line breaks option | ❌ | Rendering-only option | P3 | S |
 | Right-to-left text | ❌ | | P3 | S |
 
@@ -97,7 +97,7 @@ any text file can be edited, not just Markdown.
 | Page preview on hover (Ctrl+hover on a link) | ✅ | In the editor; not yet in panels | | |
 | Graph view | ✅ | Force layout, drag, zoom, open by click | | |
 | Local graph with depth | ✅ | 1–5 | | |
-| Graph filters (tags, attachments, orphans, existing files), groups with colors, forces settings, arrows | 🟡 | All but color groups and text fade/node size | P3 | S |
+| Graph filters (tags, attachments, orphans, existing files), groups with colors, forces settings, arrows | 🟡 | All but text fade and node size | P3 | S |
 | Graph timelapse animation | ❌ | | P3 | S |
 | Tags `#tag`, nested `#a/b` | ✅ | Pills in the text, Tags pane with counts | | |
 | Tag autocomplete | ✅ | Most used first | | |

@@ -6,6 +6,7 @@
 #include "editor/LivePreviewHighlighter.h"
 #include "editor/BaseBlock.h"
 #include "editor/MermaidRenderer.h"
+#include "editor/QueryBlock.h"
 #include "editor/RemoteImages.h"
 #include "notes/Templates.h"
 #include "pdf/PdfPages.h"
@@ -326,7 +327,8 @@ void MarkdownEditor::setMarkdownMode(bool on)
 
 void MarkdownEditor::refreshDrawnBlocks()
 {
-    if (m_markdown && document()->toRawText().contains(QStringLiteral("```base")))
+    const QString text = document()->toRawText();
+    if (m_markdown && (text.contains(QStringLiteral("```base")) || text.contains(QStringLiteral("```query"))))
         m_highlighter->rehighlight();
 }
 
@@ -1914,6 +1916,7 @@ void MarkdownEditor::paintMath(QPainter &painter, const QTextBlock &block, const
 const QPixmap &MarkdownEditor::diagram(int language, const QString &source) const
 {
     static const int base = syntax::languageForName(u"base");
+    static const int query = syntax::languageForName(u"query");
     // Drawn to fit the column, and the window's height: a line taller than the view can't be scrolled through.
     m_hasImages = true;
     m_hasDiagrams = true;
@@ -1923,6 +1926,8 @@ const QPixmap &MarkdownEditor::diagram(int language, const QString &source) cons
     const QSizeF available(std::max<qreal>(column, 120), std::max<qreal>(height, 160));
     if (language == base)
         return BaseBlock::render(source, m_documentPath, style, available, devicePixelRatioF());
+    if (language == query)
+        return QueryBlock::render(source, style, available, devicePixelRatioF());
     return MermaidRenderer::instance().render(source, style, available, devicePixelRatioF());
 }
 

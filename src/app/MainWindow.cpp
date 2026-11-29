@@ -21,6 +21,7 @@
 #include "bases/BaseData.h"
 #include "bases/BaseView.h"
 #include "editor/BaseBlock.h"
+#include "editor/QueryBlock.h"
 #include "canvas/CanvasView.h"
 #include "app/UpdateController.h"
 #include "document/Encodings.h"
@@ -54,6 +55,7 @@
 #include <QClipboard>
 #include <QVBoxLayout>
 #include <QCheckBox>
+#include <QColorDialog>
 #include <QCloseEvent>
 #include <QDesktopServices>
 #include <QDir>
@@ -267,6 +269,23 @@ MainWindow::MainWindow(QWidget *parent)
         if (!m_baseContext && !m_baseBuild->isRunning())
             QMetaObject::invokeMethod(this, [this] { m_basesWanted = true; refreshBases(); }, Qt::QueuedConnection);
         return {m_baseContext, m_index->root()};
+    });
+    // ```query blocks: searches run in the background; results are kept (shown while a newer search runs).
+    QueryBlock::setResultsProvider([this](const QString &query) -> std::optional<QList<QueryBlock::Result>> {
+        if (m_index->root().isEmpty())
+            return QList<QueryBlock::Result>{};
+        const auto found = m_queryResults.constFind(query);
+        if ((found == m_queryResults.constEnd() || m_staleQueries.contains(query)) && !m_runningQueries.contains(query))
+            QMetaObject::invokeMethod(this, [this, query] { runQueryBlock(query); }, Qt::QueuedConnection);
+        if (found == m_queryResults.constEnd())
+            return std::nullopt;
+        return *found;
+    });
+    connect(m_index, &NoteIndex::changed, this, [this] {
+        for (auto it = m_queryResults.cbegin(); it != m_queryResults.cend(); ++it)
+            m_staleQueries.insert(it.key());
+        for (EditorTab *tab : allTabs())
+            tab->editor()->refreshDrawnBlocks();
     });
     m_baseRefresh = new QTimer(this);
     m_baseRefresh->setSingleShot(true);
@@ -2884,6 +2903,8 @@ void MainWindow::showGraph()
         settings.repelForce = stored.value(QStringLiteral("graph/repelForce"), 1.0).toReal();
         settings.linkForce = stored.value(QStringLiteral("graph/linkForce"), 1.0).toReal();
         settings.linkDistance = stored.value(QStringLiteral("graph/linkDistance"), 1.0).toReal();
+        for (const QString &entry : stored.value(QStringLiteral("graph/groups")).toStringList()) // "#rrggbb|query"
+            settings.groups.append({entry.section(u'|', 1), QColor(entry.section(u'|', 0, 0))});
         m_graph->setSettings(settings);
 
         auto *panel = new QWidget(m_graphWindow);
@@ -2914,6 +2935,78 @@ void MainWindow::showGraph()
         depthRow->addWidget(depth);
         form->addLayout(depthRow);
         form->addSpacing(8);
+        // Color groups: a query and a color each.
+        form->addWidget(new QLabel(tr("<b>Groups</b>"), panel));
+        auto *groupList = new QVBoxLayout;
+        form->addLayout(groupList);
+        auto *addGroup = new QPushButton(tr("New Group"), panel);
+        form->addWidget(addGroup);
+        const auto storeGroups = [this] {
+            QStringList entries;
+            for (const auto &[query, color] : m_graph->settings().groups)
+                entries << color.name() + u'|' + query;
+            QSettings().setValue(QStringLiteral("graph/groups"), entries);
+        };
+        std::function<void(const QString &, const QColor &)> addGroupRow;
+        addGroupRow = [this, panel, groupList, storeGroups](const QString &query, const QColor &color) {
+            auto *row = new QWidget(panel);
+            auto *line = new QHBoxLayout(row);
+            line->setContentsMargins(0, 0, 0, 0);
+            auto *field = new QLineEdit(query, row);
+            field->setPlaceholderText(tr("path words or tag:x"));
+            auto *swatch = new QToolButton(row);
+            swatch->setProperty("color", color);
+            QPixmap pixmap(14, 14);
+            pixmap.fill(color);
+            swatch->setIcon(QIcon(pixmap));
+            auto *remove = new QToolButton(row);
+            remove->setText(QStringLiteral("✕"));
+            remove->setAutoRaise(true);
+            line->addWidget(field, 1);
+            line->addWidget(swatch);
+            line->addWidget(remove);
+            groupList->addWidget(row);
+            const auto collect = [this, groupList, storeGroups] {
+                GraphView::Settings now = m_graph->settings();
+                now.groups.clear();
+                for (int i = 0; i < groupList->count(); ++i) {
+                    QWidget *w = groupList->itemAt(i)->widget();
+                    if (!w || w->property("removed").toBool())
+                        continue;
+                    const auto *f = w->findChild<QLineEdit *>();
+                    const auto *b = w->findChild<QToolButton *>();
+                    if (f && b)
+                        now.groups.append({f->text(), b->property("color").value<QColor>()});
+                }
+                m_graph->setSettings(now);
+                storeGroups();
+            };
+            connect(field, &QLineEdit::textChanged, m_graph, collect);
+            connect(swatch, &QToolButton::clicked, m_graph, [swatch, collect] {
+                const QColor chosen = QColorDialog::getColor(swatch->property("color").value<QColor>(), swatch);
+                if (!chosen.isValid())
+                    return;
+                swatch->setProperty("color", chosen);
+                QPixmap pixmap(14, 14);
+                pixmap.fill(chosen);
+                swatch->setIcon(QIcon(pixmap));
+                collect();
+            });
+            connect(remove, &QToolButton::clicked, m_graph, [row, collect] {
+                row->setProperty("removed", true);
+                row->hide();
+                row->deleteLater();
+                collect();
+            });
+        };
+        for (const auto &[query, color] : settings.groups)
+            addGroupRow(query, color);
+        connect(addGroup, &QPushButton::clicked, m_graph, [this, addGroupRow] {
+            static const QColor palette[] = {QColor(0xe0, 0x5a, 0x5a), QColor(0x3d, 0x9a, 0xd8), QColor(0x4c, 0xb0, 0x5a),
+                                             QColor(0xd8, 0x9a, 0x2b), QColor(0x9b, 0x6b, 0xd8)};
+            addGroupRow(QString(), palette[m_graph->settings().groups.size() % 5]);
+        });
+        form->addSpacing(8);
         form->addWidget(new QLabel(tr("<b>Display</b>"), panel));
         QCheckBox *arrows = check(tr("Arrows"), settings.arrows);
         form->addSpacing(8);
@@ -2937,6 +3030,7 @@ void MainWindow::showGraph()
         const auto apply = [this, filter, tags, attachments, existing, orphans, depth, arrows, center, repel, linkForce,
                             distance] {
             GraphView::Settings now;
+            now.groups = m_graph->settings().groups;
             now.filter = filter->text();
             now.tags = tags->isChecked();
             now.attachments = attachments->isChecked();
@@ -4017,6 +4111,41 @@ bool MainWindow::renameHeading(EditorTab *tab, int block, const QString &text)
     else
         statusBar()->showMessage(tr("Updated %n link(s) to the heading", nullptr, count), 5000);
     return true;
+}
+
+void MainWindow::runQueryBlock(const QString &query)
+{
+    if (m_runningQueries.contains(query) || m_index->root().isEmpty())
+        return;
+    m_runningQueries.insert(query);
+    m_staleQueries.remove(query);
+    const QStringList files = m_index->files();
+    // Obsidian's syntax always (parentheses make it so even for plain words): whole notes match.
+    const SearchPanel::Query search{QStringLiteral("(%1)").arg(query), false, false, m_index->root()};
+    auto *watcher = new QFutureWatcher<QList<SearchPanel::FileMatches>>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, query] {
+        QList<QueryBlock::Result> results;
+        for (const SearchPanel::FileMatches &file : watcher->result()) {
+            QueryBlock::Result result;
+            result.path = file.path;
+            result.name = MarkdownEditor::isMarkdownFile(file.path) ? QFileInfo(file.path).completeBaseName()
+                                                                    : QFileInfo(file.path).fileName();
+            for (const SearchPanel::Match &match : file.matches) {
+                if (match.length == 0)
+                    continue; // matched by its name, path or tags: no line to show
+                ++result.matches;
+                result.lines << match.text;
+            }
+            results << result;
+        }
+        watcher->deleteLater();
+        m_runningQueries.remove(query);
+        m_queryResults.insert(query, results);
+        QueryBlock::clearCache();
+        for (EditorTab *tab : allTabs())
+            tab->editor()->refreshDrawnBlocks();
+    });
+    watcher->setFuture(runInBackground([files, search] { return SearchPanel::run(files, search, nullptr); }));
 }
 
 void MainWindow::refreshBases()

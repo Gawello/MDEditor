@@ -284,6 +284,17 @@ TEST_CASE(graph_settings_filter_and_add_nodes)
     names.sort();
     CHECK((names == QStringList{"A", "B"})); // #red/dark counts for #red
 
+    // Color groups: the first matching group colors a note.
+    settings = {};
+    settings.groups = {{QStringLiteral("tag:red/dark"), QColor(Qt::blue)}, {QStringLiteral("tag:red"), QColor(Qt::red)},
+                       {QStringLiteral("work"), QColor(Qt::green)}};
+    graph.setSettings(settings);
+    CHECK(graph.groupOf("A") == 1);
+    CHECK(graph.groupOf("B") == 0);
+    CHECK(graph.groupOf("Lonely") == 2);
+    CHECK(graph.groupOf("C") == -1);
+    CHECK(graph.nodeNames().size() == 5); // groups only color, they don't filter
+
     // The local graph, one and two links away.
     settings = {};
     graph.setSettings(settings);

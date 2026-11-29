@@ -43,7 +43,7 @@ public:
     // Obsidian's source mode: Markdown with its colors but every marker shown and nothing drawn in place of the
     // text (tables, images, formulas, diagrams, bullets). Only meaningful in Markdown mode.
     void setSourceMode(bool on);
-    // ```base blocks drawn again (the folder's files changed).
+    // ```base and ```query blocks drawn again (the folder's files changed).
     void refreshDrawnBlocks();
     // The callout starting on line `block` becomes a `type` callout ("[!note]" -> "[!warning]"), one undo step.
     void setCalloutType(int block, const QString &type);

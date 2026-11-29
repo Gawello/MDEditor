@@ -4,6 +4,7 @@
 #include "app/NavigationHistory.h"
 #include "app/PaletteDialog.h"
 #include "editor/CompletionPopup.h"
+#include "editor/QueryBlock.h"
 
 #include <QFutureWatcher>
 #include <QMainWindow>
@@ -140,6 +141,7 @@ private:
     void newCanvas(const QString &folder); // File → New Canvas, the folder panel
     void newBase(const QString &folder);   // File → New Base, the folder panel
     void refreshBases(); // the open folder's files for every base shown, worked out in the background
+    void runQueryBlock(const QString &query); // a ```query block's search, in the background
     void newFolder(const QString &folder);
     void duplicateFile(const QString &path);
     void newFile();
@@ -254,6 +256,8 @@ private:
     bool m_basesAgain = false;
     bool m_basesWanted = false; // a note shows a ```base block: keep the files built
     std::shared_ptr<const bases::Context> m_baseContext;
+    QHash<QString, QList<QueryBlock::Result>> m_queryResults;
+    QSet<QString> m_runningQueries, m_staleQueries;
     SideBar *m_sideBar = nullptr;
     OutlinePanel *m_outline = nullptr;
     FootnotesPanel *m_footnotes = nullptr;

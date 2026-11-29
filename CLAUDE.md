@@ -217,7 +217,8 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
 - ```base blocks in notes are drawn like Mermaid fences (`isDrawnLanguage`, the provider gets the fence's language):
   `BaseBlock::render` draws the first view as a table image from the files `MainWindow` hands out
   (`BaseBlock::setFilesProvider`, built on first request, `m_basesWanted`), and `refreshDrawnBlocks` redraws them
-  when the files change.
+  when the files change. ```query blocks the same way (`QueryBlock`): `MainWindow::runQueryBlock` runs
+  `SearchPanel::run` in the background, results are cached per query and kept (stale) while a newer search runs.
 - PDFs: `EditorTab::load` hands `.pdf` to `loadPdf` (bytes via `Document::readBytes` off the GUI thread, then
   `PdfViewer::open`, which keeps a QBuffer the QPdfDocument reads). The editor stays empty, read-only and hidden,
   so the tab is never modified; `save` is a no-op for its own path and copies the bytes for Save As; `reload`

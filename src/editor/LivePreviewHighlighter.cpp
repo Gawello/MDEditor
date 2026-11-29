@@ -79,7 +79,8 @@ int mermaidLanguage()
 bool isDrawnLanguage(int language)
 {
     static const int base = syntax::languageForName(u"base");
-    return language != 0 && (language == mermaidLanguage() || language == base);
+    static const int query = syntax::languageForName(u"query");
+    return language != 0 && (language == mermaidLanguage() || language == base || language == query);
 }
 
 // Fences longer than this aren't drawn: their lines look for the first one.

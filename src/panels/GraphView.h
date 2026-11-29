@@ -3,6 +3,7 @@
 #include <QHash>
 #include <QPointF>
 #include <QTimer>
+#include <QColor>
 #include <QWidget>
 
 #include <vector>
@@ -31,6 +32,9 @@ public:
         qreal repelForce = 1;
         qreal linkForce = 1;
         qreal linkDistance = 1;
+        // Obsidian's color groups: notes matching a query (words of the path, or tag:x) in its color; the first
+        // matching group wins.
+        QList<std::pair<QString, QColor>> groups;
         bool operator==(const Settings &) const = default;
     };
     void setSettings(const Settings &settings);
@@ -43,6 +47,9 @@ public:
     enum class Kind { Note, Tag, Attachment, Missing };
     QStringList nodeNames() const;
     Kind kindOf(const QString &name) const;
+    int groupOf(const QString &name) const; // the color group a node is in, -1 if none
+    // Whether a note (path from the open folder, its tags) matches a filter or group query.
+    static bool matches(const QString &query, const QString &relativePath, const std::vector<std::u16string> &tags);
 
     int nodeCount() const { return int(m_nodes.size()); }
     int edgeCount() const { return int(m_edges.size()); }
@@ -70,7 +77,9 @@ private:
         int degree = 0;
         bool pinned = false; // being dragged
         Kind kind = Kind::Note;
+        int group = -1;
     };
+    void assignGroups();
     qreal radius(const Node &node) const;
     QPointF toScreen(const QPointF &p) const;
     QPointF toWorld(const QPointF &p) const;

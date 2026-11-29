@@ -4,6 +4,7 @@
 #include "bases/BaseView.h"
 #include "editor/MarkdownEditor.h"
 
+#include <QAbstractTextDocumentLayout>
 #include <QAction>
 #include <QApplication>
 #include <QDir>
@@ -190,4 +191,37 @@ TEST_CASE(base_blocks_are_drawn_in_notes)
     editor->setTextCursor(QTextCursor(editor->document()->findBlockByNumber(4)));
     CHECK(!shown(2));
     CHECK(shown(11));
+}
+
+TEST_CASE(query_blocks_show_search_results)
+{
+    QTemporaryDir dir;
+    writeFile(dir.filePath(QStringLiteral("a.md")), "An apple a day\n");
+    writeFile(dir.filePath(QStringLiteral("b.md")), "Apples and pears\n#fruit\n");
+    writeFile(dir.filePath(QStringLiteral("c.md")), "Nothing here\n");
+    const QString note = dir.filePath(QStringLiteral("Search.md"));
+    writeFile(note, "# Search\n\n```query\napple\n```\n\n```query\ntag:#fruit\n```\n\nend\n");
+    QSettings().remove(QStringLiteral("session"));
+    MainWindow window;
+    window.resize(900, 700);
+    window.show();
+    window.openFolder(dir.path());
+    CHECK(window.openFile(note));
+    EditorTab *tab = nullptr;
+    for (EditorTab *candidate : window.findChildren<EditorTab *>())
+        tab = candidate->filePath() == QFileInfo(note).absoluteFilePath() ? candidate : tab;
+    CHECK(tab != nullptr);
+    if (!tab)
+        return;
+    MarkdownEditor *editor = tab->editor();
+    editor->setTextCursor(QTextCursor(editor->document()->lastBlock()));
+    const auto shown = [&](int block) {
+        const auto *data = static_cast<const BlockData *>(editor->document()->findBlockByNumber(block).userData());
+        return data && data->diagramShown;
+    };
+    CHECK(waitFor([&] { return shown(2) && shown(6); }));
+    // The drawing is as tall as its results: two files for "apple" (the note itself mentions it too).
+    const qreal one = editor->document()->documentLayout()->blockBoundingRect(editor->document()->findBlockByNumber(6)).height();
+    const qreal two = editor->document()->documentLayout()->blockBoundingRect(editor->document()->findBlockByNumber(2)).height();
+    CHECK(two > one);
 }

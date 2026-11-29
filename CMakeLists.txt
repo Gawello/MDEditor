@@ -93,6 +93,7 @@ if(MDEDITOR_BUILD_APP)
         src/editor/MathRenderer.cpp src/editor/MathRenderer.h
         src/editor/MermaidRenderer.cpp src/editor/MermaidRenderer.h
         src/editor/BaseBlock.cpp src/editor/BaseBlock.h
+        src/editor/QueryBlock.cpp src/editor/QueryBlock.h
         src/notes/NoteIndex.cpp src/notes/NoteIndex.h
         src/pdf/PdfPages.cpp src/pdf/PdfPages.h
         src/pdf/PdfViewer.cpp src/pdf/PdfViewer.h

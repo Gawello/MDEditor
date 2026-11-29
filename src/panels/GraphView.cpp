@@ -56,10 +56,69 @@ void GraphView::setLocal(bool local)
     rebuild();
 }
 
+bool GraphView::matches(const QString &query, const QString &relativePath, const std::vector<std::u16string> &tags)
+{
+    const QString filter = query.trimmed();
+    if (filter.startsWith(QStringLiteral("tag:"), Qt::CaseInsensitive)) {
+        const QString wanted = filter.mid(4).remove(u'#').trimmed();
+        for (const std::u16string &tag : tags) {
+            const QString name = QString::fromStdU16String(tag);
+            if (name.compare(wanted, Qt::CaseInsensitive) == 0 || name.startsWith(wanted + u'/', Qt::CaseInsensitive))
+                return true;
+        }
+        return false;
+    }
+    QString words = filter;
+    for (const QString &prefix : {QStringLiteral("path:"), QStringLiteral("file:")}) {
+        if (words.startsWith(prefix, Qt::CaseInsensitive))
+            words = words.mid(prefix.size());
+    }
+    const QStringList list = words.split(u' ', Qt::SkipEmptyParts);
+    return std::all_of(list.cbegin(), list.cend(), [&](const QString &word) { return relativePath.contains(word, Qt::CaseInsensitive); });
+}
+
+void GraphView::assignGroups()
+{
+    const QDir root(m_index->root());
+    for (Node &node : m_nodes) {
+        node.group = -1;
+        if (node.kind != Kind::Note)
+            continue;
+        const auto note = m_index->notes().value(node.path);
+        const std::vector<std::u16string> none;
+        for (int g = 0; g < m_settings.groups.size(); ++g) {
+            const QString &query = m_settings.groups[g].first;
+            if (!query.trimmed().isEmpty() && matches(query, root.relativeFilePath(node.path), note ? note->scan.tags : none)) {
+                node.group = g;
+                break;
+            }
+        }
+    }
+}
+
+int GraphView::groupOf(const QString &name) const
+{
+    for (const Node &node : m_nodes) {
+        if (node.name == name)
+            return node.group;
+    }
+    return -1;
+}
+
 void GraphView::setSettings(const Settings &settings)
 {
     if (settings == m_settings)
         return;
+    if (settings.groups != m_settings.groups) {
+        Settings rest = settings;
+        rest.groups = m_settings.groups;
+        const bool onlyGroups = rest == m_settings;
+        m_settings.groups = settings.groups;
+        assignGroups();
+        update();
+        if (onlyGroups)
+            return;
+    }
     const bool layoutOnly = settings.filter == m_settings.filter && settings.tags == m_settings.tags
                             && settings.attachments == m_settings.attachments
                             && settings.existingOnly == m_settings.existingOnly && settings.orphans == m_settings.orphans
@@ -110,24 +169,10 @@ void GraphView::rebuild()
         return int(nodes.size()) - 1;
     };
     // The filter: words of the path, or tag:x.
-    const QString filter = m_settings.filter.trimmed();
-    const QString tagFilter = filter.startsWith(QStringLiteral("tag:"), Qt::CaseInsensitive) ? filter.mid(4).remove(u'#') : QString();
-    const QStringList words = tagFilter.isEmpty() ? filter.split(u' ', Qt::SkipEmptyParts) : QStringList();
     const QDir root(m_index->root());
     QList<QString> paths;
     for (auto it = m_index->notes().cbegin(); it != m_index->notes().cend(); ++it) {
-        const QString relative = root.relativeFilePath(it.key());
-        bool keep = std::all_of(words.cbegin(), words.cend(),
-                                [&relative](const QString &word) { return relative.contains(word, Qt::CaseInsensitive); });
-        if (!tagFilter.isEmpty()) {
-            keep = false;
-            for (const std::u16string &tag : (*it)->scan.tags) {
-                const QString name = QString::fromStdU16String(tag);
-                keep = keep || name.compare(tagFilter, Qt::CaseInsensitive) == 0
-                       || name.startsWith(tagFilter + u'/', Qt::CaseInsensitive);
-            }
-        }
-        if (keep)
+        if (matches(m_settings.filter, root.relativeFilePath(it.key()), (*it)->scan.tags))
             paths << it.key();
     }
     paths.sort();
@@ -239,6 +284,7 @@ void GraphView::rebuild()
         m_neighbors[size_t(b)].push_back(a);
     }
     m_nodes = std::move(nodes);
+    assignGroups();
     m_edges = std::move(edges);
     m_hover = -1;
     m_dragged = -1;
@@ -398,6 +444,8 @@ void GraphView::paintEvent(QPaintEvent *)
                 fill = EditorTheme::mix(dot, QColor(0xd6, 0x8a, 0x00), 0.7);
             else if (node.kind == Kind::Missing)
                 fill = EditorTheme::mix(base, text, 0.25);
+            else if (node.group >= 0 && node.group < m_settings.groups.size())
+                fill = m_settings.groups[node.group].second;
         }
         if (!related(i))
             fill.setAlphaF(0.25f);

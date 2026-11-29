@@ -389,6 +389,12 @@ std::vector<Language> makeLanguages()
         l.propertyBeforeColon = true;
         all.push_back(l);
     }
+    {
+        Language l; // Obsidian's ```query blocks: a search
+        l.name = u"Query";
+        l.aliases = list(u"query");
+        all.push_back(l);
+    }
     for (Language &l : all) {
         std::u16string lower = l.name;
         for (char16_t &c : lower)

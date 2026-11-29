@@ -2003,6 +2003,18 @@ Umieść tam notatki, aby używać ich jako szablonów, albo wybierz inny folder
         <translation>zaznaczono: %1</translation>
     </message>
     <message>
+        <source>&lt;b&gt;Groups&lt;/b&gt;</source>
+        <translation>&lt;b&gt;Grupy&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <source>New Group</source>
+        <translation>Nowa grupa</translation>
+    </message>
+    <message>
+        <source>path words or tag:x</source>
+        <translation>słowa ścieżki lub tag:x</translation>
+    </message>
+    <message>
         <source>&amp;Close</source>
         <translation>&amp;Zamknij</translation>
     </message>
@@ -2979,6 +2991,33 @@ Usunąć trwale? Tego nie da się cofnąć.</translation>
     <message>
         <source>The file couldn&apos;t be written.</source>
         <translation>Nie udało się zapisać pliku.</translation>
+    </message>
+</context>
+<context>
+    <name>QueryBlock</name>
+    <message>
+        <source>Search: %1</source>
+        <translation>Wyszukiwanie: %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n file(s)</source>
+        <translation>
+            <numerusform>%n plik</numerusform>
+            <numerusform>%n pliki</numerusform>
+            <numerusform>%n plików</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No matches</source>
+        <translation>Brak trafień</translation>
+    </message>
+    <message numerus="yes">
+        <source>… and %n more file(s)</source>
+        <translation>
+            <numerusform>… i jeszcze %n plik</numerusform>
+            <numerusform>… i jeszcze %n pliki</numerusform>
+            <numerusform>… i jeszcze %n plików</numerusform>
+        </translation>
     </message>
 </context>
 <context>
