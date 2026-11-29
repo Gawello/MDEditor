@@ -8,7 +8,7 @@
 namespace md {
 
 // Per-character style flags. A character may carry several of them at once.
-enum Style : std::uint16_t {
+enum Style : std::uint32_t {
     Marker    = 1 << 0, // Markdown syntax (hidden outside of the line being edited)
     Bold      = 1 << 1,
     Italic    = 1 << 2,
@@ -23,6 +23,11 @@ enum Style : std::uint16_t {
     Tag       = 1 << 11, // #tag, the '#' included (see InlineResult::tags)
     Footnote  = 1 << 12, // the label of a [^footnote] reference or definition (see InlineResult::footnotes)
     InlineFootnote = 1 << 13, // the text of an inline footnote: ^[text]
+    // Inline HTML that Obsidian renders: <u>, <sub>, <sup>, <kbd> (and <b>, <i>, <s>, <mark> as Bold...); the tags are Markers.
+    Underline   = 1 << 14,
+    Subscript   = 1 << 15,
+    Superscript = 1 << 16,
+    Kbd         = 1 << 17,
 };
 
 struct TagRange {
@@ -65,7 +70,7 @@ struct EntityRange {
 };
 
 struct InlineResult {
-    std::vector<std::uint16_t> styles; // one entry per UTF-16 code unit
+    std::vector<std::uint32_t> styles; // one entry per UTF-16 code unit
     std::vector<LinkRange> links;
     std::vector<EntityRange> entities; // in text order
     std::vector<MathRange> math;       // in text order

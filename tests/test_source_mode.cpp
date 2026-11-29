@@ -140,3 +140,33 @@ TEST_CASE(status_bar_shows_the_editing_mode)
     mode->menu()->actions().at(1)->trigger(); // Source Mode
     CHECK(mode->text() == QStringLiteral("Source Mode"));
 }
+
+#include "app/AppSettings.h"
+
+#include <QImage>
+#include <QSettings>
+
+TEST_CASE(indentation_guides_under_nested_items)
+{
+    MarkdownEditor editor;
+    editor.resize(500, 300);
+    editor.setMarkdown(QStringLiteral("- one\n    - two\n        - three\n\nend"));
+    editor.setTextCursor(QTextCursor(editor.document()->lastBlock()));
+    // A column left of "three" at the first item's marker: drawn on, or not.
+    const auto column = [&](bool on) {
+        AppSettings::instance().setValue(QLatin1String(AppSettings::indentGuidesKey), on);
+        const QImage image = editor.viewport()->grab().toImage();
+        const QTextBlock three = editor.document()->findBlockByNumber(2);
+        const QRect line = editor.cursorRect(QTextCursor(three));
+        QTextCursor marker(editor.document()->findBlockByNumber(0));
+        const int x = editor.cursorRect(marker).left();
+        int painted = 0;
+        for (int dx = -2; dx <= 12; ++dx) {
+            const QColor c = image.pixelColor(x + dx, line.center().y());
+            painted += c != image.pixelColor(image.width() - 2, line.center().y());
+        }
+        return painted;
+    };
+    CHECK(column(true) > column(false));
+    QSettings().remove(QLatin1String(AppSettings::indentGuidesKey));
+}

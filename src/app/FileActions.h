@@ -20,6 +20,12 @@ Result rename(const QString &from, const QString &to, QWidget *parent);
 // Like rename, into another folder; a file on another drive is copied, then deleted.
 Result move(const QString &from, const QString &to, QWidget *parent);
 Result moveToTrash(const QString &path, QWidget *parent);
+// Obsidian's "Move to Obsidian trash": into <root>/.trash (a number added if the name is taken).
+Result moveToFolderTrash(const QString &path, const QString &root, QWidget *parent);
+// Deletes as Settings → Files says (system trash, the folder's .trash, or permanently). `root`: the open folder.
+Result remove(const QString &path, const QString &root, QWidget *parent);
+// What remove() will do, for the question before it: "Deleted files go to the trash." and so on.
+QString removeExplanation(const QString &path, const QString &root);
 // For drives without a trash (USB sticks, network mounts): deletes a file, or a folder with its contents.
 Result removePermanently(const QString &path, QWidget *parent);
 Result createFile(const QString &path, QWidget *parent);

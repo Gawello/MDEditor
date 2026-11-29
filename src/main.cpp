@@ -25,7 +25,7 @@ int main(int argc, char *argv[])
     parser.setApplicationDescription(QStringLiteral("Markdown editor with live preview"));
     parser.addHelpOption();
     parser.addVersionOption();
-    parser.addPositionalArgument(QStringLiteral("files"), QStringLiteral("Markdown files to open."),
+    parser.addPositionalArgument(QStringLiteral("files"), QStringLiteral("Files or mdeditor:// links to open."),
                                  QStringLiteral("[files...]"));
     parser.process(app);
 

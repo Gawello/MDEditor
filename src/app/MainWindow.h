@@ -50,6 +50,8 @@ public:
 
     // Opens `files` if given, otherwise restores the tabs of the previous session.
     void restoreSession(const QStringList &files);
+    // A mdeditor:// link (open, new, search); false if it isn't one the app understands.
+    bool openUri(const QString &uri);
     // Workspaces: named layouts (tabs of both panes, pins, the current tab, open folder, panels).
     static constexpr auto workspacesKey = "workspaces"; // QSettings: name -> layout map
     static QStringList workspaces();

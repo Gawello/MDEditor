@@ -169,29 +169,42 @@ public:
     // The explorer's filter: only these paths (matches and the folders above them) are shown under `root`.
     void setShown(const QString &root, std::optional<QSet<QString>> shown)
     {
+        changeFilter([&] {
+            m_root = root;
+            m_shown = std::move(shown);
+        });
+    }
+    bool filtering() const { return m_shown.has_value(); }
+
+private:
+    template<typename Change>
+    void changeFilter(Change change)
+    {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
         beginFilterChange();
-        m_root = root;
-        m_shown = std::move(shown);
+        change();
         endFilterChange(QSortFilterProxyModel::Direction::Rows);
 #else
-        m_root = root;
-        m_shown = std::move(shown);
+        change();
         invalidateFilter();
 #endif
     }
-    bool filtering() const { return m_shown.has_value(); }
 
 protected:
     bool filterAcceptsRow(int row, const QModelIndex &parent) const override
     {
-        if (!m_shown)
-            return true;
         const auto *model = static_cast<const QFileSystemModel *>(sourceModel());
         const QString path = model->filePath(model->index(row, 0, parent));
-        if (!path.startsWith(m_root + u'/'))
-            return true; // the root and the folders above it
-        return m_shown->contains(path);
+        if (m_root.isEmpty() || !path.startsWith(m_root + u'/'))
+            return true; // the root and the folders above it (which may be hidden ones, like ~/.local)
+        // ".trash", ".obsidian", ".git": hidden like Obsidian hides them (Windows doesn't treat a dot as hidden).
+        if (model->fileName(model->index(row, 0, parent)).startsWith(u'.'))
+            return false;
+        return !m_shown || m_shown->contains(path);
+    }
+    void setRoot(const QString &root)
+    {
+        changeFilter([&] { m_root = root; });
     }
 
     bool lessThan(const QModelIndex &left, const QModelIndex &right) const override
@@ -596,8 +609,7 @@ void FolderPanel::applyFilter()
 void FolderPanel::setRootPath(const QString &path)
 {
     m_root = QDir(path).absolutePath();
-    if (static_cast<SortProxy *>(m_proxy)->filtering())
-        static_cast<SortProxy *>(m_proxy)->setShown(m_root, std::nullopt);
+    static_cast<SortProxy *>(m_proxy)->setShown(m_root, std::nullopt);
     m_model->root = m_root;
     m_model->setRootPath(m_root);
     m_tree->setRootIndex(view(m_model->index(m_root)));

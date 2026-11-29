@@ -47,6 +47,7 @@ if(MDEDITOR_BUILD_APP)
     # Everything but main(), so tests can link the real application code.
     qt_add_library(mdeditor_app STATIC
         src/app/AppSettings.cpp src/app/AppSettings.h
+        src/app/AppUri.cpp src/app/AppUri.h
         src/app/Background.cpp src/app/Background.h
         src/app/Bookmarks.cpp src/app/Bookmarks.h
         src/app/CloudDrive.cpp src/app/CloudDrive.h

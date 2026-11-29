@@ -335,3 +335,42 @@ TEST_CASE(explorer_filter_finds_names_in_closed_folders)
     panel.filterField()->clear();
     CHECK(waitFor([&] { return shownNames(panel).size() == 4; }));
 }
+
+TEST_CASE(deleting_to_the_folder_trash_without_asking)
+{
+    QTemporaryDir dir;
+    // The folder itself is inside a hidden one: still shown, only dot names inside it are hidden.
+    const QString root = dir.filePath(QStringLiteral(".hidden/notes"));
+    writeNote(root + QStringLiteral("/a.md"), "a");
+    writeNote(root + QStringLiteral("/b.md"), "b");
+    writeNote(root + QStringLiteral("/.obsidian/app.json"), "{}");
+    AppSettings::instance().setValue(QLatin1String(AppSettings::deleteToKey), QStringLiteral("folder"));
+    AppSettings::instance().setValue(QLatin1String(AppSettings::confirmDeleteKey), false);
+    QSettings().remove(QStringLiteral("session"));
+    QSettings().remove(QStringLiteral("window"));
+    {
+        MainWindow window;
+        window.show();
+        window.openFolder(root);
+        auto *panel = window.findChild<FolderPanel *>();
+        CHECK(panel && waitFor([&] { return shownNames(*panel).size() == 2; })); // no .obsidian
+        if (!panel)
+            return;
+        emit panel->deleteRequested(root + QStringLiteral("/a.md"));
+        CHECK(!QFile::exists(root + QStringLiteral("/a.md")));
+        CHECK(readText(root + QStringLiteral("/.trash/a.md")) == QStringLiteral("a"));
+        // A second "a.md" gets a number there.
+        writeNote(root + QStringLiteral("/a.md"), "again");
+        emit panel->deleteManyRequested({root + QStringLiteral("/a.md"), root + QStringLiteral("/b.md")});
+        CHECK(readText(root + QStringLiteral("/.trash/a 1.md")) == QStringLiteral("again"));
+        CHECK(QFile::exists(root + QStringLiteral("/.trash/b.md")));
+        CHECK(waitFor([&] { return shownNames(*panel).isEmpty(); })); // .trash isn't shown
+
+        AppSettings::instance().setValue(QLatin1String(AppSettings::deleteToKey), QStringLiteral("permanent"));
+        writeNote(root + QStringLiteral("/c.md"), "c");
+        emit panel->deleteRequested(root + QStringLiteral("/c.md"));
+        CHECK(!QFile::exists(root + QStringLiteral("/c.md")) && !QFile::exists(root + QStringLiteral("/.trash/c.md")));
+    }
+    QSettings().remove(QLatin1String(AppSettings::deleteToKey));
+    QSettings().remove(QLatin1String(AppSettings::confirmDeleteKey));
+}

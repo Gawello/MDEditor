@@ -6,7 +6,7 @@
 using namespace md;
 
 // True when every character in [from, to) has all bits of `style` set.
-static bool all(const InlineResult &r, int from, int to, std::uint16_t style)
+static bool all(const InlineResult &r, int from, int to, std::uint32_t style)
 {
     for (int i = from; i < to; ++i) {
         if ((r.styles[i] & style) != style)
@@ -16,7 +16,7 @@ static bool all(const InlineResult &r, int from, int to, std::uint16_t style)
 }
 
 // True when no character in [from, to) has any bit of `style` set.
-static bool none(const InlineResult &r, int from, int to, std::uint16_t style)
+static bool none(const InlineResult &r, int from, int to, std::uint32_t style)
 {
     for (int i = from; i < to; ++i) {
         if (r.styles[i] & style)
@@ -206,4 +206,27 @@ TEST_CASE(inline_footnotes)
     CHECK(inlineNotes == 1);
     // Emphasis inside still works.
     CHECK(r.styles[text.find(u"bold")] & Bold);
+}
+
+TEST_CASE(inline_html_tags)
+{
+    const auto r = parseInline(u"H<sub>2</sub>O x<sup>2</sup> <u>**a**</u>");
+    CHECK(all(r, 1, 6, Marker) && all(r, 6, 7, Subscript) && none(r, 6, 7, Marker) && all(r, 7, 13, Marker));
+    CHECK(none(r, 0, 1, 0xFFFFFFFF) && none(r, 13, 15, 0xFFFFFFFF));
+    CHECK(all(r, 16, 21, Marker) && all(r, 21, 22, Superscript) && all(r, 22, 28, Marker));
+    CHECK(all(r, 29, 32, Marker) && all(r, 32, 37, Underline) && all(r, 34, 35, Bold)); // Markdown inside
+    CHECK(all(r, 37, 41, Marker) && r.styles.size() == 41);
+
+    const auto keys = parseInline(u"Press <KBD>Ctrl</kbd> or <mark>this</mark>");
+    CHECK(all(keys, 6, 11, Marker) && all(keys, 11, 15, Kbd) && all(keys, 15, 21, Marker));
+    CHECK(all(keys, 31, 35, Highlight));
+    // Unclosed, empty, with attributes, or in code: left alone.
+    for (std::u16string_view text : {std::u16string_view(u"a <u>b"), std::u16string_view(u"<u></u>"),
+                                     std::u16string_view(u"<u class=x>b</u>"), std::u16string_view(u"`<u>b</u>`")}) {
+        const auto plain = parseInline(text);
+        CHECK(none(plain, 0, int(text.size()), Underline));
+        CHECK(text.front() == u'`' || none(plain, 0, int(text.size()), Marker));
+    }
+    const auto b = parseInline(u"<b>x</b><i>y</i><s>z</s><del>w</del>");
+    CHECK(all(b, 3, 4, Bold) && all(b, 11, 12, Italic) && all(b, 19, 20, Strike) && all(b, 29, 30, Strike));
 }

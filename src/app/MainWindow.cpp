@@ -1,6 +1,7 @@
 #include "app/MainWindow.h"
 
 #include "app/AppSettings.h"
+#include "app/AppUri.h"
 #include "app/Background.h"
 #include "app/Bookmarks.h"
 #include "app/EditorTab.h"
@@ -1232,6 +1233,57 @@ void MainWindow::changeEvent(QEvent *event)
         applyStyle();
 }
 
+bool MainWindow::openUri(const QString &uri)
+{
+    const AppUri::Action action = AppUri::parse(uri, m_index->root());
+    switch (action.kind) {
+    case AppUri::Action::Kind::Open:
+        if (!QFileInfo::exists(action.path)) {
+            statusBar()->showMessage(tr("%1 doesn't exist").arg(QDir::toNativeSeparators(action.path)), 8000);
+            return false;
+        }
+        followLink(nullptr, action.path, action.anchor, false);
+        return true;
+    case AppUri::Action::Kind::New: {
+        QString path = action.path;
+        const bool exists = QFileInfo::exists(path);
+        if (exists && !action.append) { // Obsidian keeps the old note: the new one gets a number
+            const QFileInfo info(path);
+            for (int n = 1; QFileInfo::exists(path); ++n)
+                path = info.dir().filePath(QStringLiteral("%1 %2.%3").arg(info.completeBaseName()).arg(n).arg(info.suffix()));
+        }
+        if (!QFileInfo::exists(path)) {
+            QDir().mkpath(QFileInfo(path).absolutePath());
+            const FileActions::Result created = FileActions::createFile(path, this);
+            if (!created.ok) {
+                QMessageBox::warning(this, tr("New Note"), tr("Cannot create %1:\n%2").arg(QDir::toNativeSeparators(path), created.error));
+                return false;
+            }
+        }
+        if (!openFile(path))
+            return false;
+        if (!action.content.isEmpty()) {
+            MarkdownEditor *editor = currentEditor();
+            const QString text = editor->markdown();
+            const QString separator = text.isEmpty() || text.endsWith(u'\n') ? QString() : QStringLiteral("\n");
+            editor->applyText(text + separator + action.content);
+            save(currentTab());
+        }
+        m_index->update(path, currentEditor()->markdown());
+        return true;
+    }
+    case AppUri::Action::Kind::Search:
+        m_sideBar->show();
+        m_sideBar->showPage(m_search);
+        m_search->focusSearch(action.query);
+        return true;
+    case AppUri::Action::Kind::Invalid:
+        break;
+    }
+    statusBar()->showMessage(tr("Not a link MDEditor can open: %1").arg(uri), 8000);
+    return false;
+}
+
 void MainWindow::restoreSession(const QStringList &files)
 {
     // Reopening the session isn't navigation: only the tab shown at the end is a place to go back to.
@@ -1250,8 +1302,14 @@ void MainWindow::restoreSession(const QStringList &files)
         openFolder(folder);
 
     if (!files.isEmpty()) {
-        for (const QString &path : files)
-            openFile(path);
+        for (const QString &argument : files) {
+            if (AppUri::isAppUri(argument))
+                openUri(argument);
+            else if (argument.startsWith(QLatin1String("file:"), Qt::CaseInsensitive)) // %U in the menu entry
+                openFile(QUrl(argument).toLocalFile());
+            else
+                openFile(argument);
+        }
         m_cloudDrive->start();
         return;
     }
@@ -3937,9 +3995,9 @@ bool MainWindow::mergeInto(const QString &givenTarget, bool ask)
         if (RecentFiles::samePath(each->filePath(), source))
             discardTab(each);
     }
-    const FileActions::Result trashed = FileActions::moveToTrash(source, this);
+    const FileActions::Result trashed = FileActions::remove(source, m_index->root(), this);
     if (!trashed.ok)
-        QMessageBox::warning(this, tr("Merge Notes"), tr("Merged, but %1 couldn't be moved to the trash:\n%2")
+        QMessageBox::warning(this, tr("Merge Notes"), tr("Merged, but %1 couldn't be deleted:\n%2")
                                                           .arg(QDir::toNativeSeparators(source), trashed.error));
     RecentFiles::remove(source);
     Bookmarks::removed(source);
@@ -3987,21 +4045,25 @@ void MainWindow::deleteMany(const QStringList &paths)
         for (const QString &path : paths)
             unsaved = unsaved || (FileActions::isSameOrInside(tab->filePath(), path) && tab->isModified());
     }
-    QString question = tr("Delete %n item(s)? They will be moved to the trash.", nullptr, int(paths.size()));
+    const QString root = m_index->root();
+    QString question = tr("Delete %n item(s)?", nullptr, int(paths.size())) + u' ' + FileActions::removeExplanation(paths.first(), root);
     if (unsaved)
         question += QStringLiteral("\n\n") + tr("Unsaved changes in their open tabs will be lost.");
-    QMessageBox box(QMessageBox::Question, tr("Delete"), question, QMessageBox::Cancel, this);
-    box.setDetailedText(paths.join(u'\n'));
-    QPushButton *remove = box.addButton(tr("Delete"), QMessageBox::DestructiveRole);
-    box.setDefaultButton(QMessageBox::Cancel);
-    box.exec();
-    if (box.clickedButton() != remove)
-        return;
+    // Settings → Files: without confirmation, unless something unsaved would go too.
+    if (AppSettings::instance().confirmDelete() || unsaved) {
+        QMessageBox box(QMessageBox::Question, tr("Delete"), question, QMessageBox::Cancel, this);
+        box.setDetailedText(paths.join(u'\n'));
+        QPushButton *remove = box.addButton(tr("Delete"), QMessageBox::DestructiveRole);
+        box.setDefaultButton(QMessageBox::Cancel);
+        box.exec();
+        if (box.clickedButton() != remove)
+            return;
+    }
     QStringList failed;
     for (const QString &path : paths) {
         if (!QFileInfo::exists(path))
             continue; // inside a folder deleted just before
-        const FileActions::Result result = FileActions::moveToTrash(path, this);
+        const FileActions::Result result = FileActions::remove(path, root, this);
         if (!result.ok) {
             failed << tr("%1: %2").arg(QDir::toNativeSeparators(path), result.error);
             continue;
@@ -4016,7 +4078,7 @@ void MainWindow::deleteMany(const QStringList &paths)
     }
     updateHistoryActions();
     if (!failed.isEmpty())
-        QMessageBox::warning(this, tr("Delete"), tr("Some items couldn't be moved to the trash:\n%1").arg(failed.join(u'\n')));
+        QMessageBox::warning(this, tr("Delete"), tr("Some items couldn't be deleted:\n%1").arg(failed.join(u'\n')));
     else
         statusBar()->showMessage(tr("Deleted %n item(s)", nullptr, int(paths.size())), 5000);
 }
@@ -4033,20 +4095,23 @@ void MainWindow::deletePath(const QString &path)
         }
     }
 
+    const QString root = m_index->root();
     QString question = info.isDir() ? tr("Delete the folder “%1” and everything in it?").arg(info.fileName())
                                     : tr("Delete “%1”?").arg(info.fileName());
-    question += u' ' + tr("It will be moved to the trash.");
+    question += u' ' + FileActions::removeExplanation(path, root);
     if (unsaved)
         question += QStringLiteral("\n\n") + tr("Unsaved changes in its open tabs will be lost.");
-    QMessageBox box(QMessageBox::Question, tr("Delete"), question, QMessageBox::Cancel, this);
-    QPushButton *remove = box.addButton(tr("Delete"), QMessageBox::DestructiveRole);
-    box.setDefaultButton(QMessageBox::Cancel);
-    box.exec();
-    if (box.clickedButton() != remove)
-        return;
+    if (AppSettings::instance().confirmDelete() || unsaved) {
+        QMessageBox box(QMessageBox::Question, tr("Delete"), question, QMessageBox::Cancel, this);
+        QPushButton *remove = box.addButton(tr("Delete"), QMessageBox::DestructiveRole);
+        box.setDefaultButton(QMessageBox::Cancel);
+        box.exec();
+        if (box.clickedButton() != remove)
+            return;
+    }
 
-    FileActions::Result result = FileActions::moveToTrash(path, this);
-    if (!result.ok) {
+    FileActions::Result result = FileActions::remove(path, root, this);
+    if (!result.ok && AppSettings::instance().deleteTo() != u"permanent") {
         QMessageBox failed(QMessageBox::Warning, tr("Delete"),
                            tr("Cannot move %1 to the trash:\n%2\n\nDelete it permanently instead? This can't be undone.")
                                .arg(QDir::toNativeSeparators(path), result.error),
@@ -4057,11 +4122,10 @@ void MainWindow::deletePath(const QString &path)
         if (failed.clickedButton() != permanent)
             return;
         result = FileActions::removePermanently(path, this);
-        if (!result.ok) {
-            QMessageBox::warning(this, tr("Delete"),
-                                 tr("Cannot delete %1:\n%2").arg(QDir::toNativeSeparators(path), result.error));
-            return;
-        }
+    }
+    if (!result.ok) {
+        QMessageBox::warning(this, tr("Delete"), tr("Cannot delete %1:\n%2").arg(QDir::toNativeSeparators(path), result.error));
+        return;
     }
     for (EditorTab *tab : std::as_const(affected))
         discardTab(tab);

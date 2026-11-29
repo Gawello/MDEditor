@@ -130,7 +130,8 @@ src/panels/FolderPanel  QFileSystemModel tree (no icons, .md suffix hidden), boo
 src/app/                MainWindow (tabs, menus, status bar, session), NavigationHistory (Back/Forward), EditorTab (editor + FindBar),
                         FindBar (find/replace, highlights via extraSelections), AppSettings, SettingsDialog,
                         Background (runInBackground, runAndWait), ExternalChangeBar, CloudDrive (rclone),
-                        CloudDrivePage, FileActions (rename/move/trash/copy/create via runAndWait, copy path,
+                        CloudDrivePage, FileActions (rename/move/trash/copy/create via runAndWait; `remove` deletes as
+                        Settings say: system trash, the folder's .trash or permanently; copy path,
                         show in file manager), Bookmarks (AppSettings `bookmarks`: paths,
                         "heading:<path>\t<text>", "search:<query>", "group:<name>" heading the entries after it; `Bookmarks::parse`),
                         RecentFiles, TabCloseButton, TablePicker, SymbolPicker + SymbolSets
@@ -239,7 +240,7 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
   on disk. Closing one view asks nothing while others remain; `closeEvent` asks once per file.
 - The folder tree shows `NotesModel` through `SortProxy` (folders first in both directions, natural names or
   modification time; the ⌕ filter's `setShown` set, from `FolderPanel::filterMatches` walking the folder in the
-  background): map tree indexes with `FolderPanel::source`/`view`. Ctrl/Shift+click only selects;
+  background; names starting with '.' are hidden, inside the root only): map tree indexes with `FolderPanel::source`/`view`. Ctrl/Shift+click only selects;
   several moves go through `MainWindow::moveMany` (`relocate(..., &moved)` then one `updateLinksAfterMove`).
 - Folder panel moves: drag within the tree (`NotesModel::dropMimeData`, only items from inside the root) and
   Move To… both go through `MainWindow::relocate`, like renames: tabs, root, recent files and bookmarks follow.
@@ -280,6 +281,8 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
   that every menu command is translated, and that hotkey ids are the English ones. Free functions use
   `QCoreApplication::translate("Context", …)` (lupdate can't see a context in a plain `tr` wrapper). Language:
   Settings → Appearance (`appearance/language`, empty = the system's), read once at start-up.
+- `mdeditor://` links (`app/AppUri`): `MainWindow::openUri`, called for such start-up arguments (`file://` ones are
+  turned into paths: the menu entry uses `%U`). Registered by `packaging/linux/mdeditor.desktop` and the NSIS commands.
 - Settings pages are found by English id (`SettingsDialog::showPage("Google Drive")`), never by their shown title.
 - Version history (`notes/Snapshots`): `<app data>/snapshots/<sha1 of the path>/<yyyyMMdd-HHmmss>.md`; recorded in
   the background by `MainWindow::recordSnapshot` after a load (forced) and a save (interval), pruned at start-up.
@@ -321,6 +324,8 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
   their style-sheet border.
 - `NoteIndex` follows `FolderPanel::rootChanged`; `MainWindow::saveTo` passes the saved text to `update()`.
   `MarkdownEditor::setLinkResolver` (static) makes [[links]], Ctrl+click and embeds resolve through the index.
+- Inline HTML: `InlineParser::htmlTags` turns `<u>`, `<sub>`, `<sup>`, `<kbd>` (and `<b>`, `<i>`, `<s>`, `<mark>`) without
+  attributes into styles, the tags into Markers. Styles are 32-bit (`std::uint32_t`).
 - Inline: `#tag` (`md::Tag`, after whitespace, not only digits, locked so `_` isn't emphasis) and `[^label]`
   (`md::Footnote`; a definition when it starts the text and ':' follows). Blocks: `FrontmatterOpen/Line/Close` (only
   when `parseLine(..., firstLine)` is true, so pass `blockNumber() == 0` everywhere lines are parsed; state 9;

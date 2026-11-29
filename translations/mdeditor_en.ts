@@ -149,10 +149,10 @@
         </translation>
     </message>
     <message numerus="yes">
-        <source>Delete %n item(s)? They will be moved to the trash.</source>
+        <source>Delete %n item(s)?</source>
         <translation>
-            <numerusform>Delete %n item? They will be moved to the trash.</numerusform>
-            <numerusform>Delete %n items? They will be moved to the trash.</numerusform>
+            <numerusform>Delete %n item?</numerusform>
+            <numerusform>Delete %n items?</numerusform>
         </translation>
     </message>
     <message numerus="yes">

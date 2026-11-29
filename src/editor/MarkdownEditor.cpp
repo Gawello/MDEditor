@@ -220,6 +220,8 @@ MarkdownEditor::MarkdownEditor(QWidget *parent)
             applyTheme();
         else if (key == QLatin1String(AppSettings::lineNumbersKey))
             updateLineNumbers();
+        else if (key == QLatin1String(AppSettings::indentGuidesKey))
+            viewport()->update();
     });
     updateLineNumbers();
 }
@@ -1304,6 +1306,7 @@ void MarkdownEditor::paintEvent(QPaintEvent *event)
     const QTextBlock cursorBlock = textCursor().block();
     const int cursorTable = isTableBlock(cursorBlock) ? tableHeader(cursorBlock).blockNumber() : -1;
     int skipUntil = -1; // last block of a table that has already been handled
+    const bool guides = m_markdown && AppSettings::instance().indentGuides();
     for (QTextBlock block = firstVisibleBlock(); block.isValid(); block = block.next()) {
         const QRectF r = blockBoundingGeometry(block).translated(offset);
         if (r.top() > area.bottom())
@@ -1322,6 +1325,8 @@ void MarkdownEditor::paintEvent(QPaintEvent *event)
             skipUntil = tableEnd(block).blockNumber();
             continue;
         }
+        if (guides && data->info.isList() && data->info.indent > 0)
+            paintIndentGuides(painter, block, r);
         if (block.blockNumber() == activeBlock) {
             paintFolds(painter, block, r);
             continue;
@@ -2328,7 +2333,7 @@ std::vector<MarkdownEditor::TextRun> MarkdownEditor::cellRuns(const QString &tex
     const int n = int(parsed.styles.size());
     int i = 0;
     while (i < n) {
-        const std::uint16_t style = parsed.styles[i];
+        const std::uint32_t style = parsed.styles[i];
         int j = i + 1;
         while (j < n && parsed.styles[j] == style)
             ++j;
@@ -2348,6 +2353,10 @@ std::vector<MarkdownEditor::TextRun> MarkdownEditor::cellRuns(const QString &tex
                 run.font.setItalic(true);
             if (style & md::Strike)
                 run.font.setStrikeOut(true);
+            if (style & md::Underline)
+                run.font.setUnderline(true);
+            if (style & md::Kbd)
+                run.font.setFamilies(m_theme.monoFamilies);
             if (style & md::Code) {
                 run.font.setFamilies(m_theme.monoFamilies);
                 run.color = m_theme.codeText;
@@ -2364,6 +2373,37 @@ std::vector<MarkdownEditor::TextRun> MarkdownEditor::cellRuns(const QString &tex
         i = j;
     }
     return runs;
+}
+
+// Obsidian's indentation guides: a line under the marker of each list item this one is nested in. The x comes from
+// this line's own leading whitespace at the parent's column (the parent may be scrolled away, without a layout).
+void MarkdownEditor::paintIndentGuides(QPainter &painter, const QTextBlock &block, const QRectF &rect) const
+{
+    int indent = static_cast<const BlockData *>(block.userData())->info.indent;
+    QColor color = m_theme.faint;
+    color.setAlphaF(0.35f);
+    painter.setPen(QPen(color, 1));
+    int looked = 0;
+    for (QTextBlock above = block.previous(); above.isValid() && indent > 0 && looked < 200; above = above.previous(), ++looked) {
+        const auto *data = static_cast<const BlockData *>(above.userData());
+        if (!data)
+            break;
+        const md::BlockInfo &info = data->info;
+        if (info.type == BlockType::Blank)
+            continue;
+        if (!info.isList()) {
+            // A paragraph continuing an item is indented; anything at the left edge ends the list.
+            if (above.text().isEmpty() || !above.text().front().isSpace())
+                break;
+            continue;
+        }
+        if (info.indent >= indent)
+            continue;
+        const QRectF marker = characterRect(block, info.indent);
+        const qreal x = std::round(marker.left() + characterRect(above, info.markerStart).width() / 2) + 0.5;
+        painter.drawLine(QPointF(x, rect.top()), QPointF(x, rect.bottom()));
+        indent = info.indent;
+    }
 }
 
 void MarkdownEditor::paintTable(QPainter &painter, const TableGeometry &table) const
@@ -3381,7 +3421,7 @@ std::pair<int, int> MarkdownEditor::misspelledWordAt(int position) const
             return {};
         contentStart = info.contentStart;
         parsed = md::parseInline(toView(text).substr(contentStart));
-        constexpr std::uint16_t notProse = md::Marker | md::Code | md::Link | md::LinkUrl | md::Math | md::Entity
+        constexpr std::uint32_t notProse = md::Marker | md::Code | md::Link | md::LinkUrl | md::Math | md::Entity
             | md::Comment;
         skip = [&](int i) { return i < contentStart || (parsed.styles[i - contentStart] & notProse); };
     } else if (syntax::languageForFileName(toView(QFileInfo(m_documentPath).fileName())) != 0) {

@@ -34,7 +34,7 @@ any text file can be edited, not just Markdown.
 | Inline footnotes `^[text]` | ✅ | Raised in place; listed in View → Footnotes as ^1, ^2… | | |
 | Horizontal rules, blockquotes | ✅ | | | |
 | HTML character references (`&rarr;`) | ✅ | | | |
-| Inline HTML (`<span>`, `<details>`, `<iframe>`) | ❌ | At least `<br>`, `<sub>`, `<sup>`, `<u>`, `<kbd>` | P3 | M |
+| Inline HTML (`<span>`, `<details>`, `<iframe>`) | 🟡 | `<sub>`, `<sup>`, `<u>`, `<kbd>`, `<mark>`, `<b>`/`<strong>`, `<i>`/`<em>`, `<s>`/`<del>` shown formatted (tags without attributes); no `<br>`, `<span>`, blocks | P3 | M |
 | Images `![](…)`, `![[…]]`, with width `\|300` | ✅ | Local files only | | |
 | Remote (http) images | ✅ | Disk cache, can be turned off | | |
 | Embedded notes `![[Note]]` and sections `![[Note#Heading]]` | ✅ | | | |
@@ -54,7 +54,7 @@ any text file can be edited, not just Markdown.
 | Fold headings | ✅ | | | |
 | Fold indentation (lists) | ✅ | | | |
 | Line numbers | ✅ | View → Line Numbers | | |
-| Indentation guides for lists | ❌ | | P3 | S |
+| Indentation guides for lists | ✅ | Settings → Editor | | |
 | Indent with tabs or spaces, tab width | 🟡 | Width setting only | P3 | S |
 | Spell checking | ✅ | Hunspell, several languages | | |
 | Multiple cursors (Alt+click, Ctrl+D…) | ❌ | Hard in QPlainTextEdit | P3 | L |
@@ -145,11 +145,11 @@ any text file can be edited, not just Markdown.
 | Explorer toolbar: auto-reveal current file, expand / collapse all, filter | ✅ | The current file is always shown; collapse all; ⌕ filters by name (closed folders too, searched in the background) | | |
 | Select several files (Ctrl/Shift+click): move, delete, bookmark, new folder with them | ✅ | No "new folder with them" | | |
 | "Search in folder" on a folder | ✅ | | | |
-| Copy path relative to the open folder, as an app URL | 🟡 | Full path, relative to the folder, file name; no app URL | P3 | S |
+| Copy path relative to the open folder, as an app URL | ✅ | Full path, relative to the folder, file name, `mdeditor://` link | | |
 | Multiple vaults, vault switcher | ➖ | No vaults by design; recent folders are in File → Open Recent | | |
 | Default location for new notes / attachments, attachment subfolder | ✅ | Settings → Notes / Editor | | |
 | Excluded files (hidden from search, graph, switcher) | ✅ | Folders and patterns; out of the index entirely | | |
-| Delete to system trash / `.trash` folder / permanently, confirm deletion | 🟡 | System trash with a fallback; no `.trash` option | P3 | S |
+| Delete to system trash / `.trash` folder / permanently, confirm deletion | ✅ | Settings → Notes → Deleted files; asking can be turned off (it still asks when unsaved changes would go) | | |
 | Delete attachments with the note | ❌ | | P3 | S |
 | Show all file types | ✅ | Every text file opens; binary files go to their app | | |
 | Open in default app, reveal in file manager, copy path | ✅ | | | |
@@ -219,7 +219,7 @@ any text file can be edited, not just Markdown.
 | Plugins | 🟡 | JavaScript plugins: commands, formatters, events, themes; much smaller API | P2 | L |
 | Community plugin browser and updates | ❌ | Needs a plugin registry | P3 | L |
 | Restricted mode (plugins off) | ✅ | Plugins are off until enabled | | |
-| `obsidian://` URI scheme (open, new, search) | ❌ | `mdeditor://` | P3 | S |
+| `obsidian://` URI scheme (open, new, search) | ✅ | `mdeditor://open?path=` / `file=` (with `#heading`), `new?name=&content=&append=`, `search?query=`; registered by the installers; Copy Path → App Link | | |
 | Command-line interface | 🟡 | Opens files given on the command line | P3 | S |
 | Export to PDF | ✅ | A4; no math rendering or footnotes yet | P3 | S |
 | Export to HTML, print, copy as HTML | 🟡 | Export to HTML; no print | P3 | S |

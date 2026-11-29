@@ -1,5 +1,7 @@
 #include "app/FileActions.h"
 
+#include "app/AppSettings.h"
+#include "app/AppUri.h"
 #include "app/Background.h"
 #include "app/RecentFiles.h"
 
@@ -85,6 +87,61 @@ Result moveToTrash(const QString &path, QWidget *parent)
             return {true, {}, path};
         },
         label(path), parent));
+}
+
+Result moveToFolderTrash(const QString &path, const QString &root, QWidget *parent)
+{
+    return waited(runAndWait(
+        [path, root]() -> Result {
+            const QDir trash(QDir(root).filePath(QStringLiteral(".trash")));
+            if (!trash.exists() && !QDir().mkpath(trash.path()))
+                return {false, tr("Cannot create the .trash folder."), {}};
+            const QFileInfo info(path);
+            QString target = trash.filePath(info.fileName());
+            for (int n = 1; QFileInfo::exists(target); ++n) {
+                target = trash.filePath(info.suffix().isEmpty() || info.isDir()
+                                            ? QStringLiteral("%1 %2").arg(info.fileName()).arg(n)
+                                            : QStringLiteral("%1 %2.%3").arg(info.completeBaseName()).arg(n).arg(info.suffix()));
+            }
+            if (!QDir().rename(path, target))
+                return {false, tr("The file system refused to move it."), {}};
+            return {true, {}, target};
+        },
+        label(path), parent));
+}
+
+namespace {
+
+QString deleteMode(const QString &path, const QString &root)
+{
+    const QString mode = AppSettings::instance().deleteTo();
+    // The folder's .trash only for what's in the folder (and not .trash itself).
+    if (mode == u"folder" && (root.isEmpty() || !isSameOrInside(path, root) || RecentFiles::samePath(path, root)
+                              || isSameOrInside(path, QDir(root).filePath(QStringLiteral(".trash")))))
+        return QStringLiteral("system");
+    return mode == u"folder" || mode == u"permanent" ? mode : QStringLiteral("system");
+}
+
+} // namespace
+
+Result remove(const QString &path, const QString &root, QWidget *parent)
+{
+    const QString mode = deleteMode(path, root);
+    if (mode == u"permanent")
+        return removePermanently(path, parent);
+    if (mode == u"folder")
+        return moveToFolderTrash(path, root, parent);
+    return moveToTrash(path, parent);
+}
+
+QString removeExplanation(const QString &path, const QString &root)
+{
+    const QString mode = deleteMode(path, root);
+    if (mode == u"permanent")
+        return tr("Deleting can't be undone.");
+    if (mode == u"folder")
+        return tr("Deleted files go to the folder's .trash.");
+    return tr("Deleted files go to the trash.");
 }
 
 Result removePermanently(const QString &path, QWidget *parent)
@@ -222,6 +279,10 @@ void addCopyPathMenu(QMenu *menu, const QString &path, const QString &root)
     }
     const QString name = QFileInfo(path).fileName();
     menu->addAction(tr("File &Name"), menu, [copy, name] { copy(name); });
+    if (!QFileInfo(path).suffix().isEmpty()) { // files (no disk access here: the menu may be on a slow drive)
+        const QString link = AppUri::openLink(path);
+        menu->addAction(tr("&App Link"), menu, [copy, link] { copy(link); });
+    }
 }
 
 bool isSameOrInside(const QString &candidate, const QString &path)

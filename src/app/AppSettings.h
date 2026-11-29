@@ -25,8 +25,11 @@ public:
     static constexpr auto autoPairBracketsKey = "editor/autoPairBrackets";
     static constexpr auto autoPairMarkdownKey = "editor/autoPairMarkdown";
     static constexpr auto convertPastedHtmlKey = "editor/convertPastedHtml";
+    static constexpr auto deleteToKey = "files/deleteTo";           // "system" (trash), "folder" (.trash), "permanent"
+    static constexpr auto confirmDeleteKey = "files/confirmDelete"; // ask before deleting
     static constexpr auto slashCommandsKey = "editor/slashCommands";
     static constexpr auto lineNumbersKey = "editor/lineNumbers";
+    static constexpr auto indentGuidesKey = "editor/indentGuides"; // lines under nested list items
     static constexpr auto remoteImagesKey = "editor/remoteImages"; // fetch ![](https://…) images
     static constexpr auto inlineTitleKey = "editor/inlineTitle";
     // Comma-separated dictionary codes ("pl_PL,en_US"); empty: no spell checking; absent: the default.
@@ -76,8 +79,11 @@ public:
     bool autoPairBrackets() const { return value(autoPairBracketsKey, true).toBool(); }
     bool autoPairMarkdown() const { return value(autoPairMarkdownKey, true).toBool(); }
     bool convertPastedHtml() const { return value(convertPastedHtmlKey, true).toBool(); }
+    QString deleteTo() const { return value(deleteToKey, QStringLiteral("system")).toString(); }
+    bool confirmDelete() const { return value(confirmDeleteKey, true).toBool(); }
     bool slashCommands() const { return value(slashCommandsKey, true).toBool(); }
     bool lineNumbers() const { return value(lineNumbersKey, false).toBool(); }
+    bool indentGuides() const { return value(indentGuidesKey, true).toBool(); }
     bool remoteImages() const { return value(remoteImagesKey, true).toBool(); }
     bool inlineTitle() const { return value(inlineTitleKey, true).toBool(); }
     QString dailyFolder() const { return value(dailyFolderKey).toString(); }

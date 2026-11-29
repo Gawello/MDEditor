@@ -239,6 +239,25 @@ QWidget *SettingsDialog::createNotesPage()
                               "Markdown links pointing to it, and the relative links of the notes it holds, can be "
                               "changed to match.")));
 
+    layout->addWidget(heading(tr("Deleted files")));
+    auto *deleting = new QFormLayout;
+    auto *deleteTo = new QComboBox(page);
+    deleteTo->setObjectName(QStringLiteral("deleteTo"));
+    deleteTo->addItem(tr("Move to the system trash"), QStringLiteral("system"));
+    deleteTo->addItem(tr("Move to the folder's .trash"), QStringLiteral("folder"));
+    deleteTo->addItem(tr("Delete permanently"), QStringLiteral("permanent"));
+    deleteTo->setCurrentIndex(std::max(0, deleteTo->findData(settings.deleteTo())));
+    connect(deleteTo, &QComboBox::currentIndexChanged, this, [deleteTo] {
+        AppSettings::instance().setValue(QString::fromLatin1(AppSettings::deleteToKey), deleteTo->currentData());
+    });
+    deleting->addRow(tr("Deleted files"), deleteTo);
+    auto *confirm = new QCheckBox(tr("Ask before deleting"), page);
+    confirm->setChecked(settings.confirmDelete());
+    connect(confirm, &QCheckBox::toggled, this,
+            [](bool on) { AppSettings::instance().setValue(QString::fromLatin1(AppSettings::confirmDeleteKey), on); });
+    deleting->addRow(QString(), confirm);
+    layout->addLayout(deleting);
+
     layout->addWidget(heading(tr("Excluded files")));
     auto *excluded = new QPlainTextEdit(settings.excluded().join(u'\n'), page);
     excluded->setPlaceholderText(tr("archive\ndrafts/old\n*.log"));
@@ -591,6 +610,8 @@ QWidget *SettingsDialog::createEditorPage()
     form->addRow(QString(), toggle(tr("Show the note's name as a title above it (edit it to rename the file)"),
                                    AppSettings::inlineTitleKey, AppSettings::instance().inlineTitle()));
     form->addRow(QString(), toggle(tr("Show line numbers"), AppSettings::lineNumbersKey, AppSettings::instance().lineNumbers()));
+    form->addRow(QString(), toggle(tr("Show indentation guides in lists"), AppSettings::indentGuidesKey,
+                                   AppSettings::instance().indentGuides()));
     form->addRow(QString(), toggle(tr("Close brackets and quotes as they are typed"), AppSettings::autoPairBracketsKey,
                                    AppSettings::instance().autoPairBrackets()));
     form->addRow(QString(), toggle(tr("Close `code` and wrap a selection in **, ==, ~, $ as they are typed"),

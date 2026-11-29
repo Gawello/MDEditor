@@ -3,6 +3,7 @@
 #include "markdown/Entities.h"
 
 #include <algorithm>
+#include <iterator>
 
 namespace md {
 
@@ -44,13 +45,14 @@ public:
         links();
         autolinks();
         entities(); // after what keeps text literal, before emphasis so "&ast;" can't open any
+        htmlTags();
         tags();     // before emphasis: "#snake_case_tag" has no italics
         emphasis();
         return std::move(r);
     }
 
 private:
-    void mark(int from, int to, std::uint16_t style, bool lock)
+    void mark(int from, int to, std::uint32_t style, bool lock)
     {
         for (int i = from; i < to; ++i) {
             r.styles[i] |= style;
@@ -307,6 +309,61 @@ private:
 
     // Obsidian's #tags: after a space (or at the start), letters, digits, '_', '-' and '/' for nesting,
     // not only digits ("#1" is an issue number).
+    // A few inline HTML elements, as Obsidian shows them: "<u>text</u>". Only tags without attributes, closed on the
+    // same line; what's inside stays Markdown.
+    void htmlTags()
+    {
+        static const std::pair<std::u16string_view, std::uint32_t> known[] = {
+            {u"u", Underline},  {u"ins", Underline}, {u"sub", Subscript}, {u"sup", Superscript}, {u"kbd", Kbd},
+            {u"b", Bold},       {u"strong", Bold},   {u"i", Italic},      {u"em", Italic},       {u"s", Strike},
+            {u"del", Strike},   {u"strike", Strike}, {u"mark", Highlight}};
+        const auto lower = [](char16_t c) { return c >= u'A' && c <= u'Z' ? char16_t(c + 32) : c; };
+        // The tag named at `at` ("<name>" or "</name>"), its length, or 0.
+        const auto tagAt = [&](int at, std::u16string_view name, bool closing) {
+            int i = at;
+            if (i >= n || s[i] != u'<' || locked[i])
+                return 0;
+            ++i;
+            if (closing) {
+                if (i >= n || s[i] != u'/')
+                    return 0;
+                ++i;
+            }
+            for (const char16_t c : name) {
+                if (i >= n || lower(s[i]) != c || locked[i])
+                    return 0;
+                ++i;
+            }
+            return i < n && s[i] == u'>' && !locked[i] ? i + 1 - at : 0;
+        };
+        // Per tag: no closing tag from here on (so many unclosed ones don't each scan the rest of the line).
+        int noCloseFrom[std::size(known)];
+        std::fill(std::begin(noCloseFrom), std::end(noCloseFrom), n + 1);
+        for (int i = 0; i < n; ++i) {
+            if (s[i] != u'<' || locked[i])
+                continue;
+            for (size_t t = 0; t < std::size(known); ++t) {
+                const auto &[name, style] = known[t];
+                const int open = tagAt(i, name, false);
+                if (!open)
+                    continue;
+                int close = -1, closeLength = 0;
+                for (int j = i + open; j < n && j < noCloseFrom[t] && close < 0; ++j) {
+                    if ((closeLength = tagAt(j, name, true)))
+                        close = j;
+                }
+                if (close < 0)
+                    noCloseFrom[t] = i;
+                if (close < 0 || close == i + open)
+                    break; // not closed, or nothing inside
+                mark(i, i + open, Marker, true);
+                mark(i + open, close, style, false);
+                mark(close, close + closeLength, Marker, true);
+                break;
+            }
+        }
+    }
+
     void tags()
     {
         const auto tagChar = [](char16_t c) {
@@ -367,10 +424,10 @@ private:
     }
 
     // Marks a span whose contents are taken out of Markdown: delimiters are markers, the content gets `style`.
-    void claim(int open, int contentStart, int contentEnd, int close, std::uint16_t style)
+    void claim(int open, int contentStart, int contentEnd, int close, std::uint32_t style)
     {
         for (int k = open; k < close; ++k) {
-            r.styles[k] = std::uint16_t((k < contentStart || k >= contentEnd ? Marker : 0) | style);
+            r.styles[k] = std::uint32_t((k < contentStart || k >= contentEnd ? std::uint32_t(Marker) : 0u) | style);
             locked[k] = true;
         }
     }
@@ -508,7 +565,7 @@ private:
 
                     Delimiter &op = delims[openers[found]];
                     int use;
-                    std::uint16_t style;
+                    std::uint32_t style;
                     if (op.ch == u'~') {
                         use = 2;
                         style = Strike;

@@ -247,6 +247,7 @@ private:
     TableGeometry tableGeometry(const QTextBlock &header) const;
     std::vector<TextRun> cellRuns(const QString &text, bool header) const;
     void paintTable(QPainter &painter, const TableGeometry &table) const;
+    void paintIndentGuides(QPainter &painter, const QTextBlock &block, const QRectF &rect) const;
     bool focusTableCellAt(const QPoint &pos);
     bool moveToTableCell(bool backwards);
     bool tableEnter();

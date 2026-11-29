@@ -28,7 +28,8 @@ if(WIN32)
     set(CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL ON)
     set(CPACK_NSIS_MUI_FINISHPAGE_RUN "MDEditor.exe")
     set(CPACK_CREATE_DESKTOP_LINKS "MDEditor")
-    # Offer MDEditor in "Open with" for .md / .markdown files (without taking over the default app).
+    # Offer MDEditor in "Open with" for .md / .markdown files (without taking over the default app), and open
+    # mdeditor:// links.
     set(CPACK_NSIS_EXTRA_INSTALL_COMMANDS [[
   WriteRegStr HKLM "Software\Classes\MDEditor.Markdown" "" "Markdown document"
   WriteRegStr HKLM "Software\Classes\MDEditor.Markdown\DefaultIcon" "" "$INSTDIR\bin\MDEditor.exe,0"
@@ -36,6 +37,10 @@ if(WIN32)
   WriteRegStr HKLM "Software\Classes\.md\OpenWithProgids" "MDEditor.Markdown" ""
   WriteRegStr HKLM "Software\Classes\.markdown\OpenWithProgids" "MDEditor.Markdown" ""
   WriteRegStr HKLM "Software\Classes\Applications\MDEditor.exe\shell\open\command" "" '"$INSTDIR\bin\MDEditor.exe" "%1"'
+  WriteRegStr HKLM "Software\Classes\mdeditor" "" "URL:MDEditor link"
+  WriteRegStr HKLM "Software\Classes\mdeditor" "URL Protocol" ""
+  WriteRegStr HKLM "Software\Classes\mdeditor\DefaultIcon" "" "$INSTDIR\bin\MDEditor.exe,0"
+  WriteRegStr HKLM "Software\Classes\mdeditor\shell\open\command" "" '"$INSTDIR\bin\MDEditor.exe" "%1"'
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 ]])
     set(CPACK_NSIS_EXTRA_UNINSTALL_COMMANDS [[
@@ -43,6 +48,7 @@ if(WIN32)
   DeleteRegValue HKLM "Software\Classes\.md\OpenWithProgids" "MDEditor.Markdown"
   DeleteRegValue HKLM "Software\Classes\.markdown\OpenWithProgids" "MDEditor.Markdown"
   DeleteRegKey HKLM "Software\Classes\Applications\MDEditor.exe"
+  DeleteRegKey HKLM "Software\Classes\mdeditor"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 ]])
 elseif(UNIX AND NOT APPLE)

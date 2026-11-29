@@ -620,6 +620,26 @@
         <translation>Ten dysk nie ma kosza albo nie można go użyć.</translation>
     </message>
     <message>
+        <source>Cannot create the .trash folder.</source>
+        <translation>Nie można utworzyć folderu .trash.</translation>
+    </message>
+    <message>
+        <source>The file system refused to move it.</source>
+        <translation>System plików nie pozwolił tego przenieść.</translation>
+    </message>
+    <message>
+        <source>Deleting can&apos;t be undone.</source>
+        <translation>Usunięcia nie da się cofnąć.</translation>
+    </message>
+    <message>
+        <source>Deleted files go to the folder&apos;s .trash.</source>
+        <translation>Usunięte pliki trafiają do folderu .trash.</translation>
+    </message>
+    <message>
+        <source>Deleted files go to the trash.</source>
+        <translation>Usunięte pliki trafiają do kosza.</translation>
+    </message>
+    <message>
         <source>The file system refused to delete it.</source>
         <translation>System plików odmówił usunięcia.</translation>
     </message>
@@ -666,6 +686,10 @@
     <message>
         <source>File &amp;Name</source>
         <translation>&amp;Nazwa pliku</translation>
+    </message>
+    <message>
+        <source>&amp;App Link</source>
+        <translation>&amp;Link do aplikacji</translation>
     </message>
 </context>
 <context>
@@ -1633,6 +1657,14 @@
         <translation>Końce wierszy Unix (LF)</translation>
     </message>
     <message>
+        <source>%1 doesn&apos;t exist</source>
+        <translation>%1 nie istnieje</translation>
+    </message>
+    <message>
+        <source>Not a link MDEditor can open: %1</source>
+        <translation>MDEditor nie umie otworzyć tego linku: %1</translation>
+    </message>
+    <message>
         <source>%1 is not a text file: opened it in its default application</source>
         <translation>%1 nie jest plikiem tekstowym: otwarto go w domyślnej aplikacji</translation>
     </message>
@@ -2082,6 +2114,12 @@ Umieść tam notatki, aby używać ich jako szablonów, albo wybierz inny folder
             <numerusform>Zaktualizowano %n linków</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Merged, but %1 couldn&apos;t be deleted:
+%2</source>
+        <translation>Scalono, ale nie udało się usunąć %1:
+%2</translation>
+    </message>
     <message numerus="yes">
         <source>Move %n Item(s) To</source>
         <translation>
@@ -2096,14 +2134,6 @@ Umieść tam notatki, aby używać ich jako szablonów, albo wybierz inny folder
             <numerusform>Przeniesiono %n element do %1</numerusform>
             <numerusform>Przeniesiono %n elementy do %1</numerusform>
             <numerusform>Przeniesiono %n elementów do %1</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>Delete %n item(s)? They will be moved to the trash.</source>
-        <translation>
-            <numerusform>Usunąć %n element? Zostanie przeniesiony do kosza.</numerusform>
-            <numerusform>Usunąć %n elementy? Zostaną przeniesione do kosza.</numerusform>
-            <numerusform>Usunąć %n elementów? Zostaną przeniesione do kosza.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -2309,12 +2339,6 @@ Umieść tam notatki, aby używać ich jako szablonów, albo wybierz inny folder
         <translation>Dodać „%1” na końcu „%2”, przekierować tam jej linki i przenieść ją do kosza?</translation>
     </message>
     <message>
-        <source>Merged, but %1 couldn&apos;t be moved to the trash:
-%2</source>
-        <translation>Scalono, ale nie udało się przenieść %1 do kosza:
-%2</translation>
-    </message>
-    <message>
         <source>Merged into %1</source>
         <translation>Scalono z %1</translation>
     </message>
@@ -2327,22 +2351,12 @@ Umieść tam notatki, aby używać ich jako szablonów, albo wybierz inny folder
         <translation>Usuń</translation>
     </message>
     <message>
-        <source>Some items couldn&apos;t be moved to the trash:
-%1</source>
-        <translation>Nie udało się przenieść niektórych elementów do kosza:
-%1</translation>
-    </message>
-    <message>
         <source>Delete the folder “%1” and everything in it?</source>
         <translation>Usunąć folder „%1” z całą zawartością?</translation>
     </message>
     <message>
         <source>Delete “%1”?</source>
         <translation>Usunąć „%1”?</translation>
-    </message>
-    <message>
-        <source>It will be moved to the trash.</source>
-        <translation>Zostanie przeniesiony do kosza.</translation>
     </message>
     <message>
         <source>Unsaved changes in its open tabs will be lost.</source>
@@ -2399,6 +2413,20 @@ Usunąć trwale? Tego nie da się cofnąć.</translation>
     <message>
         <source>New Note</source>
         <translation>Nowa notatka</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %n item(s)?</source>
+        <translation>
+            <numerusform>Usunąć %n element?</numerusform>
+            <numerusform>Usunąć %n elementy?</numerusform>
+            <numerusform>Usunąć %n elementów?</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Some items couldn&apos;t be deleted:
+%1</source>
+        <translation>Niektórych elementów nie udało się usunąć:
+%1</translation>
     </message>
     <message>
         <source>Name:</source>
@@ -3430,6 +3458,26 @@ Usunąć trwale? Tego nie da się cofnąć.</translation>
         <translation>Gdy notatka lub folder w otwartym folderze zmieni nazwę albo zostanie przeniesiony, wskazujące na nie [[linki]] i linki Markdown, a także względne linki notatek w środku, mogą zostać odpowiednio zmienione.</translation>
     </message>
     <message>
+        <source>Deleted files</source>
+        <translation>Usunięte pliki</translation>
+    </message>
+    <message>
+        <source>Move to the system trash</source>
+        <translation>Przenoś do kosza systemowego</translation>
+    </message>
+    <message>
+        <source>Move to the folder&apos;s .trash</source>
+        <translation>Przenoś do folderu .trash</translation>
+    </message>
+    <message>
+        <source>Delete permanently</source>
+        <translation>Usuwaj trwale</translation>
+    </message>
+    <message>
+        <source>Ask before deleting</source>
+        <translation>Pytaj przed usunięciem</translation>
+    </message>
+    <message>
         <source>Excluded files</source>
         <translation>Wykluczone pliki</translation>
     </message>
@@ -3664,6 +3712,10 @@ szkice/stare
     <message>
         <source>Show line numbers</source>
         <translation>Pokazuj numery wierszy</translation>
+    </message>
+    <message>
+        <source>Show indentation guides in lists</source>
+        <translation>Pokazuj linie wcięć w listach</translation>
     </message>
     <message>
         <source>Close brackets and quotes as they are typed</source>

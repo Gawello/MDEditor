@@ -434,7 +434,7 @@ void LivePreviewHighlighter::highlightBlock(const QString &text)
 
         // Spelling: prose only, not code, links, math, comments or hidden markers.
         const md::InlineResult parsed = md::parseInline(toView(text).substr(b.contentStart));
-        constexpr std::uint16_t notProse = md::Marker | md::Code | md::Link | md::LinkUrl | md::Math | md::Entity
+        constexpr std::uint32_t notProse = md::Marker | md::Code | md::Link | md::LinkUrl | md::Math | md::Entity
             | md::Comment;
         const int contentStart = b.contentStart;
         underlineMisspelled(
@@ -646,7 +646,7 @@ void LivePreviewHighlighter::applyInline(const QString &text, int offset, const 
 
     int i = 0;
     while (i < n) {
-        const std::uint16_t style = parsed.styles[i];
+        const std::uint32_t style = parsed.styles[i];
         int j = i + 1;
         while (j < n && parsed.styles[j] == style && color[size_t(j)] == color[size_t(i)]
                && colorMark[size_t(j)] == colorMark[size_t(i)])
@@ -660,6 +660,16 @@ void LivePreviewHighlighter::applyInline(const QString &text, int offset, const 
                 format.setFontItalic(true);
             if (style & md::Strike)
                 format.setFontStrikeOut(true);
+            if (style & md::Underline)
+                format.setFontUnderline(true);
+            if (style & md::Subscript)
+                format.setVerticalAlignment(QTextCharFormat::AlignSubScript);
+            if (style & md::Superscript)
+                format.setVerticalAlignment(QTextCharFormat::AlignSuperScript);
+            if (style & md::Kbd) { // a key: monospace on a frame-like background
+                format.setFontFamilies(m_theme->monoFamilies);
+                format.setBackground(EditorTheme::mix(m_theme->codeBackground, m_theme->text, 0.08));
+            }
             if (style & md::Highlight) {
                 if (color[size_t(i)] >= 0) {
                     QColor tint = highlightColors()[size_t(color[size_t(i)])].second;

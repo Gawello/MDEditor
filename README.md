@@ -8,8 +8,9 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
 
 ## Features
 
-- Live preview: headings, **bold**, *italic*, ~~strikethrough~~, ==highlight==, `inline code`, fenced code blocks,
-  quotes, bullet/ordered lists, task lists with clickable checkboxes (and custom statuses: `[/]` half done, `[-]`
+- Live preview: headings, **bold**, *italic*, ~~strikethrough~~, ==highlight==, `inline code`, simple inline HTML
+  (`<sub>`, `<sup>`, `<u>`, `<kbd>`, `<mark>`), fenced code blocks,
+  quotes, bullet/ordered lists (with indentation guides), task lists with clickable checkboxes (and custom statuses: `[/]` half done, `[-]`
   cancelled, `[>]` forwarded, `[!]`, `[?]`…), horizontal rules
 - Any text file: Markdown files open with the live preview, other text files (code, config, logs, `.txt`) as
   plain text in a monospace font. View → Live Preview (Ctrl+E) switches notes to source mode (every marker shown, colors kept) and other files to Markdown, per tab, View → Word Wrap (Alt+Z) too.
@@ -95,6 +96,8 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   subfolder, next to the note, or a folder in the open folder); File → Open Recent lists recent folders too
 - New links (dropped files, pasted images, `[[` suggestions) as Obsidian makes them: `[[wiki]]` or Markdown links, by the
   shortest path, a relative one or one from the open folder (Settings → Notes)
+- Deleted files go to the system trash, the folder's `.trash` or away for good (Settings → Notes), with or without
+  asking first; names starting with a dot (`.trash`, `.obsidian`) aren't shown in the folder panel
 - Excluded files (Settings → Notes): folders and patterns left out of search, the graph, suggestions and backlinks
 - Settings → Hotkeys: every menu command's shortcut can be changed or removed (search by name or key, conflicts
   pointed out, Reset for the default)
@@ -175,6 +178,9 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
 - Files are saved exactly as typed: UTF-8 BOM and CRLF line endings are preserved, writes are atomic
 - Settings (Ctrl+,): language, theme, editor font and size, line length, indentation, pasted images folder,
   formatting and plugins
+- `mdeditor://` links open notes from other apps, like Obsidian's: `mdeditor://open?path=/abs/note.md`
+  (or `file=` from the open folder, `#Heading` allowed), `mdeditor://new?name=Inbox&content=…&append=true`,
+  `mdeditor://search?query=…`; Copy Path → App Link copies one for a file. The installers register the scheme
 - English and Polish interface (Settings → Appearance → Language; the system's language by default)
 - Fonts for the text, the interface and code (Settings → Appearance), each the system's unless chosen
 - Themes for the whole app: System, Light, Dark, Obsidian, Solarized Light/Dark, Nord, Dracula, plus your own
