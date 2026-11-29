@@ -30,6 +30,8 @@ public:
     static constexpr auto slashCommandsKey = "editor/slashCommands";
     static constexpr auto lineNumbersKey = "editor/lineNumbers";
     static constexpr auto indentGuidesKey = "editor/indentGuides"; // lines under nested list items
+    // Obsidian's "Properties in document": "visible" (in a box), "hidden", "source" (plain YAML).
+    static constexpr auto propertiesInDocumentKey = "editor/propertiesInDocument";
     static constexpr auto remoteImagesKey = "editor/remoteImages"; // fetch ![](https://…) images
     static constexpr auto inlineTitleKey = "editor/inlineTitle";
     // Comma-separated dictionary codes ("pl_PL,en_US"); empty: no spell checking; absent: the default.
@@ -84,6 +86,7 @@ public:
     bool slashCommands() const { return value(slashCommandsKey, true).toBool(); }
     bool lineNumbers() const { return value(lineNumbersKey, false).toBool(); }
     bool indentGuides() const { return value(indentGuidesKey, true).toBool(); }
+    QString propertiesInDocument() const { return value(propertiesInDocumentKey, QStringLiteral("visible")).toString(); }
     bool remoteImages() const { return value(remoteImagesKey, true).toBool(); }
     bool inlineTitle() const { return value(inlineTitleKey, true).toBool(); }
     QString dailyFolder() const { return value(dailyFolderKey).toString(); }

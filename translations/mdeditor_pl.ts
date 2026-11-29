@@ -1553,6 +1553,10 @@
         <translation>&amp;Wstecz</translation>
     </message>
     <message>
+        <source>Reset &amp;Zoom</source>
+        <translation>Przywróć rozmiar t&amp;ekstu</translation>
+    </message>
+    <message>
         <source>Full Screen</source>
         <translation>Pełny ekran</translation>
     </message>
@@ -3716,6 +3720,22 @@ szkice/stare
     <message>
         <source>Show indentation guides in lists</source>
         <translation>Pokazuj linie wcięć w listach</translation>
+    </message>
+    <message>
+        <source>Visible</source>
+        <translation>Widoczne</translation>
+    </message>
+    <message>
+        <source>Hidden</source>
+        <translation>Ukryte</translation>
+    </message>
+    <message>
+        <source>Source</source>
+        <translation>Jako źródło</translation>
+    </message>
+    <message>
+        <source>Properties in notes</source>
+        <translation>Właściwości w notatkach</translation>
     </message>
     <message>
         <source>Close brackets and quotes as they are typed</source>

@@ -143,30 +143,82 @@ TEST_CASE(status_bar_shows_the_editing_mode)
 
 #include "app/AppSettings.h"
 
+#include <QCoreApplication>
 #include <QImage>
 #include <QSettings>
 
 TEST_CASE(indentation_guides_under_nested_items)
 {
     MarkdownEditor editor;
+    editor.setAttribute(Qt::WA_DontShowOnScreen);
     editor.resize(500, 300);
+    editor.show();
     editor.setMarkdown(QStringLiteral("- one\n    - two\n        - three\n\nend"));
     editor.setTextCursor(QTextCursor(editor.document()->lastBlock()));
-    // A column left of "three" at the first item's marker: drawn on, or not.
-    const auto column = [&](bool on) {
+    const auto image = [&](bool on) {
         AppSettings::instance().setValue(QLatin1String(AppSettings::indentGuidesKey), on);
-        const QImage image = editor.viewport()->grab().toImage();
-        const QTextBlock three = editor.document()->findBlockByNumber(2);
-        const QRect line = editor.cursorRect(QTextCursor(three));
-        QTextCursor marker(editor.document()->findBlockByNumber(0));
-        const int x = editor.cursorRect(marker).left();
-        int painted = 0;
-        for (int dx = -2; dx <= 12; ++dx) {
-            const QColor c = image.pixelColor(x + dx, line.center().y());
-            painted += c != image.pixelColor(image.width() - 2, line.center().y());
-        }
-        return painted;
+        return editor.viewport()->grab().toImage();
     };
-    CHECK(column(true) > column(false));
+    const QImage with = image(true);
+    const QImage without = image(false);
+    CHECK(with.size() == without.size() && with != without);
+    // Only the nested lines get them: a flat list looks the same either way.
+    editor.setMarkdown(QStringLiteral("- one\n- two\n\nend"));
+    editor.setTextCursor(QTextCursor(editor.document()->lastBlock()));
+    CHECK(image(true) == image(false));
     QSettings().remove(QLatin1String(AppSettings::indentGuidesKey));
+}
+
+TEST_CASE(properties_hidden_or_shown_in_notes)
+{
+    MarkdownEditor editor;
+    editor.resize(500, 400);
+    editor.setMarkdown(QStringLiteral("---\ntags: [a]\nstatus: draft\n---\n# Title\n\ntext\n"));
+    const auto visible = [&](int block) { return editor.document()->findBlockByNumber(block).isVisible(); };
+    QCoreApplication::processEvents();
+    CHECK(visible(0) && visible(2));
+    AppSettings::instance().setValue(QLatin1String(AppSettings::propertiesInDocumentKey), QStringLiteral("hidden"));
+    CHECK(!visible(0) && !visible(1) && !visible(3) && visible(4));
+    CHECK(editor.textCursor().blockNumber() == 4); // out of the hidden lines
+    editor.moveCursor(QTextCursor::Start);
+    CHECK(editor.textCursor().blockNumber() == 4);
+    editor.moveCursor(QTextCursor::End);
+    editor.moveCursor(QTextCursor::Start, QTextCursor::KeepAnchor);
+    CHECK(editor.textCursor().hasSelection() && editor.textCursor().blockNumber() == 4);
+    CHECK(editor.markdown().startsWith(QStringLiteral("---\ntags"))); // the text itself is untouched
+    editor.setSourceMode(true); // source mode shows everything
+    QCoreApplication::processEvents();
+    CHECK(visible(0));
+    editor.setSourceMode(false);
+    AppSettings::instance().setValue(QLatin1String(AppSettings::propertiesInDocumentKey), QStringLiteral("source"));
+    CHECK(visible(0) && visible(3));
+    editor.grab();
+    QSettings().remove(QLatin1String(AppSettings::propertiesInDocumentKey));
+    CHECK(!editor.document()->isModified());
+}
+
+#include <QWheelEvent>
+
+TEST_CASE(ctrl_wheel_zooms_the_text)
+{
+    MarkdownEditor editor;
+    editor.resize(400, 300);
+    editor.setMarkdown(QStringLiteral("text\n"));
+    const qreal size = editor.font().pointSizeF();
+    const auto wheel = [&](int delta, Qt::KeyboardModifiers modifiers) {
+        QWheelEvent event(QPointF(50, 50), editor.mapToGlobal(QPointF(50, 50)), QPoint(), QPoint(0, delta), Qt::NoButton,
+                          modifiers, Qt::NoScrollPhase, false);
+        QApplication::sendEvent(editor.viewport(), &event);
+    };
+    wheel(120, Qt::ControlModifier);
+    CHECK(editor.font().pointSizeF() > size);
+    wheel(60, Qt::ControlModifier); // half a notch: nothing yet
+    const qreal bigger = editor.font().pointSizeF();
+    CHECK(editor.font().pointSizeF() == bigger);
+    wheel(-180, Qt::ControlModifier);
+    CHECK(editor.font().pointSizeF() < bigger);
+    editor.resetZoom();
+    CHECK(editor.font().pointSizeF() == size);
+    wheel(-120, Qt::NoModifier); // plain wheel scrolls
+    CHECK(editor.font().pointSizeF() == size);
 }

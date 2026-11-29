@@ -797,6 +797,14 @@ void MainWindow::createMenus()
         else
             currentEditor()->zoomOut(1);
     });
+    view->addAction(tr("Reset &Zoom"), QKeySequence(Qt::CTRL | Qt::Key_0), this, [this] {
+        if (PdfViewer *pdf = currentTab()->pdfViewer())
+            pdf->resetZoom();
+        else if (CanvasView *canvas = currentTab()->canvasView(); canvas && canvas->isVisible())
+            canvas->zoomToFit();
+        else
+            currentEditor()->resetZoom(); // the size from Settings
+    });
     view->addSeparator();
     QAction *fullScreen = view->addAction(tr("Full Screen"), QKeySequence::FullScreen, this, [this] {
         if (isFullScreen())

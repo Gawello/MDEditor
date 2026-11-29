@@ -612,6 +612,16 @@ QWidget *SettingsDialog::createEditorPage()
     form->addRow(QString(), toggle(tr("Show line numbers"), AppSettings::lineNumbersKey, AppSettings::instance().lineNumbers()));
     form->addRow(QString(), toggle(tr("Show indentation guides in lists"), AppSettings::indentGuidesKey,
                                    AppSettings::instance().indentGuides()));
+    auto *properties = new QComboBox(page);
+    properties->setObjectName(QStringLiteral("propertiesInDocument"));
+    properties->addItem(tr("Visible"), QStringLiteral("visible"));
+    properties->addItem(tr("Hidden"), QStringLiteral("hidden"));
+    properties->addItem(tr("Source"), QStringLiteral("source"));
+    properties->setCurrentIndex(std::max(0, properties->findData(AppSettings::instance().propertiesInDocument())));
+    connect(properties, &QComboBox::currentIndexChanged, this, [properties] {
+        AppSettings::instance().setValue(QString::fromLatin1(AppSettings::propertiesInDocumentKey), properties->currentData());
+    });
+    form->addRow(tr("Properties in notes"), properties);
     form->addRow(QString(), toggle(tr("Close brackets and quotes as they are typed"), AppSettings::autoPairBracketsKey,
                                    AppSettings::instance().autoPairBrackets()));
     form->addRow(QString(), toggle(tr("Close `code` and wrap a selection in **, ==, ~, $ as they are typed"),

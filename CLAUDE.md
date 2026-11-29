@@ -332,6 +332,8 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
   active as a whole like tables), callouts are `Quote` lines with `calloutStart/End/Fold`.
 - Callout boxes and the frontmatter background are painted under the text (`paintBoxes`); the first line shows
   the title or the capitalized type (`QFont::Capitalize`), the text itself never changes.
+- Properties in notes (`editor/propertiesInDocument`): "hidden" hides the front matter blocks in `applyFolds` and
+  `moveOutOfHiddenProperties` keeps the cursor out of them; "source" drops the box behind them.
 - Folding is per view: `BlockData::folded` survives re-highlighting (the highlighter resets everything else), a
   callout's "-" is applied once (`foldSeen`). `applyFolds` (after every change, 0 ms timer) hides with
   `QTextBlock::setVisible` + `setLineCount(0)` + `markContentsDirty`; the cursor landing in hidden text unfolds it.

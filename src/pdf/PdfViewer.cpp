@@ -447,6 +447,11 @@ void PdfViewer::zoomIn()
 #endif
 }
 
+void PdfViewer::resetZoom()
+{
+    fitWidth();
+}
+
 void PdfViewer::zoomOut()
 {
 #ifdef MDEDITOR_HAS_PDF

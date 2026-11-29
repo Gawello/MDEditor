@@ -28,6 +28,7 @@ public:
 
     void zoomIn();
     void zoomOut();
+    void resetZoom(); // fit the width, as when opened
     void fitWidth();
     void fitPage();
     qreal zoomFactor() const;

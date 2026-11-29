@@ -194,6 +194,10 @@ MarkdownEditor::MarkdownEditor(QWidget *parent)
     // The cursor can't stay in hidden text (search, undo, Ctrl+End): unfold around it.
     connect(this, &QPlainTextEdit::cursorPositionChanged, this, [this] {
         const QTextBlock block = textCursor().block();
+        if (!block.isVisible() && md::isFrontmatterType(blockType(block))) {
+            moveOutOfHiddenProperties();
+            return;
+        }
         // The visible line above a hidden run is the fold hiding it; nested folds take another round.
         for (int round = 0; !block.isVisible() && round < 64; ++round) {
             QTextBlock header = block.previous();
@@ -222,6 +226,10 @@ MarkdownEditor::MarkdownEditor(QWidget *parent)
             updateLineNumbers();
         else if (key == QLatin1String(AppSettings::indentGuidesKey))
             viewport()->update();
+        else if (key == QLatin1String(AppSettings::propertiesInDocumentKey)) {
+            applyFolds();
+            viewport()->update();
+        }
     });
     updateLineNumbers();
 }
@@ -633,6 +641,27 @@ void MarkdownEditor::toggleWrap(const QString &marker)
 
     cursor.endEditBlock();
     setTextCursor(cursor);
+}
+
+// Ctrl+wheel changes the text size, as in Obsidian (QPlainTextEdit only does it when read-only).
+void MarkdownEditor::wheelEvent(QWheelEvent *event)
+{
+    if (!(event->modifiers() & Qt::ControlModifier)) {
+        m_zoomWheel = 0;
+        QPlainTextEdit::wheelEvent(event);
+        return;
+    }
+    m_zoomWheel += event->angleDelta().y();
+    while (std::abs(m_zoomWheel) >= 120) { // one step per notch; touchpads send smaller deltas
+        if (m_zoomWheel > 0) {
+            zoomIn(1);
+            m_zoomWheel -= 120;
+        } else {
+            zoomOut(1);
+            m_zoomWheel += 120;
+        }
+    }
+    event->accept();
 }
 
 bool MarkdownEditor::event(QEvent *event)
@@ -1281,6 +1310,7 @@ void MarkdownEditor::paintEvent(QPaintEvent *event)
 
     // Backgrounds go below the text.
     {
+        const bool propertiesBoxed = AppSettings::instance().propertiesInDocument() != u"source";
         QPainter painter(viewport());
         for (QTextBlock block = firstVisibleBlock(); block.isValid(); block = block.next()) {
             const QRectF r = blockBoundingGeometry(block).translated(offset);
@@ -1288,7 +1318,7 @@ void MarkdownEditor::paintEvent(QPaintEvent *event)
                 break;
             const auto *data = static_cast<BlockData *>(block.userData());
             if (data && block.isVisible() && !data->diagramShown && !data->inDiagram
-                && (isCode(data->info.type) || md::isFrontmatterType(data->info.type))) {
+                && (isCode(data->info.type) || (md::isFrontmatterType(data->info.type) && propertiesBoxed))) {
                 painter.fillRect(QRectF(offset.x() + margin - 6, r.top(), viewport()->width() - 2 * margin + 12,
                                         r.height()),
                                  m_theme.codeBackground);
@@ -3661,6 +3691,11 @@ void MarkdownEditor::applyFolds()
         anyFolded = anyFolded || (data && data->folded);
     }
     std::vector<char> hidden(blocks.size(), 0);
+    // Settings → Editor: properties hidden (File Properties in the sidebar edits them).
+    if (m_markdown && !m_source && AppSettings::instance().propertiesInDocument() == u"hidden") {
+        for (size_t i = 0; i < blocks.size() && md::isFrontmatterType(infos[i].type); ++i)
+            hidden[i] = 1;
+    }
     if (m_markdown && anyFolded) {
         for (size_t i = 0; i < blocks.size(); ++i) {
             const auto *data = static_cast<const BlockData *>(blocks[i].userData());
@@ -3684,6 +3719,21 @@ void MarkdownEditor::applyFolds()
     }
     if (changed)
         viewport()->update(); // the layout updates the scroll range itself
+    if (!textCursor().block().isVisible() && md::isFrontmatterType(blockType(textCursor().block())))
+        moveOutOfHiddenProperties();
+}
+
+// The cursor in hidden properties (a note opens at its start): to the first line after them.
+void MarkdownEditor::moveOutOfHiddenProperties()
+{
+    QTextBlock block = textCursor().block();
+    while (block.isValid() && !block.isVisible())
+        block = block.next();
+    if (!block.isValid()) // nothing but properties
+        return;
+    QTextCursor cursor = textCursor(); // a selection (Ctrl+Shift+Home) keeps its other end
+    cursor.setPosition(block.position(), cursor.hasSelection() ? QTextCursor::KeepAnchor : QTextCursor::MoveAnchor);
+    setTextCursor(cursor);
 }
 
 // The fold marker left of a foldable line's text.

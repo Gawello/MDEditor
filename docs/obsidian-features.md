@@ -112,7 +112,7 @@ any text file can be edited, not just Markdown.
 | Property name and value autocomplete | ✅ | In the YAML front matter; `[[` in values suggests notes | | |
 | Properties view (all properties in the folder, counts) | ✅ | Keys and values, a click searches | | |
 | `tags`, `aliases`, `cssclasses` special properties | ✅ | `tags` counted and edited as tags, `aliases` used by links and the quick switcher; `cssclasses` has no meaning here | | |
-| Show properties: visible / hidden / source | ❌ | | P3 | S |
+| Show properties: visible / hidden / source | ✅ | Settings → Editor → Properties in notes (hidden: File Properties edits them) | | |
 
 ## 5. Navigation and search
 
@@ -204,7 +204,7 @@ any text file can be edited, not just Markdown.
 | Light / dark / system, themes | ✅ | 8 built-in, JSON themes | | |
 | Accent color | 🟡 | Per theme, not a separate setting | P3 | S |
 | Interface font, text font, monospace font | ✅ | Settings → Appearance | | |
-| Font size, quick size change (Ctrl+wheel), zoom level | 🟡 | Font size and Zoom In/Out | P3 | S |
+| Font size, quick size change (Ctrl+wheel), zoom level | ✅ | Font size in Settings; Zoom In/Out, Ctrl+wheel, View → Reset Zoom (Ctrl+0) | | |
 | Readable line length | ✅ | | | |
 | Community theme browser | ❌ | | P3 | M |
 | CSS snippets | ➖ | Qt widgets, not HTML; themes are JSON | | |

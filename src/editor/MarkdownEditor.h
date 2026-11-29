@@ -33,6 +33,8 @@ class MarkdownEditor : public QPlainTextEdit {
     Q_OBJECT
 
 public:
+    // Back to the font size from Settings after Zoom In/Out or Ctrl+wheel.
+    void resetZoom() { applyFontSettings(); }
     explicit MarkdownEditor(QWidget *parent = nullptr);
 
     // Markdown files get the live preview; any other text file is edited as plain text.
@@ -185,6 +187,7 @@ signals:
 
 protected:
     bool event(QEvent *event) override;
+    void wheelEvent(QWheelEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
     void focusOutEvent(QFocusEvent *event) override;
     bool autoPair(QKeyEvent *event); // brackets, quotes, Markdown markers; true if it handled the key
@@ -248,6 +251,8 @@ private:
     std::vector<TextRun> cellRuns(const QString &text, bool header) const;
     void paintTable(QPainter &painter, const TableGeometry &table) const;
     void paintIndentGuides(QPainter &painter, const QTextBlock &block, const QRectF &rect) const;
+    void moveOutOfHiddenProperties();
+    int m_zoomWheel = 0; // Ctrl+wheel: eighths of a degree not yet turned into a zoom step
     bool focusTableCellAt(const QPoint &pos);
     bool moveToTableCell(bool backwards);
     bool tableEnter();

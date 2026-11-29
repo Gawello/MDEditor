@@ -143,7 +143,8 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   `section:(…)`, `block:(…)`, `task:`, `task-todo:`, `task-done:`, `match-case:`, `[property]`, `[property:value]`;
   ⋯ sorts results by name or time, collapses them, or copies them as a list of links);
   File Properties edits the note's front matter as typed fields (text, list, number, checkbox, date, date & time,
-  tags; Ctrl+; adds one, the type menu changes the type for every note); All Properties lists the front matter keys
+  tags; Ctrl+; adds one, the type menu changes the type for every note; the YAML in the note itself can be shown,
+  hidden or left plain in Settings → Editor); All Properties lists the front matter keys
   and values in use, a click searching for them; Tags with their note counts, nested `#tags/like/this` included
 - `#tags` shown as pills, YAML frontmatter shown as properties, `> [!note]` callouts as colored boxes (`[!tip]-`
   starts folded), footnotes `[^1]` as superscripts with the text on hover (Ctrl+click jumps to it)
@@ -182,7 +183,8 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   (or `file=` from the open folder, `#Heading` allowed), `mdeditor://new?name=Inbox&content=…&append=true`,
   `mdeditor://search?query=…`; Copy Path → App Link copies one for a file. The installers register the scheme
 - English and Polish interface (Settings → Appearance → Language; the system's language by default)
-- Fonts for the text, the interface and code (Settings → Appearance), each the system's unless chosen
+- Fonts for the text, the interface and code (Settings → Appearance), each the system's unless chosen; Ctrl+wheel or
+  View → Zoom In/Out changes the text size, Reset Zoom (Ctrl+0) brings it back
 - Themes for the whole app: System, Light, Dark, Obsidian, Solarized Light/Dark, Nord, Dracula, plus your own
   JSON themes ([docs/themes.md](docs/themes.md))
 - Warns before overwriting a file changed elsewhere, and keeps working on slow [network drives](docs/network-drives.md)
