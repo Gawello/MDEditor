@@ -96,6 +96,60 @@ void GraphView::assignGroups()
     }
 }
 
+void GraphView::animate(const QStringList &order, int milliseconds)
+{
+    if (m_nodes.empty())
+        return;
+    // Turns: notes by `order`; the rest right after the first neighbor that has a turn.
+    const int none = int(m_nodes.size()) + 1;
+    m_appears.assign(m_nodes.size(), none);
+    QHash<QString, int> rank;
+    for (int i = 0; i < order.size(); ++i)
+        rank.insert(QDir::cleanPath(order[i]), i);
+    std::vector<int> notes;
+    for (int i = 0; i < int(m_nodes.size()); ++i) {
+        if (m_nodes[size_t(i)].kind == Kind::Note)
+            notes.push_back(i);
+    }
+    std::stable_sort(notes.begin(), notes.end(), [&](int a, int b) {
+        return rank.value(m_nodes[size_t(a)].path, int(order.size())) < rank.value(m_nodes[size_t(b)].path, int(order.size()));
+    });
+    for (size_t turn = 0; turn < notes.size(); ++turn)
+        m_appears[size_t(notes[turn])] = int(turn);
+    for (int i = 0; i < int(m_nodes.size()); ++i) {
+        if (m_nodes[size_t(i)].kind == Kind::Note)
+            continue;
+        for (const int neighbor : m_neighbors[size_t(i)])
+            m_appears[size_t(i)] = std::min(m_appears[size_t(i)], m_appears[size_t(neighbor)]);
+        if (m_appears[size_t(i)] == none)
+            m_appears[size_t(i)] = 0;
+    }
+    m_revealed = 0;
+    if (!m_animation) {
+        m_animation = new QTimer(this);
+        connect(m_animation, &QTimer::timeout, this, [this] {
+            ++m_revealed;
+            if (m_revealed > int(m_nodes.size())) {
+                m_animation->stop();
+                m_revealed = -1;
+            }
+            update();
+        });
+    }
+    m_animation->start(std::max(16, milliseconds / std::max(1, int(notes.size()))));
+    reheat();
+    update();
+}
+
+bool GraphView::isShown(const QString &name) const
+{
+    for (size_t i = 0; i < m_nodes.size(); ++i) {
+        if (m_nodes[i].name == name)
+            return m_revealed < 0 || i >= m_appears.size() || m_appears[i] <= m_revealed;
+    }
+    return false;
+}
+
 int GraphView::groupOf(const QString &name) const
 {
     for (const Node &node : m_nodes) {
@@ -285,6 +339,9 @@ void GraphView::rebuild()
     }
     m_nodes = std::move(nodes);
     assignGroups();
+    if (m_animation)
+        m_animation->stop();
+    m_revealed = -1;
     m_edges = std::move(edges);
     m_hover = -1;
     m_dragged = -1;
@@ -404,7 +461,10 @@ void GraphView::paintEvent(QPaintEvent *)
         return std::find(n.begin(), n.end(), i) != n.end();
     };
 
+    const auto shown = [this](int i) { return m_revealed < 0 || size_t(i) >= m_appears.size() || m_appears[size_t(i)] <= m_revealed; };
     for (const auto &[a, b] : m_edges) {
+        if (!shown(a) || !shown(b))
+            continue;
         const bool lit = m_hover >= 0 && (a == m_hover || b == m_hover);
         QColor color = lit ? accent : line;
         if (m_hover >= 0 && !lit)
@@ -434,6 +494,8 @@ void GraphView::paintEvent(QPaintEvent *)
     const QFontMetricsF metrics(font);
     for (int i = 0; i < int(m_nodes.size()); ++i) {
         const Node &node = m_nodes[size_t(i)];
+        if (!shown(i))
+            continue;
         const QPointF center = toScreen(node.position);
         const bool current = node.path == m_current;
         QColor fill = current || i == m_hover ? accent : dot;

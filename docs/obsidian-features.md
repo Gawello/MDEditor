@@ -27,7 +27,7 @@ any text file can be edited, not just Markdown.
 | Tables with rich editing | ✅ | Row/column menus, sort, alignment, Prettify | | |
 | Code blocks with syntax colors | ✅ | ~22 languages | | |
 | Math (`$…$`, `$$…$$`, MathJax) | 🟡 | MicroTeX covers most LaTeX; no MathJax extensions | P3 | M |
-| Mermaid diagrams | 🟡 | Native renderer: flowchart, sequence, state, class, ER, Gantt, mind map, timeline, user journey, quadrant, XY chart, git graph, pie (also in PDF/HTML export). Missing: sankey, block, C4, architecture and the rest; click handlers | P2 | L |
+| Mermaid diagrams | 🟡 | Native renderer: flowchart, sequence, state, class, ER, Gantt, mind map, timeline, user journey, quadrant, XY chart, git graph, sankey, pie (also in PDF/HTML export). Missing: block, C4, architecture, requirement, kanban and the rest; click handlers | P2 | L |
 | Callouts (`> [!type]`, foldable `+`/`-`) | ✅ | Missing: icons, nested callouts, custom types | P2 | S |
 | Comments `%%…%%` | ✅ | | | |
 | Footnotes `[^1]` | ✅ | Superscript, hover text, Ctrl+click to definition | | |
@@ -41,7 +41,7 @@ any text file can be edited, not just Markdown.
 | Embedded blocks `![[Note#^id]]` | ✅ | | | |
 | Embedded PDF, audio, video | 🟡 | `![[doc.pdf#page=N]]` shows the page (Qt Pdf); audio/video would need QtMultimedia | P3 | M |
 | Embedded search results (` ```query `) | ✅ | Drawn in place: matching files with their lines, kept up to date | | |
-| Strict line breaks option | ❌ | Rendering-only option | P3 | S |
+| Strict line breaks option | ✅ | Off by default, as in Obsidian: line breaks inside paragraphs show in the reading view, exports, embeds and previews | | |
 | Right-to-left text | ❌ | | P3 | S |
 
 ## 2. Editing
@@ -98,7 +98,7 @@ any text file can be edited, not just Markdown.
 | Graph view | ✅ | Force layout, drag, zoom, open by click | | |
 | Local graph with depth | ✅ | 1–5 | | |
 | Graph filters (tags, attachments, orphans, existing files), groups with colors, forces settings, arrows | 🟡 | All but text fade and node size | P3 | S |
-| Graph timelapse animation | ❌ | | P3 | S |
+| Graph timelapse animation | ✅ | Animate: notes appear in the order they were created | | |
 | Tags `#tag`, nested `#a/b` | ✅ | Pills in the text, Tags pane with counts | | |
 | Tag autocomplete | ✅ | Most used first | | |
 | Rename a tag everywhere | ✅ | Tags pane right-click → Rename Tag…: inline, nested and front matter tags | | |
@@ -129,7 +129,7 @@ any text file can be edited, not just Markdown.
 | Bookmarks: files and folders | ✅ | | | |
 | Bookmarks: searches, headings, graphs, groups | 🟡 | Headings (outline right-click, Go menu), searches (☆ in the search panel, Go menu) and groups (right-click: New Group, Move to Group; a click folds); no graphs | P3 | S |
 | Outline (table of contents, auto-scroll to the current section) | ✅ | | | |
-| Outline: filter, collapse all, drag a heading to move its section | 🟡 | Filter and collapse all; no dragging | P3 | M |
+| Outline: filter, collapse all, drag a heading to move its section | ✅ | Dragging moves the section (one undo step), keeping blank lines between sections | | |
 | Tags pane: sort by name / frequency, nested or flat, filter | ✅ | By name or count, nested or flat (right-click), a filter field | | |
 | Footnotes pane, file properties pane, all properties pane | ✅ | View → Footnotes, File Properties, All Properties | | |
 | Random note | ✅ | Go → Open Random Note | | |
@@ -202,7 +202,7 @@ any text file can be edited, not just Markdown.
 | Obsidian | MDEditor | Notes | Prio | Effort |
 |---|---|---|---|---|
 | Light / dark / system, themes | ✅ | 8 built-in, JSON themes | | |
-| Accent color | 🟡 | Per theme, not a separate setting | P3 | S |
+| Accent color | ✅ | Settings → Appearance (over any theme, the system one included) | | |
 | Interface font, text font, monospace font | ✅ | Settings → Appearance | | |
 | Font size, quick size change (Ctrl+wheel), zoom level | ✅ | Font size in Settings; Zoom In/Out, Ctrl+wheel, View → Reset Zoom (Ctrl+0) | | |
 | Readable line length | ✅ | | | |

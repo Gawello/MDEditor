@@ -3035,8 +3035,36 @@ void MainWindow::showGraph()
         auto *local = new QCheckBox(tr("Current note and its links only"), m_graphWindow);
         auto *hint = new QLabel(tr("Drag to move · wheel to zoom · click a note to open it"), m_graphWindow);
         hint->setForegroundRole(QPalette::PlaceholderText);
+        // Obsidian's timelapse: notes appear in the order they were created (times read in the background).
+        auto *animate = new QPushButton(tr("Animate"), m_graphWindow);
+        connect(animate, &QPushButton::clicked, m_graph, [this, animate] {
+            QStringList paths;
+            for (const auto &note : m_index->notes())
+                paths << note->path;
+            animate->setEnabled(false);
+            auto *watcher = new QFutureWatcher<QStringList>(this);
+            connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, animate] {
+                watcher->deleteLater();
+                animate->setEnabled(true);
+                if (m_graph)
+                    m_graph->animate(watcher->result());
+            });
+            watcher->setFuture(runInBackground([paths] {
+                std::vector<std::pair<QDateTime, QString>> dated;
+                for (const QString &path : paths) {
+                    const QFileInfo info(path);
+                    dated.emplace_back(info.birthTime().isValid() ? info.birthTime() : info.lastModified(), path);
+                }
+                std::stable_sort(dated.begin(), dated.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+                QStringList order;
+                for (const auto &[time, path] : dated)
+                    order << path;
+                return order;
+            }));
+        });
         auto *bar = new QHBoxLayout;
         bar->addWidget(local);
+        bar->addWidget(animate);
         bar->addStretch();
         bar->addWidget(hint);
 

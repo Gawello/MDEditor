@@ -2157,6 +2157,10 @@ Umieść tam notatki, aby używać ich jako szablonów, albo wybierz inny folder
         <translation>↑↓ wybór · Enter otwiera · Shift+Enter tworzy · # nagłówki</translation>
     </message>
     <message>
+        <source>Animate</source>
+        <translation>Animuj</translation>
+    </message>
+    <message>
         <source>&lt;b&gt;Groups&lt;/b&gt;</source>
         <translation>&lt;b&gt;Grupy&lt;/b&gt;</translation>
     </message>
@@ -3662,6 +3666,22 @@ szkice/stare
         <translation>Czcionka o stałej szerokości</translation>
     </message>
     <message>
+        <source>Theme&apos;s</source>
+        <translation>Z motywu</translation>
+    </message>
+    <message>
+        <source>From the theme</source>
+        <translation>Z motywu</translation>
+    </message>
+    <message>
+        <source>Accent Color</source>
+        <translation>Kolor akcentu</translation>
+    </message>
+    <message>
+        <source>Accent color</source>
+        <translation>Kolor akcentu</translation>
+    </message>
+    <message>
         <source> characters</source>
         <translation> znaków</translation>
     </message>
@@ -3736,6 +3756,10 @@ szkice/stare
     <message>
         <source>Properties in notes</source>
         <translation>Właściwości w notatkach</translation>
+    </message>
+    <message>
+        <source>Strict line breaks: a single line break doesn&apos;t break the line in the reading view, exports and previews (Markdown&apos;s rule)</source>
+        <translation>Ścisłe łamanie wierszy: pojedyncze przejście do nowej linii nie łamie wiersza w trybie czytania, eksporcie i podglądach (zasada Markdowna)</translation>
     </message>
     <message>
         <source>Close brackets and quotes as they are typed</source>

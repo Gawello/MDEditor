@@ -35,6 +35,8 @@ class MarkdownEditor : public QPlainTextEdit {
 public:
     // Back to the font size from Settings after Zoom In/Out or Ctrl+wheel.
     void resetZoom() { applyFontSettings(); }
+    // The outline's drag and drop: a heading's section moved before line `beforeLine` (-1: the end); one undo step.
+    bool moveSection(int headingLine, int beforeLine);
     explicit MarkdownEditor(QWidget *parent = nullptr);
 
     // Markdown files get the live preview; any other text file is edited as plain text.
@@ -134,6 +136,9 @@ public:
     // A new link to the file `target` from the note at `from`, as Settings → Notes says (shortest path, relative or
     // from the notes root, setNotesRoot; [[wiki]] or Markdown). `embed`: ![[...]] / ![](...).
     static QString linkTo(const QString &target, const QString &from, bool embed = false);
+    // Qt's rendering of Markdown (export, reading mode, embeds, previews), with line breaks inside paragraphs shown as
+    // Obsidian shows them, unless Settings → Editor asks for strict line breaks.
+    static void setRenderedMarkdown(QTextDocument *document, const QString &markdown);
     // Suggestions while typing [[links]] and #tags (the main window gives them from the open folder). `text` is
     // this note's text, given only for its own headings and blocks.
     using CompletionProvider =

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QColor>
 #include <QObject>
 #include <QStringList>
 #include <QVariant>
@@ -18,6 +19,7 @@ public:
     static constexpr auto fontSizeKey = "editor/fontSize";
     static constexpr auto monoFontFamilyKey = "editor/monoFontFamily";       // code; empty: the system's
     static constexpr auto interfaceFontFamilyKey = "appearance/interfaceFont"; // menus, panels; empty: the system's
+    static constexpr auto accentKey = "appearance/accent"; // "#rrggbb"; empty: the theme's
     static constexpr auto readableWidthKey = "editor/readableWidth";
     static constexpr auto indentSizeKey = "editor/indentSize";
     static constexpr auto attachmentsFolderKey = "editor/attachmentsFolder";
@@ -32,6 +34,7 @@ public:
     static constexpr auto indentGuidesKey = "editor/indentGuides"; // lines under nested list items
     // Obsidian's "Properties in document": "visible" (in a box), "hidden", "source" (plain YAML).
     static constexpr auto propertiesInDocumentKey = "editor/propertiesInDocument";
+    static constexpr auto strictLineBreaksKey = "editor/strictLineBreaks"; // off: a line break shows as one when rendered
     static constexpr auto remoteImagesKey = "editor/remoteImages"; // fetch ![](https://…) images
     static constexpr auto inlineTitleKey = "editor/inlineTitle";
     // Comma-separated dictionary codes ("pl_PL,en_US"); empty: no spell checking; absent: the default.
@@ -72,6 +75,7 @@ public:
     qreal fontSize() const { return value(fontSizeKey, 12.0).toReal(); }
     QString monoFontFamily() const { return value(monoFontFamilyKey).toString(); }
     QString interfaceFontFamily() const { return value(interfaceFontFamilyKey).toString(); }
+    QColor accent() const { return QColor(value(accentKey).toString()); } // invalid: the theme's
     int readableWidth() const { return value(readableWidthKey, 100).toInt(); } // characters, 0 = full width
     int indentSize() const { return value(indentSizeKey, 4).toInt(); }
     QString attachmentsFolder() const { return value(attachmentsFolderKey, QStringLiteral("assets")).toString(); }
@@ -87,6 +91,7 @@ public:
     bool lineNumbers() const { return value(lineNumbersKey, false).toBool(); }
     bool indentGuides() const { return value(indentGuidesKey, true).toBool(); }
     QString propertiesInDocument() const { return value(propertiesInDocumentKey, QStringLiteral("visible")).toString(); }
+    bool strictLineBreaks() const { return value(strictLineBreaksKey, false).toBool(); }
     bool remoteImages() const { return value(remoteImagesKey, true).toBool(); }
     bool inlineTitle() const { return value(inlineTitleKey, true).toBool(); }
     QString dailyFolder() const { return value(dailyFolderKey).toString(); }

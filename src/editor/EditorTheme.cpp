@@ -73,6 +73,8 @@ EditorTheme EditorTheme::fromPalette(const QPalette &palette, const QFont &baseF
         t.codeBackground = theme.codeBackground;
         t.highlightBackground = theme.highlight;
     }
+    if (const QColor accent = AppSettings::instance().accent(); accent.isValid())
+        t.accent = accent; // the user's own (Settings → Appearance), with the system theme too
 
     t.quoteBar = t.accent;
     t.rule = mix(background, t.text, 0.25);

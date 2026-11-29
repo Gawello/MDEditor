@@ -144,7 +144,7 @@ QTextDocument *document(const QString &markdown, const Options &options)
     auto *document = new QTextDocument;
     document->setDefaultFont(options.font);
     document->setBaseUrl(QUrl::fromLocalFile(options.folder + u'/'));
-    document->setMarkdown(text, QTextDocument::MarkdownDialectGitHub);
+    MarkdownEditor::setRenderedMarkdown(document, text);
     for (qsizetype i = 0; i < diagrams.size(); ++i) {
         // After setMarkdown, which clears resources. Looked up by the name resolved against the base URL.
         const QUrl name(QStringLiteral("%1%2.png").arg(QLatin1String(diagramPrefix)).arg(i + 1));

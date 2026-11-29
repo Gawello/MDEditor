@@ -75,4 +75,17 @@ std::vector<BlockInfo> parseBlocks(const std::vector<std::u16string_view> &lines
 // the callout; trailing blank lines stay visible. Returns `line` when there's nothing to fold.
 int foldEnd(const std::vector<BlockInfo> &blocks, int line);
 
+// The outline's drag and drop: the section of the heading on `headingLine` (up to the next heading of the same or a
+// higher level, trailing blank lines included) moved before line `beforeLine` (-1 or past the end: to the end).
+// Lines keep their bytes; a moved last line without a line break gets one. Unchanged when `beforeLine` is inside the
+// section or `headingLine` isn't a heading.
+std::u16string moveSection(std::u16string_view text, int headingLine, int beforeLine);
+// The line after the section of the heading on `headingLine` (the line count at the end of the text).
+int sectionEnd(std::u16string_view text, int headingLine);
+
+// Obsidian's line breaks with "Strict line breaks" off (its default): a line break inside a paragraph or a quote is
+// shown as one. For renderers that follow CommonMark, the lines before such breaks get `marker` at their end (two
+// spaces: a hard break; MarkdownEditor uses a private character it turns into a line separator afterwards).
+std::u16string hardLineBreaks(std::u16string_view text, std::u16string_view marker = u"  ");
+
 } // namespace md

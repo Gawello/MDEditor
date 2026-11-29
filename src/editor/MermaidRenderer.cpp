@@ -13,6 +13,7 @@
 #include <cmath>
 #include <functional>
 #include <map>
+#include <numeric>
 
 namespace {
 
@@ -1665,6 +1666,136 @@ Drawing drawGitGraph(const GitGraph &git, const MermaidRenderer::Style &style)
     return drawing;
 }
 
+// --- Sankey diagrams ---
+
+Drawing drawSankey(const Sankey &sankey, const MermaidRenderer::Style &style)
+{
+    const int n = int(sankey.nodes.size());
+    // Columns: the longest path from a source; nodes without outflow at the right edge (d3-sankey's "justify").
+    std::vector<int> column(static_cast<size_t>(n), 0);
+    for (int round = 0; round < n; ++round) {
+        bool changed = false;
+        for (const SankeyLink &link : sankey.links) {
+            if (column[size_t(link.target)] < column[size_t(link.source)] + 1 && column[size_t(link.source)] + 1 < n) {
+                column[size_t(link.target)] = column[size_t(link.source)] + 1;
+                changed = true;
+            }
+        }
+        if (!changed)
+            break;
+    }
+    const int columns = 1 + *std::max_element(column.begin(), column.end());
+    std::vector<double> in(static_cast<size_t>(n), 0), out(static_cast<size_t>(n), 0);
+    for (const SankeyLink &link : sankey.links) {
+        out[size_t(link.source)] += link.value;
+        in[size_t(link.target)] += link.value;
+    }
+    for (int i = 0; i < n; ++i) {
+        if (out[size_t(i)] == 0)
+            column[size_t(i)] = columns - 1;
+    }
+    std::vector<double> value(static_cast<size_t>(n));
+    for (int i = 0; i < n; ++i)
+        value[size_t(i)] = std::max(in[size_t(i)], out[size_t(i)]);
+    // Vertical scale: the fullest column fills the height.
+    const qreal height = 360, padding = 14, nodeWidth = 14;
+    std::vector<std::vector<int>> byColumn(static_cast<size_t>(columns));
+    for (int i = 0; i < n; ++i)
+        byColumn[size_t(column[size_t(i)])].push_back(i);
+    qreal scale = 1e9;
+    for (const auto &nodes : byColumn) {
+        double total = 0;
+        for (const int i : nodes)
+            total += value[size_t(i)];
+        if (total > 0)
+            scale = std::min(scale, (height - padding * qreal(std::max<size_t>(1, nodes.size()) - 1)) / total);
+    }
+    const QFontMetricsF metrics(style.font);
+    qreal labelWidth = 0;
+    for (int i = 0; i < n; ++i)
+        labelWidth = std::max(labelWidth, metrics.horizontalAdvance(toQString(sankey.nodes[size_t(i)]) + QStringLiteral("  ") +
+                                                                     QString::number(value[size_t(i)], 'g', 6)));
+    const qreal width = std::max(480.0, 180.0 * columns);
+    const qreal step = columns > 1 ? (width - nodeWidth) / qreal(columns - 1) : 0;
+    std::vector<QRectF> rects(static_cast<size_t>(n));
+    for (int c = 0; c < columns; ++c) {
+        const auto &nodes = byColumn[size_t(c)];
+        double total = 0;
+        for (const int i : nodes)
+            total += value[size_t(i)];
+        qreal y = (height - (total * scale + padding * qreal(std::max<size_t>(1, nodes.size()) - 1))) / 2;
+        for (const int i : nodes) {
+            const qreal h = std::max(1.0, value[size_t(i)] * scale);
+            rects[size_t(i)] = QRectF(labelWidth + 8 + c * step, y, nodeWidth, h);
+            y += h + padding;
+        }
+    }
+    Drawing drawing;
+    drawing.size = {2 * labelWidth + 16 + width, height + 4};
+    const auto copy = std::make_shared<Sankey>(sankey);
+    drawing.paint = [=](QPainter &painter) {
+        const Sankey &k = *copy;
+        const bool dark = style.background.lightnessF() < 0.5;
+        const auto color = [&](int node) { return sliceColor(style.accent, size_t(node), dark); };
+        // Bands, stacked at both ends in the order of the other end's height.
+        std::vector<qreal> outY(static_cast<size_t>(n)), inY(static_cast<size_t>(n));
+        for (int i = 0; i < n; ++i)
+            outY[size_t(i)] = inY[size_t(i)] = rects[size_t(i)].top();
+        std::vector<int> order(k.links.size());
+        std::iota(order.begin(), order.end(), 0);
+        std::sort(order.begin(), order.end(), [&](int a, int b) {
+            const SankeyLink &x = k.links[size_t(a)], &y = k.links[size_t(b)];
+            return x.source != y.source ? x.source < y.source : rects[size_t(x.target)].top() < rects[size_t(y.target)].top();
+        });
+        std::vector<std::pair<qreal, qreal>> starts(k.links.size());
+        for (const int l : order) {
+            const SankeyLink &link = k.links[size_t(l)];
+            starts[size_t(l)].first = outY[size_t(link.source)];
+            outY[size_t(link.source)] += link.value * scale;
+        }
+        std::sort(order.begin(), order.end(), [&](int a, int b) {
+            const SankeyLink &x = k.links[size_t(a)], &y = k.links[size_t(b)];
+            return x.target != y.target ? x.target < y.target : rects[size_t(x.source)].top() < rects[size_t(y.source)].top();
+        });
+        for (const int l : order) {
+            const SankeyLink &link = k.links[size_t(l)];
+            starts[size_t(l)].second = inY[size_t(link.target)];
+            inY[size_t(link.target)] += link.value * scale;
+        }
+        painter.setPen(Qt::NoPen);
+        for (size_t l = 0; l < k.links.size(); ++l) {
+            const SankeyLink &link = k.links[l];
+            const qreal h = link.value * scale;
+            const qreal x0 = rects[size_t(link.source)].right(), x1 = rects[size_t(link.target)].left();
+            const qreal y0 = starts[l].first, y1 = starts[l].second;
+            const qreal mid = (x0 + x1) / 2;
+            QPainterPath band(QPointF(x0, y0));
+            band.cubicTo(QPointF(mid, y0), QPointF(mid, y1), QPointF(x1, y1));
+            band.lineTo(QPointF(x1, y1 + h));
+            band.cubicTo(QPointF(mid, y1 + h), QPointF(mid, y0 + h), QPointF(x0, y0 + h));
+            band.closeSubpath();
+            QColor fill = color(link.source);
+            fill.setAlphaF(0.4f);
+            painter.setBrush(fill);
+            painter.drawPath(band);
+        }
+        painter.setFont(style.font);
+        for (int i = 0; i < n; ++i) {
+            const QRectF r = rects[size_t(i)];
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(color(i));
+            painter.drawRect(r);
+            painter.setPen(style.text);
+            const QString label = toQString(k.nodes[size_t(i)]) + QStringLiteral("  ") + QString::number(value[size_t(i)], 'g', 6);
+            const bool last = column[size_t(i)] == columns - 1 && columns > 1;
+            const QRectF text = last ? QRectF(r.right() + 6, r.center().y() - 20, labelWidth + 4, 40)
+                                     : QRectF(r.left() - labelWidth - 10, r.center().y() - 20, labelWidth + 4, 40);
+            drawText(painter, text, label, (last ? Qt::AlignLeft : Qt::AlignRight) | Qt::AlignVCenter);
+        }
+    };
+    return drawing;
+}
+
 Drawing drawingFor(const QString &source, const MermaidRenderer::Style &style)
 {
     const Diagram diagram = parse(source.toStdU16String());
@@ -1696,6 +1827,9 @@ Drawing drawingFor(const QString &source, const MermaidRenderer::Style &style)
         break;
     case DiagramType::GitGraph:
         body = drawGitGraph(diagram.git, style);
+        break;
+    case DiagramType::Sankey:
+        body = drawSankey(diagram.sankey, style);
         break;
     case DiagramType::Sequence:
         body = drawSequence(diagram.sequence, style);

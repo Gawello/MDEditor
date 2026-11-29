@@ -57,13 +57,14 @@ TEST_CASE(mermaid_renderer_draws_supported_diagrams)
           QStringLiteral("timeline\n  2020 : one : two"), QStringLiteral("journey\ntitle A\nsection S\n  task: 5: Me"),
           QStringLiteral("quadrantChart\nx-axis Low --> High\nA: [0.2, 0.8]"),
           QStringLiteral("xychart-beta\nx-axis [a, b]\nbar [1, 2]\nline [2, 1]"),
-          QStringLiteral("gitGraph\ncommit\nbranch dev\ncommit\ncheckout main\nmerge dev")}) {
+          QStringLiteral("gitGraph\ncommit\nbranch dev\ncommit\ncheckout main\nmerge dev"),
+          QStringLiteral("sankey-beta\na,b,2\nb,c,1\nb,d,1")}) {
         CHECK(MermaidRenderer::canDraw(source));
         const QImage image = MermaidRenderer::image(source, style);
         CHECK(!image.isNull());
         CHECK(image.width() > 20 && image.height() > 20);
     }
-    CHECK(!MermaidRenderer::canDraw(QStringLiteral("sankey-beta\na,b,1")));
+    CHECK(!MermaidRenderer::canDraw(QStringLiteral("block-beta\na b")));
     CHECK(!MermaidRenderer::canDraw(QStringLiteral("graph TD")));
     CHECK(MermaidRenderer::image(QStringLiteral("not a diagram"), style).isNull());
 

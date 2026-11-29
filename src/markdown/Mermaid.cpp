@@ -2005,6 +2005,63 @@ void parseGitGraph(const std::vector<View> &lines, size_t first, Diagram &diagra
     }
 }
 
+// --- Sankey diagrams ---
+
+// One CSV line's fields: commas separate, double quotes enclose (a doubled quote is one).
+std::vector<String> csvFields(View line)
+{
+    std::vector<String> fields;
+    String field;
+    bool quoted = false;
+    for (size_t i = 0; i < line.size(); ++i) {
+        const char16_t c = line[i];
+        if (quoted) {
+            if (c == u'"' && i + 1 < line.size() && line[i + 1] == u'"') {
+                field += u'"';
+                ++i;
+            } else if (c == u'"') {
+                quoted = false;
+            } else {
+                field += c;
+            }
+        } else if (c == u'"') {
+            quoted = true;
+        } else if (c == u',') {
+            fields.push_back(String(trim(field)));
+            field.clear();
+        } else {
+            field += c;
+        }
+    }
+    fields.push_back(String(trim(field)));
+    return fields;
+}
+
+void parseSankey(const std::vector<View> &lines, size_t first, Diagram &diagram)
+{
+    Sankey &sankey = diagram.sankey;
+    const auto node = [&](const String &name) {
+        const auto at = std::find(sankey.nodes.begin(), sankey.nodes.end(), name);
+        if (at != sankey.nodes.end())
+            return int(at - sankey.nodes.begin());
+        sankey.nodes.push_back(name);
+        return int(sankey.nodes.size()) - 1;
+    };
+    for (size_t i = first + 1; i < lines.size(); ++i) {
+        const View line = trim(lines[i]);
+        if (line.empty() || startsWith(line, u"%%"))
+            continue;
+        const std::vector<String> fields = csvFields(line);
+        double value = 0;
+        if (fields.size() != 3 || fields[0].empty() || fields[1].empty() || !toNumber(fields[2], &value) || value <= 0)
+            continue;
+        const int source = node(fields[0]);
+        const int target = node(fields[1]);
+        if (source != target)
+            sankey.links.push_back({source, target, value});
+    }
+}
+
 } // namespace
 
 double daysFromDate(int year, int month, int day)
@@ -2047,6 +2104,8 @@ bool Diagram::isEmpty() const
         return journey.tasks.empty();
     case DiagramType::GitGraph:
         return git.commits.empty();
+    case DiagramType::Sankey:
+        return sankey.links.empty();
     case DiagramType::XyChart:
         return std::all_of(xy.series.begin(), xy.series.end(), [](const XySeries &s) { return s.values.empty(); });
     case DiagramType::Quadrant:
@@ -2124,6 +2183,9 @@ Diagram parse(std::u16string_view source)
     } else if (type == u"journey") {
         diagram.type = DiagramType::Journey;
         parseJourney(trimmed, i, diagram);
+    } else if (type == u"sankey-beta" || type == u"sankey") {
+        diagram.type = DiagramType::Sankey;
+        parseSankey(trimmed, i, diagram);
     } else if (type == u"gitgraph" || startsWith(type, u"gitgraph:")) {
         diagram.type = DiagramType::GitGraph;
         parseGitGraph(trimmed, i, diagram);

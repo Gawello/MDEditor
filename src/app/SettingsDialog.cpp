@@ -14,6 +14,7 @@
 
 #include <QApplication>
 #include <QCheckBox>
+#include <QColorDialog>
 #include <QComboBox>
 #include <QDateTime>
 #include <QDesktopServices>
@@ -23,14 +24,17 @@
 #include <QFontComboBox>
 #include <QFormLayout>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMessageBox>
 #include <QPainter>
+#include <QPixmap>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSpinBox>
 #include <QStackedWidget>
 #include <QUrl>
@@ -122,7 +126,13 @@ void SettingsDialog::addPage(const QString &id, const QString &title, QWidget *p
 {
     auto *item = new QListWidgetItem(title, m_sections);
     item->setData(Qt::UserRole, id);
-    m_pages->addWidget(page);
+    // Scrolled: long pages (Notes, Appearance) would otherwise make the dialog taller than small screens.
+    auto *scroll = new QScrollArea(m_pages);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setWidget(page);
+    m_pages->addWidget(scroll);
 }
 
 void SettingsDialog::showPage(const QString &id)
@@ -542,6 +552,36 @@ QWidget *SettingsDialog::createAppearancePage()
                  familyRow(AppSettings::interfaceFontFamilyKey, QFontComboBox::AllFonts, QStringLiteral("interfaceFont")));
     form->addRow(tr("Monospace font"),
                  familyRow(AppSettings::monoFontFamilyKey, QFontComboBox::MonospacedFonts, QStringLiteral("monospaceFont")));
+    // Accent color: links, selection, checkboxes; the theme's unless one is chosen.
+    auto *accentRow = new QHBoxLayout;
+    auto *accent = new QPushButton(page);
+    accent->setObjectName(QStringLiteral("accent"));
+    auto *themeAccent = new QPushButton(tr("Theme's"), page);
+    const auto showAccent = [accent, themeAccent] {
+        const QColor color = AppSettings::instance().accent();
+        QPixmap swatch(28, 14);
+        swatch.fill(color.isValid() ? color : ThemeManager::instance().current().accent);
+        accent->setIcon(QIcon(swatch));
+        accent->setText(color.isValid() ? color.name() : tr("From the theme"));
+        themeAccent->setEnabled(color.isValid());
+    };
+    showAccent();
+    connect(accent, &QPushButton::clicked, this, [this, showAccent] {
+        const QColor current = AppSettings::instance().accent();
+        const QColor chosen = QColorDialog::getColor(current.isValid() ? current : ThemeManager::instance().current().accent, this,
+                                                     tr("Accent Color"));
+        if (!chosen.isValid())
+            return;
+        AppSettings::instance().setValue(QString::fromLatin1(AppSettings::accentKey), chosen.name());
+        showAccent();
+    });
+    connect(themeAccent, &QPushButton::clicked, this, [showAccent] {
+        AppSettings::instance().setValue(QString::fromLatin1(AppSettings::accentKey), QString());
+        showAccent();
+    });
+    accentRow->addWidget(accent, 1);
+    accentRow->addWidget(themeAccent);
+    form->addRow(tr("Accent color"), accentRow);
     layout->addLayout(form);
     return page;
 }
@@ -622,6 +662,9 @@ QWidget *SettingsDialog::createEditorPage()
         AppSettings::instance().setValue(QString::fromLatin1(AppSettings::propertiesInDocumentKey), properties->currentData());
     });
     form->addRow(tr("Properties in notes"), properties);
+    form->addRow(QString(), toggle(tr("Strict line breaks: a single line break doesn't break the line in the reading "
+                                      "view, exports and previews (Markdown's rule)"),
+                                   AppSettings::strictLineBreaksKey, AppSettings::instance().strictLineBreaks()));
     form->addRow(QString(), toggle(tr("Close brackets and quotes as they are typed"), AppSettings::autoPairBracketsKey,
                                    AppSettings::instance().autoPairBrackets()));
     form->addRow(QString(), toggle(tr("Close `code` and wrap a selection in **, ==, ~, $ as they are typed"),

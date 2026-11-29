@@ -421,3 +421,80 @@ TEST_CASE(interface_and_monospace_fonts)
     ThemeManager::instance().applyInterfaceFont();
     CHECK(QApplication::font().family() == before.family());
 }
+
+#include "panels/OutlinePanel.h"
+
+TEST_CASE(outline_drag_moves_sections)
+{
+    MarkdownEditor editor;
+    editor.setMarkdown(QStringLiteral("# A\na\n## A1\na1\n# B\nb\n# C\nc\n"));
+    editor.document()->setModified(false);
+    OutlinePanel outline;
+    outline.setAttribute(Qt::WA_DontShowOnScreen);
+    outline.resize(300, 400);
+    outline.show();
+    outline.setEditor(&editor);
+    QTreeWidget *tree = outline.tree();
+    CHECK(tree->topLevelItemCount() == 3);
+    const auto rectOf = [&](const QString &text) {
+        const QList<QTreeWidgetItem *> found = tree->findItems(text, Qt::MatchExactly | Qt::MatchRecursive);
+        return found.isEmpty() ? QRect() : tree->visualItemRect(found.first());
+    };
+    // C onto the upper half of A: before A.
+    CHECK(outline.dropSection(6, rectOf(QStringLiteral("A")).topLeft() + QPoint(5, 2)));
+    CHECK(editor.markdown() == QStringLiteral("# C\nc\n# A\na\n## A1\na1\n# B\nb\n"));
+    CHECK(editor.textCursor().blockNumber() == 0);
+    // A onto the lower half of B: after B's section (the end).
+    CHECK(outline.dropSection(2, rectOf(QStringLiteral("B")).bottomLeft() + QPoint(5, -2)));
+    CHECK(editor.markdown() == QStringLiteral("# C\nc\n# B\nb\n# A\na\n## A1\na1\n"));
+    CHECK(editor.textCursor().blockNumber() == 4);
+    // One undo step each.
+    editor.document()->undo();
+    CHECK(editor.markdown() == QStringLiteral("# C\nc\n# A\na\n## A1\na1\n# B\nb\n"));
+    // Onto itself: nothing.
+    CHECK(!outline.dropSection(2, rectOf(QStringLiteral("A1")).topLeft() + QPoint(5, 2)));
+    outline.setEditor(nullptr);
+}
+
+TEST_CASE(accent_color_over_the_theme)
+{
+    const QString theme = AppSettings::instance().theme();
+    AppSettings::instance().setValue(QLatin1String(AppSettings::themeKey), QStringLiteral("dark"));
+    const QColor themeAccent = ThemeManager::instance().current().accent;
+    AppSettings::instance().setValue(QLatin1String(AppSettings::accentKey), QStringLiteral("#2a9d8f"));
+    CHECK(ThemeManager::instance().current().accent == QColor(QStringLiteral("#2a9d8f")));
+    CHECK(QApplication::palette().color(QPalette::Highlight) == QColor(QStringLiteral("#2a9d8f")));
+    CHECK(EditorTheme::fromPalette(QApplication::palette(), QApplication::font()).accent == QColor(QStringLiteral("#2a9d8f")));
+    // The system theme gets it too.
+    AppSettings::instance().setValue(QLatin1String(AppSettings::themeKey), QStringLiteral("system"));
+    CHECK(QApplication::palette().color(QPalette::Highlight) == QColor(QStringLiteral("#2a9d8f")));
+    // Back to the theme's own.
+    AppSettings::instance().setValue(QLatin1String(AppSettings::themeKey), QStringLiteral("dark"));
+    AppSettings::instance().setValue(QLatin1String(AppSettings::accentKey), QString());
+    CHECK(ThemeManager::instance().current().accent == themeAccent);
+    AppSettings::instance().setValue(QLatin1String(AppSettings::themeKey), theme);
+    QSettings().remove(QLatin1String(AppSettings::accentKey));
+}
+
+TEST_CASE(graph_timelapse_shows_notes_in_order)
+{
+    QTemporaryDir dir;
+    writeNote(dir.filePath("Old.md"), "[[Mid]] #topic\n");
+    writeNote(dir.filePath("Mid.md"), "[[New]]\n");
+    writeNote(dir.filePath("New.md"), "end\n");
+    NoteIndex index;
+    index.setRoot(dir.path());
+    CHECK(waitFor([&index] { return !index.scanning() && index.notes().size() == 3; }));
+    GraphView graph(&index);
+    GraphView::Settings settings;
+    settings.tags = true;
+    graph.setSettings(settings);
+    graph.animate({dir.filePath("Old.md"), dir.filePath("Mid.md"), dir.filePath("New.md")}, 300);
+    CHECK(graph.animating());
+    CHECK(graph.isShown("Old") && graph.isShown("#topic")); // a tag comes with its first note
+    CHECK(!graph.isShown("Mid") && !graph.isShown("New"));
+    CHECK(waitFor([&] { return graph.isShown("Mid"); }));
+    CHECK(waitFor([&] { return !graph.animating(); }));
+    CHECK(graph.isShown("New"));
+    graph.grab();
+}

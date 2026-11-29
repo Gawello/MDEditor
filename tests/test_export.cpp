@@ -1,6 +1,8 @@
 #include "TestHarness.h"
+#include "app/AppSettings.h"
 #include "app/Export.h"
 
+#include <QSettings>
 #include <QDir>
 #include <QFile>
 #include <QImage>
@@ -84,4 +86,18 @@ TEST_CASE(exporting_notes)
     CHECK(!page.contains("secret"));
     // A folder that doesn't exist: an error, not a crash.
     CHECK(!Export::toHtml(note, options, dir.filePath(QStringLiteral("no/such/out.html")), &error) && !error.isEmpty());
+}
+
+TEST_CASE(exports_keep_line_breaks_unless_strict)
+{
+    QTemporaryDir dir;
+    const Export::Options options{QString(), dir.path(), QFont(), 600, {}};
+    const QString note = QStringLiteral("first line\nsecond line\n\nnext paragraph\n");
+    std::unique_ptr<QTextDocument> loose(Export::document(note, options));
+    CHECK(loose->blockCount() >= 2);
+    CHECK(loose->firstBlock().text() == QStringLiteral("first line") + QChar(QChar::LineSeparator) + QStringLiteral("second line"));
+    AppSettings::instance().setValue(QLatin1String(AppSettings::strictLineBreaksKey), true);
+    std::unique_ptr<QTextDocument> strict(Export::document(note, options));
+    CHECK(strict->firstBlock().text() == QStringLiteral("first line second line"));
+    QSettings().remove(QLatin1String(AppSettings::strictLineBreaksKey));
 }

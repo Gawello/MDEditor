@@ -10,7 +10,7 @@
 
 namespace mermaid {
 
-enum class DiagramType { Unsupported, Flowchart, Sequence, Pie, State, Class, Gantt, Er, Mindmap, Timeline, Journey, Quadrant, XyChart, GitGraph };
+enum class DiagramType { Unsupported, Flowchart, Sequence, Pie, State, Class, Gantt, Er, Mindmap, Timeline, Journey, Quadrant, XyChart, GitGraph, Sankey };
 
 enum class Direction { TopDown, BottomUp, LeftRight, RightLeft };
 
@@ -186,6 +186,18 @@ struct GitGraph {
     std::vector<GitCommit> commits;
 };
 
+// Sankey diagrams: flows between nodes, from "source,target,value" lines (CSV, quotes allowed).
+struct SankeyLink {
+    int source = 0;
+    int target = 0;
+    double value = 0;
+};
+
+struct Sankey {
+    std::vector<std::u16string> nodes; // in order of appearance
+    std::vector<SankeyLink> links;
+};
+
 struct Diagram {
     DiagramType type = DiagramType::Unsupported;
     std::u16string typeName; // the first word ("graph", "gantt"), also for unsupported types
@@ -199,6 +211,7 @@ struct Diagram {
     Quadrant quadrant;
     XyChart xy;
     GitGraph git;
+    Sankey sankey;
 
     bool isEmpty() const;
 };

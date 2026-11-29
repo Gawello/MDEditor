@@ -77,9 +77,9 @@ TEST_CASE(mermaid_diagram_types)
     CHECK(parse(u"pie\n\"a\": 1").type == DiagramType::Pie);
     CHECK(parse(u"stateDiagram-v2\n[*] --> A").type == DiagramType::State);
     CHECK(parse(u"classDiagram\nA <|-- B").type == DiagramType::Class);
-    const Diagram sankey = parse(u"sankey-beta\na,b,1");
-    CHECK(sankey.type == DiagramType::Unsupported);
-    CHECK(sankey.typeName == u"sankey-beta");
+    const Diagram block = parse(u"block-beta\na b");
+    CHECK(block.type == DiagramType::Unsupported);
+    CHECK(block.typeName == u"block-beta");
     CHECK(parse(u"").isEmpty());
     // Front matter, comments and directives before the type.
     const Diagram titled = parse(u"---\ntitle: Flow\n---\n%%{init: {'theme':'dark'}}%%\n%% note\ngraph TD\nA-->B");
@@ -677,4 +677,23 @@ TEST_CASE(mermaid_git_graph)
     CHECK(git.commits[5].kind == GitCommit::Kind::CherryPick && git.commits[5].branch == 2);
     CHECK(git.commits[5].parent == 4 && git.commits[5].mergeParent == 3 && git.commits[5].id.empty());
     CHECK(git.commits[6].kind == GitCommit::Kind::Reverse && git.commits[6].parent == 4);
+}
+
+TEST_CASE(mermaid_sankey)
+{
+    const Diagram d = parse(u"sankey-beta\n"
+                            u"%% source,target,value\n"
+                            u"Agricultural 'waste',Bio-conversion,124.729\n"
+                            u"Bio-conversion,Liquid,0.597\n"
+                            u"\"Electricity grid, \"\"UK\"\"\",Losses,56.691\n"
+                            u"Bio-conversion,Losses,26.862\n"
+                            u"broken line\n"
+                            u"A,A,1\n"
+                            u"A,B,-3\n");
+    CHECK(d.type == DiagramType::Sankey);
+    CHECK(d.sankey.nodes == (std::vector<std::u16string>{u"Agricultural 'waste'", u"Bio-conversion", u"Liquid",
+                                                         u"Electricity grid, \"UK\"", u"Losses", u"A"}));
+    CHECK(d.sankey.links.size() == 4);
+    CHECK(d.sankey.links[0].source == 0 && d.sankey.links[0].target == 1 && d.sankey.links[0].value == 124.729);
+    CHECK(d.sankey.links[2].source == 3 && d.sankey.links[2].target == 4);
 }

@@ -1,5 +1,7 @@
 #include "editor/NotePreview.h"
 
+#include "editor/MarkdownEditor.h"
+
 #include <QCursor>
 #include <QGuiApplication>
 #include <QLabel>
@@ -43,7 +45,7 @@ void NotePreview::showNote(const QString &title, const QString &markdown, const 
     m_title->setText(title);
     m_browser->setSearchPaths({folder});
     m_browser->document()->setBaseUrl(QUrl::fromLocalFile(folder + u'/'));
-    m_browser->setMarkdown(markdown);
+    MarkdownEditor::setRenderedMarkdown(m_browser->document(), markdown);
     m_keepOpenOver = keepOpenOver;
     resize(480, 360);
     QPoint pos = globalPos;

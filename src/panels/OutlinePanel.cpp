@@ -4,6 +4,7 @@
 #include "editor/MarkdownEditor.h"
 #include "markdown/NoteScan.h"
 
+#include <QDropEvent>
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
@@ -46,6 +47,12 @@ OutlinePanel::OutlinePanel(QWidget *parent)
     m_tree->setFrameShape(QFrame::NoFrame);
     m_tree->setIndentation(14);
     m_tree->setExpandsOnDoubleClick(false);
+    // Drag a heading to move its section, as in Obsidian; the drop is handled here (eventFilter), the tree is rebuilt.
+    m_tree->setDragEnabled(true);
+    m_tree->setAcceptDrops(true);
+    m_tree->setDropIndicatorShown(true);
+    m_tree->setDragDropMode(QAbstractItemView::InternalMove);
+    m_tree->viewport()->installEventFilter(this);
     m_empty->setAlignment(Qt::AlignCenter);
     m_empty->setForegroundRole(QPalette::PlaceholderText);
     auto *layout = new QVBoxLayout(this);
@@ -81,6 +88,37 @@ OutlinePanel::OutlinePanel(QWidget *parent)
         menu.exec(m_tree->viewport()->mapToGlobal(pos));
     });
     rebuild();
+}
+
+bool OutlinePanel::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == m_tree->viewport() && event->type() == QEvent::Drop) {
+        const auto *drop = static_cast<QDropEvent *>(event);
+        QTreeWidgetItem *dragged = m_tree->currentItem();
+        if (dragged && m_editor)
+            dropSection(dragged->data(0, lineRole).toInt(), drop->position().toPoint());
+        event->accept();
+        return true; // the tree doesn't move its items: rebuild() redraws it from the text
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
+// Over the upper half of a heading: before it; the lower half: after its section; below everything: the end.
+bool OutlinePanel::dropSection(int headingLine, const QPoint &viewportPos)
+{
+    if (!m_editor)
+        return false;
+    QTreeWidgetItem *target = m_tree->itemAt(viewportPos);
+    int before = -1;
+    if (target) {
+        const int line = target->data(0, lineRole).toInt();
+        const QRect rect = m_tree->visualItemRect(target);
+        before = viewportPos.y() < rect.center().y() ? line : md::sectionEnd(toView(m_editor->markdown()), line);
+    }
+    const bool moved = m_editor->moveSection(headingLine, before);
+    if (moved)
+        rebuild();
+    return moved;
 }
 
 void OutlinePanel::setEditor(MarkdownEditor *editor)

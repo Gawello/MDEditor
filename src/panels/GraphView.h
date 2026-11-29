@@ -55,6 +55,11 @@ public:
     int edgeCount() const { return int(m_edges.size()); }
     bool settled() const { return !m_timer.isActive(); }
     void step(); // one tick of the simulation (tests run it directly)
+    // Obsidian's timelapse: notes appear in the order given (oldest first), over `milliseconds`; tags, attachments and
+    // missing notes with the first note that links to them.
+    void animate(const QStringList &order, int milliseconds = 6000);
+    bool animating() const { return m_revealed >= 0; }
+    bool isShown(const QString &name) const; // not hidden by an animation
 
 signals:
     void noteActivated(const QString &path);
@@ -98,6 +103,9 @@ private:
     qreal m_zoom = 1;
     QPointF m_pan;      // screen position of the world origin, relative to the center
     int m_hover = -1;
+    std::vector<int> m_appears;  // by node: its turn in the animation
+    int m_revealed = -1;         // animating: nodes with a turn below this are shown; -1: not animating
+    QTimer *m_animation = nullptr;
     int m_dragged = -1;
     bool m_panning = false;
     bool m_moved = false;

@@ -140,11 +140,11 @@ docs/                   plugins.md (plugin API), themes.md (theme JSON), obsidia
                         Obsidian menu, panel, command and setting, entry by entry, with how it was gathered);
                         examples/plugins/ = sample plugins
 src/markdown/NoteScan   Qt-free: a note's headings, tags (inline + frontmatter), links, properties, ^block ids; parseBlocks,
-                        foldEnd. Completion: what's being typed ([[note, [[note#heading, #tag)
+                        foldEnd, moveSection (the outline's drag and drop). Completion: what's being typed ([[note, [[note#heading, #tag)
 src/markdown/Frontmatter Qt-free typed properties: parse (lists, quoting, nested = `complex`), infer/convert types, and
                         edits that rewrite one property's lines only (set, remove, rename, sort, clear, copy, paste)
 src/markdown/Mermaid    Qt-free Mermaid: parse (flowchart, sequence, state, class, ER, mind map: graphs; Gantt, timeline, journey,
-                        quadrant, XY chart, git graph, pie) and MermaidLayout.cpp's layered
+                        quadrant, XY chart, git graph, sankey, pie) and MermaidLayout.cpp's layered
                         graph layout (ranks doubled so edge labels get a rank of their own, barycenter ordering with
                         groups kept together, isotonic straightening, sibling groups pushed apart)
 src/notes/NoteIndex     every file under the open folder + NoteScan of each note, built off the GUI thread, refreshed
@@ -288,7 +288,9 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
   the background by `MainWindow::recordSnapshot` after a load (forced) and a save (interval), pruned at start-up.
   The test runner points `Snapshots::setRoot` at a temporary folder.
 - Export (`app/Export`): `prepare` (embedded notes' text, callout titles) → `MarkdownEditor::excerpt` →
-  `QTextDocument::setMarkdown` → images given their `|width` and fitted → `QPdfWriter` (A4, 96 dpi) or `toHtml`.
+  `MarkdownEditor::setRenderedMarkdown` (`setMarkdown`, with Obsidian's line breaks inside paragraphs: Qt would make a
+  hard break a new paragraph, so breaks are marked with U+E000 and turned into line separators; every Qt rendering of
+  notes goes through it) → images given their `|width` and fitted → `QPdfWriter` (A4, 96 dpi) or `toHtml`.
   Qt's Markdown import drops images with empty alt text: `excerpt` writes `![image](…)`.
 - Colored highlights: Obsidian 1.15 writes `==🔴text==`; `applyInline` treats the emoji after the opening `==` as a
   marker and tints the highlight (`highlightColors()`), no parser change.
@@ -367,7 +369,9 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
   start-up); the editor's default text font follows it. Code uses `EditorTheme::monospaceFont()` (`editor/monoFontFamily`).
 - `ThemeManager::apply`: non-system themes switch the app to the **Fusion** style + `QApplication::setPalette`
   (native Windows styles ignore custom palettes); System restores the platform style and `setPalette(QPalette())`.
-  `EditorTheme::fromPalette` takes accent/code/highlight colors from the current theme.
+  `EditorTheme::fromPalette` takes accent/code/highlight colors from the current theme; `appearance/accent` overrides
+  the accent (`ThemeManager::apply` puts it in the theme and the palette, the system theme included).
+- Settings pages sit in `QScrollArea`s (`SettingsDialog::addPage`), so long pages don't grow the dialog.
 - Formatting entry points (shown to the user as Prettify, in the Format and right-click menus):
   `MarkdownEditor::formatAtCursor` (selection → fenced block → table → whole non-Markdown file) and `formatDocument`
   (all code blocks + tables, bottom-up, one undo step). Messages go to the status bar via

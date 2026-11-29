@@ -161,3 +161,41 @@ TEST_CASE(inline_footnotes_in_the_list)
     CHECK(notes[1].label == u"x");
     CHECK(notes[2].label == u"^2" && notes[2].text == u"second" && notes[2].references == std::vector<int>{1});
 }
+
+TEST_CASE(moving_a_section)
+{
+    const std::u16string text = u"# A\na\n## A1\na1\n# B\nb\n```\n# not a heading\n```\n# C\nc";
+    // B (with its code block) before A.
+    CHECK(md::moveSection(text, 4, 0) == u"# B\nb\n```\n# not a heading\n```\n# A\na\n## A1\na1\n# C\nc");
+    // A (with A1) to the end: the old last line gets a line break.
+    CHECK(md::moveSection(text, 0, -1) == u"# B\nb\n```\n# not a heading\n```\n# C\nc\n# A\na\n## A1\na1\n");
+    // A1 alone, before C.
+    CHECK(md::moveSection(text, 2, 9) == u"# A\na\n# B\nb\n```\n# not a heading\n```\n## A1\na1\n# C\nc");
+    CHECK(md::sectionEnd(text, 0) == 4 && md::sectionEnd(text, 2) == 4 && md::sectionEnd(text, 9) == 11);
+    // Into itself, or not a heading: nothing changes.
+    CHECK(md::moveSection(text, 0, 2) == text);
+    CHECK(md::moveSection(text, 0, 4) == text);
+    CHECK(md::moveSection(text, 1, 0) == text);
+    CHECK(md::moveSection(text, 7, 0) == text); // inside the code block
+    // Line breaks are kept as they are.
+    CHECK(md::moveSection(u"# A\r\na\r\n# B\r\nb", 2, 0) == u"# B\r\nb\r\n# A\r\na\r\n");
+}
+
+TEST_CASE(moving_a_section_keeps_blank_lines_between_sections)
+{
+    const std::u16string text = u"# Drag\n\n## First\n\none\n\n## Second\n\ntwo\n\n## Third\n\nthree\n";
+    CHECK(md::moveSection(text, 10, 2) == u"# Drag\n\n## Third\n\nthree\n\n## First\n\none\n\n## Second\n\ntwo\n");
+    CHECK(md::moveSection(text, 2, -1) == u"# Drag\n\n## Second\n\ntwo\n\n## Third\n\nthree\n\n## First\n\none\n");
+}
+
+TEST_CASE(hard_line_breaks_like_obsidian)
+{
+    CHECK(md::hardLineBreaks(u"one\ntwo\nthree\n\nnext\n") == u"one  \ntwo  \nthree\n\nnext\n");
+    CHECK(md::hardLineBreaks(u"> a\n> b\n") == u"> a  \n> b\n");
+    // Code, tables, headings and lists stay as they are; lines that break already too.
+    const std::u16string other = u"```\nx\ny\n```\n| a | b |\n|---|---|\n| 1 | 2 |\n# H\ntext\\\nmore  \nend";
+    CHECK(md::hardLineBreaks(other) == other);
+    CHECK(md::hardLineBreaks(u"- a\n- b\n") == u"- a\n- b\n");
+    CHECK(md::hardLineBreaks(u"a\r\nb\r\n") == u"a  \r\nb\r\n");
+    CHECK(md::hardLineBreaks(u"") == u"");
+}

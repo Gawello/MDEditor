@@ -322,4 +322,126 @@ int foldEnd(const std::vector<BlockInfo> &blocks, int line)
     return last;
 }
 
+namespace {
+
+// The lines with their line breaks ("\n" or "\r\n"), the last one without if the text has none.
+std::vector<std::u16string_view> linesWithBreaks(std::u16string_view text)
+{
+    std::vector<std::u16string_view> lines;
+    size_t start = 0;
+    while (start < text.size()) {
+        const size_t newline = text.find(u'\n', start);
+        const size_t end = newline == std::u16string_view::npos ? text.size() : newline + 1;
+        lines.push_back(text.substr(start, end - start));
+        start = end;
+    }
+    return lines;
+}
+
+} // namespace
+
+int sectionEnd(std::u16string_view text, int headingLine)
+{
+    const NoteScan scan = scanNote(text);
+    const int count = int(linesWithBreaks(text).size());
+    int level = 0;
+    for (const Heading &heading : scan.headings) {
+        if (heading.line == headingLine)
+            level = heading.level;
+        else if (level > 0 && heading.line > headingLine && heading.level <= level)
+            return heading.line;
+    }
+    return level > 0 ? count : headingLine + 1;
+}
+
+std::u16string moveSection(std::u16string_view text, int headingLine, int beforeLine)
+{
+    const NoteScan scan = scanNote(text);
+    const bool isHeading = std::any_of(scan.headings.begin(), scan.headings.end(),
+                                       [&](const Heading &h) { return h.line == headingLine; });
+    std::vector<std::u16string_view> lines = linesWithBreaks(text);
+    const int count = int(lines.size());
+    const int end = sectionEnd(text, headingLine);
+    if (beforeLine < 0 || beforeLine > count)
+        beforeLine = count;
+    if (!isHeading || (beforeLine >= headingLine && beforeLine <= end))
+        return std::u16string(text);
+    // The text's own line break, for a last line that gets moved up.
+    const std::u16string_view newline = text.find(u"\r\n") != std::u16string_view::npos ? u"\r\n" : u"\n";
+    std::vector<std::u16string> section;
+    for (int i = headingLine; i < end; ++i)
+        section.emplace_back(lines[size_t(i)]);
+    std::vector<std::u16string> rest;
+    for (int i = 0; i < count; ++i) {
+        if (i < headingLine || i >= end)
+            rest.emplace_back(lines[size_t(i)]);
+    }
+    const int at = beforeLine > headingLine ? beforeLine - int(section.size()) : beforeLine;
+    const auto blank = [](std::u16string_view line) {
+        return line.find_first_not_of(u" \t\r\n") == std::u16string_view::npos;
+    };
+    // Sections separated by blank lines stay so: the last section of a note usually has none after it.
+    if (at > 0 && size_t(at) < rest.size() && blank(rest[size_t(at) - 1]) && !blank(section.back())) {
+        if (section.back().empty() || section.back().back() != u'\n')
+            section.back() += newline;
+        section.emplace_back(newline);
+    }
+    // At the end: a blank line before it, if there was one before it where it was.
+    const bool atEnd = size_t(at) == rest.size();
+    if (atEnd && !rest.empty() && !blank(rest.back()) && headingLine > 0 && blank(lines[size_t(headingLine) - 1])) {
+        if (rest.back().back() != u'\n')
+            rest.back() += newline;
+        rest.emplace_back(newline);
+    }
+    rest.insert(atEnd ? rest.end() : rest.begin() + at, section.begin(), section.end());
+    // ... and the note doesn't end in more blank lines than before.
+    int trailing = 0;
+    for (int i = count - 1; i >= 0 && blank(lines[size_t(i)]); --i)
+        ++trailing;
+    int now = 0;
+    for (int i = int(rest.size()) - 1; i >= 0 && blank(rest[size_t(i)]); --i)
+        ++now;
+    for (; now > trailing && !rest.empty(); --now)
+        rest.pop_back();
+    std::u16string result;
+    for (size_t i = 0; i < rest.size(); ++i) {
+        result += rest[i];
+        if (i + 1 < rest.size() && (rest[i].empty() || rest[i].back() != u'\n'))
+            result += newline;
+    }
+    return result;
+}
+
+std::u16string hardLineBreaks(std::u16string_view text, std::u16string_view marker)
+{
+    const std::vector<std::u16string_view> lines = splitLines(text);
+    const std::vector<BlockInfo> blocks = parseBlocks(lines);
+    const auto prose = [](BlockType type) { return type == BlockType::Paragraph || type == BlockType::Quote; };
+    std::u16string result;
+    result.reserve(text.size() + text.size() / 20);
+    size_t start = 0;
+    for (size_t i = 0; i < lines.size(); ++i) {
+        const size_t newline = text.find(u'\n', start);
+        const size_t end = newline == std::u16string_view::npos ? text.size() : newline;
+        std::u16string_view line = text.substr(start, end - start);
+        const bool cr = !line.empty() && line.back() == u'\r';
+        if (cr)
+            line.remove_suffix(1);
+        result += line;
+        // The next line goes on in the same paragraph (or quote): break here, unless the line already does.
+        const bool breaks = i + 1 < lines.size() && prose(blocks[i].type) && blocks[i + 1].type == blocks[i].type
+                            && !lines[i + 1].empty() && !line.ends_with(u"  ") && !line.ends_with(u'\\')
+                            && blocks[i + 1].calloutStart < 0;
+        if (breaks)
+            result += marker;
+        if (cr)
+            result += u'\r';
+        if (newline == std::u16string_view::npos)
+            break;
+        result += u'\n';
+        start = newline + 1;
+    }
+    return result;
+}
+
 } // namespace md

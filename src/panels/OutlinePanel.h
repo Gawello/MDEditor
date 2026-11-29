@@ -25,12 +25,15 @@ public:
     // Obsidian's outline toolbar: only headings containing `text` (and the ones above them); all collapsed or not.
     void setFilter(const QString &text);
     void setCollapsed(bool collapsed);
+    // Drag and drop: the section of the heading on `headingLine` dropped at a point of the tree's viewport.
+    bool dropSection(int headingLine, const QPoint &viewportPos);
 
 signals:
     void bookmarkRequested(const QString &heading);
 
 protected:
     void showEvent(QShowEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     void markCurrent();

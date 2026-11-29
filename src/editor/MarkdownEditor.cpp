@@ -643,6 +643,45 @@ void MarkdownEditor::toggleWrap(const QString &marker)
     setTextCursor(cursor);
 }
 
+void MarkdownEditor::setRenderedMarkdown(QTextDocument *document, const QString &markdown)
+{
+    if (AppSettings::instance().strictLineBreaks()) {
+        document->setMarkdown(markdown, QTextDocument::MarkdownDialectGitHub);
+        return;
+    }
+    // Qt makes a hard break a new paragraph: the breaks are marked, rendered as soft ones (a space), and the mark and
+    // space then become a line separator inside the paragraph.
+    constexpr char16_t mark = 0xE000;
+    const QString marked = QString::fromStdU16String(md::hardLineBreaks(toView(markdown), std::u16string_view(&mark, 1)));
+    document->setMarkdown(marked, QTextDocument::MarkdownDialectGitHub);
+    QTextCursor cursor(document);
+    cursor.beginEditBlock();
+    for (QTextCursor found = document->find(QString(QChar(mark))); !found.isNull(); found = document->find(QString(QChar(mark)), found)) {
+        const QTextBlock block = found.block();
+        const int next = found.position(); // after the mark
+        const bool space = next - block.position() < block.length() - 1 && document->characterAt(next) == u' ';
+        if (space)
+            found.setPosition(next + 1, QTextCursor::KeepAnchor);
+        found.insertText(QString(QChar::LineSeparator));
+    }
+    cursor.endEditBlock();
+}
+
+bool MarkdownEditor::moveSection(int headingLine, int beforeLine)
+{
+    const QString text = markdown();
+    const QString moved = QString::fromStdU16String(md::moveSection(toView(text), headingLine, beforeLine));
+    if (moved == text)
+        return false;
+    // The cursor goes with the heading: where it lands is the moved text's start.
+    const int length = md::sectionEnd(toView(text), headingLine) - headingLine;
+    const int landed = beforeLine < 0 || beforeLine > headingLine ? (beforeLine < 0 ? document()->blockCount() : beforeLine) - length
+                                                                  : beforeLine;
+    applyText(moved);
+    setTextCursor(QTextCursor(document()->findBlockByNumber(std::max(0, landed))));
+    return true;
+}
+
 // Ctrl+wheel changes the text size, as in Obsidian (QPlainTextEdit only does it when read-only).
 void MarkdownEditor::wheelEvent(QWheelEvent *event)
 {
@@ -3914,7 +3953,7 @@ const MarkdownEditor::Embed *MarkdownEditor::embed(const QString &target) const
     result.document = std::make_shared<QTextDocument>();
     result.document->setDefaultFont(font());
     result.document->setDocumentMargin(0);
-    result.document->setMarkdown(content, QTextDocument::MarkdownDialectGitHub);
+    setRenderedMarkdown(result.document.get(), content);
     result.document->setTextWidth(width - 32);
     const qreal title = QFontMetricsF(font()).height() + 10;
     const qreal body = result.document->size().height();

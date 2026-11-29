@@ -42,7 +42,7 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   (actors, notes, loop/alt/opt/par blocks, activations, autonumber), state diagrams (composite states, forks),
   class diagrams (members, relations, cardinalities), entity relationship diagrams, Gantt charts (sections, dates,
   durations, `after`, done/active/crit, milestones), mind maps, timelines, user journeys, quadrant charts, XY (bar and
-  line) charts, git graphs and pie charts. Click the diagram to edit its source. Other
+  line) charts, git graphs, sankey diagrams and pie charts. Click the diagram to edit its source. Other
   diagram types stay code. Diagrams go into PDF and HTML exports as images
 - Canvas (`.canvas`, the JSON Canvas format Obsidian uses, so boards open in both apps): File → New Canvas or the
   folder panel's New Canvas. Text cards in Markdown, cards for notes (their text), images, PDFs and web links,
@@ -138,7 +138,7 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   (right-click one to pin it to the top)
 - Go → Back / Forward (Alt+← / Alt+→, Ctrl+Alt+← / →, or the mouse's side buttons) through the notes and places
   visited, across tabs and panes; File → Reopen Closed Tab (Ctrl+Shift+T); Ctrl+1…8 go to a tab, Ctrl+9 to the last
-- Right sidebar (Ctrl+Shift+B): Outline of the current note (Ctrl+Shift+L), Search in the folder (Ctrl+Shift+F, match
+- Right sidebar (Ctrl+Shift+B): Outline of the current note (Ctrl+Shift+L; drag a heading to move its section), Search in the folder (Ctrl+Shift+F, match
   case, regular expressions, and Obsidian's syntax: `"phrase"`, `-word`, `OR`, `path:`, `file:`, `tag:`, `line:(…)`,
   `section:(…)`, `block:(…)`, `task:`, `task-todo:`, `task-done:`, `match-case:`, `[property]`, `[property:value]`;
   ⋯ sorts results by name or time, collapses them, or copies them as a list of links);
@@ -156,7 +156,7 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   `{{title}}`, `{{date}}`, `{{time}}` and `{{date:dddd, D MMMM}}`; folders and date format in Settings → Notes
 - Graph view (View → Graph View, Ctrl+G): notes and their links, laid out by a force simulation; drag, zoom, click to
   open, or only the current note and its neighbors (to a chosen depth). Settings beside it: a filter (path words or
-  `tag:x`), color groups (a query and a color), tags, attachments and not-yet-created notes as nodes, orphans, arrows, and the four forces
+  `tag:x`), color groups (a query and a color), Animate (notes appearing in the order they were created), tags, attachments and not-yet-created notes as nodes, orphans, arrows, and the four forces
 - Word and character count in the status bar (of the selection, if any)
 - Tabs (Ctrl+N new, Ctrl+W or middle click to close, Ctrl+Tab to switch); open tabs are restored on the next start.
   Pinned tabs (tab menu → Pin) show a pin instead of the close button and stay open through Ctrl+W, middle
@@ -183,7 +183,8 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   (or `file=` from the open folder, `#Heading` allowed), `mdeditor://new?name=Inbox&content=…&append=true`,
   `mdeditor://search?query=…`; Copy Path → App Link copies one for a file. The installers register the scheme
 - English and Polish interface (Settings → Appearance → Language; the system's language by default)
-- Fonts for the text, the interface and code (Settings → Appearance), each the system's unless chosen; Ctrl+wheel or
+- An accent color of your own over any theme; fonts for the text, the interface and code (Settings → Appearance),
+  each the system's unless chosen; Ctrl+wheel or
   View → Zoom In/Out changes the text size, Reset Zoom (Ctrl+0) brings it back
 - Themes for the whole app: System, Light, Dark, Obsidian, Solarized Light/Dark, Nord, Dracula, plus your own
   JSON themes ([docs/themes.md](docs/themes.md))

@@ -74,7 +74,7 @@ void ThemeManager::initialize()
     applyInterfaceFont();
 
     connect(&AppSettings::instance(), &AppSettings::changed, this, [this](const QString &key) {
-        if (key == QLatin1String(AppSettings::themeKey))
+        if (key == QLatin1String(AppSettings::themeKey) || key == QLatin1String(AppSettings::accentKey))
             apply(AppSettings::instance().theme());
         else if (key == QLatin1String(AppSettings::interfaceFontFamilyKey))
             applyInterfaceFont();
@@ -116,11 +116,22 @@ void ThemeManager::apply(const QString &id)
 {
     const Theme *theme = find(id);
     m_current = theme ? *theme : m_builtin.front();
+    // Settings → Appearance: an accent color of the user's own, over the theme's.
+    const QColor accent = AppSettings::instance().accent();
+    if (accent.isValid())
+        m_current.accent = accent;
 
     if (m_current.system) {
         // Back to the platform look; a default-constructed palette resets to the platform palette.
         QApplication::setStyle(QStyleFactory::create(m_platformStyle));
         QApplication::setPalette(QPalette());
+        if (accent.isValid()) {
+            QPalette palette = QApplication::palette();
+            palette.setColor(QPalette::Highlight, accent);
+            palette.setColor(QPalette::HighlightedText, accent.lightnessF() > 0.6 ? QColor(Qt::black) : QColor(Qt::white));
+            palette.setColor(QPalette::Link, accent);
+            QApplication::setPalette(palette);
+        }
     } else {
         // Native Windows styles ignore custom palettes, Fusion follows them everywhere.
         if (QApplication::style()->name().compare(QLatin1String("fusion"), Qt::CaseInsensitive) != 0)
