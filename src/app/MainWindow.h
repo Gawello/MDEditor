@@ -127,6 +127,7 @@ private:
     void updateLinksAfterMove(const QHash<QString, QString> &moved, bool ownLinks = true);
     void deletePath(const QString &path);
     void newNote(const QString &folder);
+    void newCanvas(const QString &folder); // File → New Canvas, the folder panel
     void newFolder(const QString &folder);
     void duplicateFile(const QString &path);
     void newFile();

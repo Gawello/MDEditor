@@ -43,6 +43,133 @@
     </message>
 </context>
 <context>
+    <name>CanvasView</name>
+    <message>
+        <source>*%1 not found*</source>
+        <translation>*Nie znaleziono %1*</translation>
+    </message>
+    <message>
+        <source>%1 doesn&apos;t exist</source>
+        <translation>%1 nie istnieje</translation>
+    </message>
+    <message>
+        <source>Edit Label</source>
+        <translation>Edytuj etykietę</translation>
+    </message>
+    <message>
+        <source>Label:</source>
+        <translation>Etykieta:</translation>
+    </message>
+    <message>
+        <source>&amp;Color</source>
+        <translation>&amp;Kolor</translation>
+    </message>
+    <message>
+        <source>&amp;None</source>
+        <translation>&amp;Brak</translation>
+    </message>
+    <message>
+        <source>&amp;Red</source>
+        <translation>&amp;Czerwony</translation>
+    </message>
+    <message>
+        <source>&amp;Orange</source>
+        <translation>&amp;Pomarańczowy</translation>
+    </message>
+    <message>
+        <source>&amp;Yellow</source>
+        <translation>Żół&amp;ty</translation>
+    </message>
+    <message>
+        <source>&amp;Green</source>
+        <translation>&amp;Zielony</translation>
+    </message>
+    <message>
+        <source>&amp;Cyan</source>
+        <translation>Tur&amp;kusowy</translation>
+    </message>
+    <message>
+        <source>&amp;Purple</source>
+        <translation>&amp;Fioletowy</translation>
+    </message>
+    <message>
+        <source>&amp;Edit</source>
+        <translation>&amp;Edytuj</translation>
+    </message>
+    <message>
+        <source>&amp;Open</source>
+        <translation>&amp;Otwórz</translation>
+    </message>
+    <message>
+        <source>Re&amp;name Group…</source>
+        <translation>Zmień &amp;nazwę grupy…</translation>
+    </message>
+    <message>
+        <source>Rename Group</source>
+        <translation>Zmień nazwę grupy</translation>
+    </message>
+    <message>
+        <source>Create &amp;Group</source>
+        <translation>Utwórz &amp;grupę</translation>
+    </message>
+    <message>
+        <source>&amp;Zoom to Selection</source>
+        <translation>Powiększ do &amp;zaznaczenia</translation>
+    </message>
+    <message>
+        <source>&amp;Remove</source>
+        <translation>&amp;Usuń</translation>
+    </message>
+    <message>
+        <source>Edit &amp;Label…</source>
+        <translation>Edytuj &amp;etykietę…</translation>
+    </message>
+    <message>
+        <source>Arrow at the &amp;Start</source>
+        <translation>Strzałka na &amp;początku</translation>
+    </message>
+    <message>
+        <source>Arrow at the &amp;End</source>
+        <translation>Strzałka na koń&amp;cu</translation>
+    </message>
+    <message>
+        <source>Add &amp;Card</source>
+        <translation>Dodaj &amp;kartę</translation>
+    </message>
+    <message>
+        <source>Add &amp;Note or File…</source>
+        <translation>Dodaj &amp;notatkę lub plik…</translation>
+    </message>
+    <message>
+        <source>Add Note or File</source>
+        <translation>Dodaj notatkę lub plik</translation>
+    </message>
+    <message>
+        <source>Add &amp;Web Page…</source>
+        <translation>Dodaj stronę &amp;WWW…</translation>
+    </message>
+    <message>
+        <source>Add Web Page</source>
+        <translation>Dodaj stronę WWW</translation>
+    </message>
+    <message>
+        <source>Address:</source>
+        <translation>Adres:</translation>
+    </message>
+    <message>
+        <source>Zoom to &amp;Fit</source>
+        <translation>Dopasuj do &amp;okna</translation>
+    </message>
+    <message>
+        <source>Zoom &amp;In</source>
+        <translation>&amp;Powiększ</translation>
+    </message>
+    <message>
+        <source>Zoom &amp;Out</source>
+        <translation>Po&amp;mniejsz</translation>
+    </message>
+</context>
+<context>
     <name>CloudDrive</name>
     <message>
         <source>Signing in to Google didn&apos;t finish.</source>
@@ -212,6 +339,10 @@
     <message>
         <source>Stopped waiting for the drive.</source>
         <translation>Przestano czekać na dysk.</translation>
+    </message>
+    <message>
+        <source>%1 isn&apos;t a valid canvas: %2</source>
+        <translation>%1 nie jest prawidłowym płótnem: %2</translation>
     </message>
     <message>
         <source>%1 has bytes that aren&apos;t valid %2: saving will replace them</source>
@@ -580,6 +711,10 @@
         <translation>Nowa &amp;notatka</translation>
     </message>
     <message>
+        <source>New Can&amp;vas</source>
+        <translation>No&amp;we płótno</translation>
+    </message>
+    <message>
         <source>New &amp;Folder</source>
         <translation>Nowy &amp;folder</translation>
     </message>
@@ -741,6 +876,10 @@
         <translation>&amp;Nowa karta</translation>
     </message>
     <message>
+        <source>New Canvas</source>
+        <translation>Nowe płótno</translation>
+    </message>
+    <message>
         <source>Q&amp;uick Switcher…</source>
         <translation>Szybki &amp;przełącznik…</translation>
     </message>
@@ -899,6 +1038,10 @@
     <message>
         <source>&amp;Find…</source>
         <translation>Zna&amp;jdź…</translation>
+    </message>
+    <message>
+        <source>Find isn&apos;t available on a canvas</source>
+        <translation>Wyszukiwanie nie działa na płótnie</translation>
     </message>
     <message>
         <source>R&amp;eplace…</source>
@@ -1492,6 +1635,14 @@ Umieść tam notatki, aby używać ich jako szablonów, albo wybierz inny folder
             <numerusform>%n strona</numerusform>
             <numerusform>%n strony</numerusform>
             <numerusform>%n stron</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n card(s)</source>
+        <translation>
+            <numerusform>%n karta</numerusform>
+            <numerusform>%n karty</numerusform>
+            <numerusform>%n kart</numerusform>
         </translation>
     </message>
     <message numerus="yes">

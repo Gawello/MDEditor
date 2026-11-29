@@ -5,6 +5,7 @@
 #include "app/ExternalChangeBar.h"
 #include "app/FileActions.h"
 #include "app/FindBar.h"
+#include "canvas/CanvasView.h"
 #include "document/Encodings.h"
 #include "editor/MarkdownEditor.h"
 #include "pdf/PdfPages.h"
@@ -83,8 +84,8 @@ void EditorTab::showReader(QTextDocument *document)
     if (!document) {
         if (m_reader)
             m_reader->hide();
-        if (m_pdf)
-            return; // no reading view for PDFs: the editor stays hidden
+        if (m_pdf || (m_canvas && !m_canvas->isHidden()))
+            return; // no reading view for PDFs and canvases: the editor stays hidden
         m_editor->show();
         m_editor->setFocus();
         return;
@@ -235,6 +236,50 @@ bool EditorTab::showPdf(const QByteArray &data, QString &error)
     return true;
 }
 
+bool EditorTab::isCanvasFile(const QString &path)
+{
+    return QFileInfo(path).suffix().compare(QStringLiteral("canvas"), Qt::CaseInsensitive) == 0;
+}
+
+void EditorTab::showCanvas()
+{
+    if (!m_canvas) {
+        m_canvas = new CanvasView(this);
+        m_canvas->setRootFolder(QFileInfo(filePath()).absolutePath());
+        static_cast<QVBoxLayout *>(layout())->insertWidget(layout()->indexOf(m_editor), m_canvas, 1);
+        connect(m_canvas, &CanvasView::statusMessage, this, &EditorTab::statusMessage);
+        connect(m_canvas, &CanvasView::openFileRequested, this, [this](const QString &path, const QString &subpath) {
+            emit openFileRequested(path, subpath.startsWith(u'#') ? subpath.mid(1) : subpath);
+        });
+        connect(m_canvas, &CanvasView::changed, this, [this](const QString &json) {
+            m_canvasWriting = true;
+            m_editor->applyText(json); // one undo step; the tab is modified like any edit
+            m_canvasWriting = false;
+        });
+        connect(m_editor->document(), &QTextDocument::contentsChanged, this, &EditorTab::canvasTextChanged);
+    }
+    canvasTextChanged();
+}
+
+void EditorTab::canvasTextChanged()
+{
+    if (!m_canvas || m_canvasWriting)
+        return;
+    QString error;
+    if (m_canvas->setSource(m_editor->document()->toPlainText(), &error)) {
+        m_editor->hide();
+        m_title->hide();
+        m_canvas->show();
+        setFocusProxy(m_canvas);
+        return;
+    }
+    // Not a canvas (yet): the text, to be fixed by hand.
+    m_canvas->hide();
+    m_editor->show();
+    setFocusProxy(m_editor);
+    emit statusMessage(tr("%1 isn't a valid canvas: %2").arg(displayName(), error));
+}
+
 bool EditorTab::load(const QString &path, QString &error, bool *binary)
 {
     if (PdfPages::isAvailable() && PdfPages::isPdf(path))
@@ -262,6 +307,8 @@ bool EditorTab::load(const QString &path, QString &error, bool *binary)
     m_editor->setMarkdown(file->text);
     m_editor->document()->setModified(false);
     m_changeBar->hide();
+    if (isCanvasFile(path))
+        showCanvas();
     emit stateChanged();
     if (file->lossy)
         emit statusMessage(tr("%1 has bytes that aren't valid %2: saving will replace them")
@@ -417,6 +464,8 @@ void EditorTab::openTwin(EditorTab *copy)
     copy->m_editor->setMarkdownMode(m_editor->markdownMode());
     copy->m_editor->setMarkdown(m_editor->markdown());
     copy->m_editor->document()->setModified(isModified());
+    if (m_canvas)
+        copy->showCanvas();
     if (!m_group)
         m_group = std::make_shared<QList<QPointer<EditorTab>>>(QList<QPointer<EditorTab>>{this});
     m_group->append(copy);

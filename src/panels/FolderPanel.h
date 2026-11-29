@@ -40,6 +40,7 @@ signals:
     void deleteRequested(const QString &path);
     void duplicateRequested(const QString &path);
     void newNoteRequested(const QString &folder);
+    void newCanvasRequested(const QString &folder);
     void newFolderRequested(const QString &folder);
     void rootRequested(const QString &folder);
     void headingRequested(const QString &path, const QString &heading); // a heading bookmark

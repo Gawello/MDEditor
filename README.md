@@ -40,6 +40,13 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   (actors, notes, loop/alt/opt/par blocks, activations, autonumber), state diagrams (composite states, forks),
   class diagrams (members, relations, cardinalities) and pie charts. Click the diagram to edit its source. Other
   diagram types stay code. Diagrams go into PDF and HTML exports as images
+- Canvas (`.canvas`, the JSON Canvas format Obsidian uses, so boards open in both apps): File → New Canvas or the
+  folder panel's New Canvas. Text cards in Markdown, cards for notes (their text), images, PDFs and web links,
+  groups, arrows with labels and colors. Double-click the background for a card, a card to edit or open it; drag
+  cards to move them, their corner to resize, a dot on a side to draw an arrow; right-click for colors, groups and
+  more; drop files from the folder panel or the desktop. The wheel scrolls, Ctrl+wheel zooms, Shift+1 fits it all,
+  the middle button or Space+drag pans. Undo, saving and split views work as for notes; the file is written the way
+  Obsidian writes it, changing only what was edited
 - Presentations (View → Start Presentation, or the tab's menu): the note full screen, one slide at a time, slides
   separated by `---` lines; arrows, Space, Page Up/Down, Home/End or a click move between them, Esc ends (back in the
   note at the last slide shown). Images, tables and diagrams are drawn

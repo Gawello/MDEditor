@@ -154,6 +154,12 @@ src/notes/PropertyTypes property types chosen by the user (AppSettings `notes/pr
 src/notes/NoteEdits     changing closed notes byte-faithfully (background); Completions: [[/# suggestions
 src/app/Translation     UI language: translators from `:/translations/*.qm`, `source()` for language-independent ids
 src/app/PopoutWindow    a pane of tabs in a window of its own (Obsidian's pop-out window)
+src/markdown/JsonCanvas  Qt-free ordered JSON (json::Value, objects keep key order) and canvas::Canvas: parse, write in
+                        Obsidian's layout (one node/edge per line, tabs), unknown keys kept in place, so an untouched file
+                        writes back byte for byte
+src/canvas/CanvasView   the board (QGraphicsView): CanvasNodeItem cards/groups (content cached by a key, files read on
+                        change only), CanvasEdgeItem arrows (cubic from side to side), editing through a proxied
+                        QPlainTextEdit. Every edit changes the model and emits `changed(json)`
 src/app/PresentationWindow  Slides: md::splitSlides (src/markdown/Slides, Qt-free: `---` not under a paragraph line,
                         outside fences, front matter dropped), each slide drawn by Export::document with a large font;
                         full screen with the screen's geometry set too (no window manager ignores full screen)
@@ -192,6 +198,10 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
   menu actions with shortcuts are added to it (a window shortcut fires in every window its action is in). Its close
   button asks `closePopout` (closes the tabs, asking); its last tab going removes it; `WA_QuitOnClose` is off and
   `closeEvent` hides them, or the application wouldn't quit. Session/workspace key `windows`: pane index + geometry.
+- Canvases: `EditorTab::showCanvas` after a text load of a `.canvas`. The JSON stays in the hidden editor: the view's
+  `changed` goes in with `applyText` (one undo step, modified flag), and the editor document's `contentsChanged`
+  (undo, reload, a twin's mirrored edit) calls `setSource`, which rebuilds the items. Text that doesn't parse shows
+  the editor instead. Undo/Redo are the window's actions on the (hidden) current editor.
 - PDFs: `EditorTab::load` hands `.pdf` to `loadPdf` (bytes via `Document::readBytes` off the GUI thread, then
   `PdfViewer::open`, which keeps a QBuffer the QPdfDocument reads). The editor stays empty, read-only and hidden,
   so the tab is never modified; `save` is a no-op for its own path and copies the bytes for Save As; `reload`

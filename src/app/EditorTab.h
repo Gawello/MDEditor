@@ -15,6 +15,7 @@ class QTextBrowser;
 class QTextDocument;
 class MarkdownEditor;
 class PdfViewer;
+class CanvasView;
 struct LoadedFile;
 
 // One open file: the editor widget plus the file it's bound to.
@@ -28,6 +29,10 @@ public:
     MarkdownEditor *editor() const { return m_editor; }
     // A PDF shown instead of the editor (when the build has Qt Pdf); the editor stays empty and read-only.
     PdfViewer *pdfViewer() const { return m_pdf; }
+    // A .canvas file shown as a board. Its JSON stays in the (hidden) editor: saving, undo, reloads and other
+    // views work as for text, and the board shows whatever the text says.
+    CanvasView *canvasView() const { return m_canvas; }
+    static bool isCanvasFile(const QString &path);
     FindBar *findBar() const { return m_findBar; }
     QString filePath() const { return m_document.filePath(); }
     QString displayName() const { return m_document.displayName(); }
@@ -89,6 +94,7 @@ signals:
     void renameRequested(const QString &newName); // the inline title was edited: "Name.md"
     void readerLinkClicked(const QString &target); // a link in the reading view, as written
     void statusMessage(const QString &message);
+    void openFileRequested(const QString &path, const QString &anchor); // a card on the canvas
     void diskCheckFinished();
 
 protected:
@@ -104,6 +110,8 @@ private:
     void shareFileState(); // after a save or reload: the twin has the same file version now
     bool showPdf(const QByteArray &data, QString &error);
     bool loadPdf(const QString &path, QString &error, bool reloading);
+    void showCanvas();
+    void canvasTextChanged();
 
     MarkdownEditor *m_editor;
     std::shared_ptr<QList<QPointer<EditorTab>>> m_group; // the views of this file, this one included
@@ -118,6 +126,8 @@ private:
     QLineEdit *m_title;
     QTextBrowser *m_reader = nullptr;
     PdfViewer *m_pdf = nullptr;
+    CanvasView *m_canvas = nullptr;
+    bool m_canvasWriting = false; // the board's own edit going into the text
     Document m_document;
     QFutureWatcher<DiskCheck> m_diskCheck;
     QString m_checkedPath;

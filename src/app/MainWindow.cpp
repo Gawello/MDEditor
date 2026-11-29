@@ -18,6 +18,7 @@
 #include "app/PaletteDialog.h"
 #include "app/PopoutWindow.h"
 #include "app/PresentationWindow.h"
+#include "canvas/CanvasView.h"
 #include "app/UpdateController.h"
 #include "document/Encodings.h"
 #include "editor/EditorTheme.h"
@@ -267,6 +268,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_folderPanel, &FolderPanel::deleteRequested, this, &MainWindow::deletePath);
     connect(m_folderPanel, &FolderPanel::duplicateRequested, this, &MainWindow::duplicateFile);
     connect(m_folderPanel, &FolderPanel::newNoteRequested, this, &MainWindow::newNote);
+    connect(m_folderPanel, &FolderPanel::newCanvasRequested, this, &MainWindow::newCanvas);
     connect(m_folderPanel, &FolderPanel::newFolderRequested, this, &MainWindow::newFolder);
     connect(m_folderPanel, &FolderPanel::rootRequested, this, &MainWindow::openFolder);
     connect(m_folderPanel, &FolderPanel::headingRequested, this, [this](const QString &path, const QString &heading) {
@@ -361,6 +363,9 @@ void MainWindow::createMenus()
 {
     QMenu *file = menuBar()->addMenu(tr("&File"));
     file->addAction(tr("&New Tab"), QKeySequence::New, this, &MainWindow::newFile);
+    file->addAction(tr("New Canvas"), this, [this] {
+        QMetaObject::invokeMethod(this, [this] { newCanvas(newNoteFolder()); }, Qt::QueuedConnection);
+    });
     // Ctrl+O is Obsidian's quick switcher; the file dialog moves to Ctrl+Alt+O.
     file->addAction(tr("Q&uick Switcher…"), QKeySequence(Qt::CTRL | Qt::Key_O), this, [this] {
         QMetaObject::invokeMethod(this, &MainWindow::showQuickSwitcher, Qt::QueuedConnection);
@@ -464,6 +469,8 @@ void MainWindow::createMenus()
     edit->addAction(tr("&Find…"), QKeySequence::Find, this, [this] {
         if (PdfViewer *pdf = currentTab()->pdfViewer())
             pdf->openFind();
+        else if (CanvasView *canvas = currentTab()->canvasView(); canvas && canvas->isVisible())
+            statusBar()->showMessage(tr("Find isn't available on a canvas"), 4000);
         else
             currentTab()->findBar()->openFind();
     });
@@ -602,12 +609,16 @@ void MainWindow::createMenus()
     view->addAction(tr("Zoom &In"), QKeySequence::ZoomIn, this, [this] {
         if (PdfViewer *pdf = currentTab()->pdfViewer())
             pdf->zoomIn();
+        else if (CanvasView *canvas = currentTab()->canvasView(); canvas && canvas->isVisible())
+            canvas->zoomIn();
         else
             currentEditor()->zoomIn(1);
     });
     view->addAction(tr("Zoom &Out"), QKeySequence::ZoomOut, this, [this] {
         if (PdfViewer *pdf = currentTab()->pdfViewer())
             pdf->zoomOut();
+        else if (CanvasView *canvas = currentTab()->canvasView(); canvas && canvas->isVisible())
+            canvas->zoomOut();
         else
             currentEditor()->zoomOut(1);
     });
@@ -1842,6 +1853,18 @@ EditorTab *MainWindow::addTab(QTabWidget *pane)
             updateBacklinkCount();
         }
     });
+    connect(tab, &EditorTab::openFileRequested, this, [this, tab](const QString &path, const QString &anchor) {
+        followLink(tab, path, anchor, false);
+    });
+    connect(tab, &EditorTab::stateChanged, this, [this, tab] {
+        // A canvas's file cards start at the open folder (Obsidian's vault root) when it's in there.
+        if (CanvasView *canvas = tab->canvasView()) {
+            const QString root = m_folderPanel->rootPath();
+            const QString folder = QFileInfo(tab->filePath()).absolutePath();
+            const bool inside = !root.isEmpty() && !QDir(root).relativeFilePath(folder).startsWith(QStringLiteral(".."));
+            canvas->setRootFolder(inside ? root : folder);
+        }
+    });
     connect(tab->editor(), &MarkdownEditor::linkRequested, this,
             [this, tab](const QString &path, const QString &anchor, bool toTheRight, bool newName) {
                 followLink(tab, path, anchor, toTheRight, newName);
@@ -2930,6 +2953,10 @@ void MainWindow::updateWordCount()
         m_wordCount->setText(tr("%n page(s)", nullptr, pdf->pageCount()));
         return;
     }
+    if (const CanvasView *canvas = tab->canvasView(); canvas && !canvas->isHidden()) {
+        m_wordCount->setText(tr("%n card(s)", nullptr, int(canvas->model().nodes.size())));
+        return;
+    }
     const QTextCursor cursor = tab->editor()->textCursor();
     const bool selection = cursor.hasSelection();
     // Selections and normal notes are counted at once; very long files only when the typing stops.
@@ -3566,6 +3593,27 @@ void MainWindow::deletePath(const QString &path)
     m_history.remove(QDir::cleanPath(path));
     updateHistoryActions();
     statusBar()->showMessage(tr("Deleted %1").arg(info.fileName()), 5000);
+}
+
+void MainWindow::newCanvas(const QString &folder)
+{
+    bool ok = false;
+    QString name = QInputDialog::getText(this, tr("New Canvas"), tr("Name:"), QLineEdit::Normal, tr("Untitled"), &ok)
+                       .trimmed();
+    if (!ok)
+        return;
+    if (const QString problem = FileActions::checkName(name); !problem.isEmpty()) {
+        QMessageBox::warning(this, tr("New Canvas"), problem);
+        return;
+    }
+    if (!EditorTab::isCanvasFile(name))
+        name += QStringLiteral(".canvas");
+    const FileActions::Result result = FileActions::createFile(QDir(folder).filePath(name), this);
+    if (!result.ok) {
+        QMessageBox::warning(this, tr("New Canvas"), tr("Cannot create %1:\n%2").arg(name, result.error));
+        return;
+    }
+    openFile(result.path);
 }
 
 void MainWindow::newNote(const QString &folder)
