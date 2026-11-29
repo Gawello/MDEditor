@@ -207,6 +207,26 @@ QWidget *SettingsDialog::createNotesPage()
         AppSettings::instance().setValue(QString::fromLatin1(AppSettings::linkFormatKey), linkFormat->currentData());
     });
     links->addRow(tr("New link format"), linkFormat);
+    auto *startup = new QComboBox(page);
+    startup->setObjectName(QStringLiteral("startup"));
+    startup->addItem(tr("The last session's tabs"), QStringLiteral("session"));
+    startup->addItem(tr("A new note"), QStringLiteral("new"));
+    startup->addItem(tr("Today's daily note"), QStringLiteral("daily"));
+    startup->addItem(tr("A file from the open folder"), QStringLiteral("file"));
+    startup->setCurrentIndex(std::max(0, startup->findData(settings.startup())));
+    auto *startupFile = new QLineEdit(settings.startupFile(), page);
+    startupFile->setObjectName(QStringLiteral("startupFile"));
+    startupFile->setPlaceholderText(tr("Path in the open folder, e.g. Home.md"));
+    startupFile->setEnabled(settings.startup() == u"file");
+    connect(startup, &QComboBox::currentIndexChanged, this, [startup, startupFile] {
+        AppSettings::instance().setValue(QString::fromLatin1(AppSettings::startupKey), startup->currentData());
+        startupFile->setEnabled(startup->currentData().toString() == u"file");
+    });
+    connect(startupFile, &QLineEdit::editingFinished, this, [startupFile] {
+        AppSettings::instance().setValue(QString::fromLatin1(AppSettings::startupFileKey), startupFile->text().trimmed());
+    });
+    links->addRow(tr("Open at startup"), startup);
+    links->addRow(QString(), startupFile);
     auto *wikiLinks = new QCheckBox(tr("Use [[Wikilinks]] (off: Markdown links)"), page);
     wikiLinks->setObjectName(QStringLiteral("wikiLinks"));
     wikiLinks->setChecked(settings.wikiLinks());

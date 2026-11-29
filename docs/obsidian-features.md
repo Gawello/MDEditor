@@ -23,7 +23,7 @@ any text file can be edited, not just Markdown.
 | Headings, bold, italic, strikethrough, `==highlight==`, inline code | ✅ | | | |
 | Colored highlights (red, orange, yellow, green, blue, purple; new in 1.15) | ✅ | `==🔴text==`, as Obsidian writes it | | |
 | Bullet, numbered and task lists, nested | ✅ | | | |
-| Custom task statuses (`[/]`, `[-]`, `[>]`…) | ❌ | Rendered as icons by many themes | P3 | S |
+| Custom task statuses (`[/]`, `[-]`, `[>]`…) | ✅ | Any character; `/ - > < ! ?` get their own marks, `x` and `-` strike the text | | |
 | Tables with rich editing | ✅ | Row/column menus, sort, alignment, Prettify | | |
 | Code blocks with syntax colors | ✅ | ~22 languages | | |
 | Math (`$…$`, `$$…$$`, MathJax) | 🟡 | MicroTeX covers most LaTeX; no MathJax extensions | P3 | M |
@@ -31,7 +31,7 @@ any text file can be edited, not just Markdown.
 | Callouts (`> [!type]`, foldable `+`/`-`) | ✅ | Missing: icons, nested callouts, custom types | P2 | S |
 | Comments `%%…%%` | ✅ | | | |
 | Footnotes `[^1]` | ✅ | Superscript, hover text, Ctrl+click to definition | | |
-| Inline footnotes `^[text]` | ❌ | | P3 | S |
+| Inline footnotes `^[text]` | ✅ | Raised in place; listed in View → Footnotes as ^1, ^2… | | |
 | Horizontal rules, blockquotes | ✅ | | | |
 | HTML character references (`&rarr;`) | ✅ | | | |
 | Inline HTML (`<span>`, `<details>`, `<iframe>`) | ❌ | At least `<br>`, `<sub>`, `<sup>`, `<u>`, `<kbd>` | P3 | M |
@@ -73,7 +73,7 @@ any text file can be edited, not just Markdown.
 | Insert current date / time | ✅ | Format → Insert → Current Date / Current Time | | |
 | "Search for “selection”" in the right-click menu | ✅ | | | |
 | Image right-click menu: copy image, swap file, remove, delete file; resize by dragging | ✅ | No "swap file" | | |
-| Callout right-click: change type (Info, Tip, Warning…), edit | ❌ | | P3 | S |
+| Callout right-click: change type (Info, Tip, Warning…), edit | ✅ | Callout Type submenu | | |
 | Edit link / edit tag dialogs, "Delete footnote and reference" | ❌ | | P3 | S |
 | Prettify / format code | ✅ | MDEditor extra: JSON, XML, CSS, C-like, Python, tables | | |
 
@@ -101,7 +101,7 @@ any text file can be edited, not just Markdown.
 | Graph timelapse animation | ❌ | | P3 | S |
 | Tags `#tag`, nested `#a/b` | ✅ | Pills in the text, Tags pane with counts | | |
 | Tag autocomplete | ✅ | Most used first | | |
-| Rename a tag everywhere | ❌ | | P3 | M |
+| Rename a tag everywhere | ✅ | Tags pane right-click → Rename Tag…: inline, nested and front matter tags | | |
 
 ## 4. Properties (frontmatter)
 
@@ -129,19 +129,19 @@ any text file can be edited, not just Markdown.
 | Bookmarks: files and folders | ✅ | | | |
 | Bookmarks: searches, headings, graphs, groups | 🟡 | Headings (outline right-click, Go menu) and searches (☆ in the search panel, Go menu); no graphs or groups | P3 | M |
 | Outline (table of contents, auto-scroll to the current section) | ✅ | | | |
-| Outline: filter, collapse all, drag a heading to move its section | ❌ | | P3 | M |
-| Tags pane: sort by name / frequency, nested or flat, filter | 🟡 | Sorted list with counts | P3 | S |
+| Outline: filter, collapse all, drag a heading to move its section | 🟡 | Filter and collapse all; no dragging | P3 | M |
+| Tags pane: sort by name / frequency, nested or flat, filter | 🟡 | Nested, by name or count; no flat view or filter | P3 | S |
 | Footnotes pane, file properties pane, all properties pane | ✅ | View → Footnotes, File Properties, All Properties | | |
 | Random note | ✅ | Go → Open Random Note | | |
 | Recent files | ✅ | File → Open Recent | | |
-| Default file to open at startup (last session / new note / a file / daily note) | 🟡 | Restores the last session | P3 | S |
+| Default file to open at startup (last session / new note / a file / daily note) | ✅ | Settings → Notes → Open at startup | | |
 
 ## 6. Files and folders
 
 | Obsidian | MDEditor | Notes | Prio | Effort |
 |---|---|---|---|---|
 | File explorer: create, rename, move (drag), duplicate, delete | ✅ | | | |
-| Sort by name / modified / created | 🟡 | Name and modified; not created | P3 | S |
+| Sort by name / modified / created | ✅ | ⇅ in the folder panel | | |
 | Explorer toolbar: auto-reveal current file, expand / collapse all, filter | 🟡 | The current file is always shown; collapse all; no filter | P3 | S |
 | Select several files (Ctrl/Shift+click): move, delete, bookmark, new folder with them | ✅ | No "new folder with them" | | |
 | "Search in folder" on a folder | ✅ | | | |
@@ -167,9 +167,9 @@ any text file can be edited, not just Markdown.
 | Split panes | ✅ | Any number, right or down, nested; the same note in several panes stays in sync; Move to Pane | | |
 | Undo close tab (Ctrl+Shift+T) | ✅ | | | |
 | Go to tab 1–8 (Ctrl+1…8), last tab (Ctrl+9) | ✅ | | | |
-| Tab list drop-down (all open tabs, close all, bookmark all) | ❌ | | P3 | S |
+| Tab list drop-down (all open tabs, close all, bookmark all) | ✅ | ⌄ next to the table button | | |
 | "Open linked view" for a note: its local graph, backlinks, outline, properties beside it | ❌ | | P3 | S |
-| Status bar: backlink and property counts, editing mode switch | 🟡 | Words, encoding and line endings shown | P3 | S |
+| Status bar: backlink and property counts, editing mode switch | 🟡 | Backlinks, words, editing mode (live preview / source / reading), encoding; no property count | P3 | S |
 | Window always on top | ✅ | View → Always on Top | | |
 | Pinned tabs | ✅ | Tab menu Pin/Unpin, File → Toggle Pin Tab; a pin instead of the close button (click unpins); Ctrl+W, middle click and Close Others/All skip them; never reused; kept in the session | | |
 | Stacked tabs | ❌ | | P3 | M |

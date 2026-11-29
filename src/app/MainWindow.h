@@ -78,6 +78,8 @@ public:
     // The heading on line `block` of `tab`'s note gets `text`; links to it ([[Note#Heading]], [x](Note.md#heading),
     // [[#Heading]]) follow, in other notes as Settings → Notes says. False if it isn't a heading.
     bool renameHeading(EditorTab *tab, int block, const QString &text);
+    // #from (and #from/child) becomes #to in every note of the open folder; the number of notes changed.
+    int renameTag(const QString &from, const QString &to);
     void openRandomNote();  // Go → Open Random Note: any other note of the open folder
     QString newUniqueNote(); // File → New Unique Note: named by the time (yyyyMMddHHmm); its path
 
@@ -241,6 +243,7 @@ private:
     QToolButton *m_tableButton = nullptr;
     QToolButton *m_symbolButton = nullptr;
     QToolButton *m_encodingButton = nullptr; // status bar: encoding and line endings of the current tab
+    QToolButton *m_modeButton = nullptr;
     SymbolPicker *m_symbolPicker = nullptr;
     SettingsDialog *m_settingsDialog = nullptr;
     CloudDrive *m_cloudDrive;

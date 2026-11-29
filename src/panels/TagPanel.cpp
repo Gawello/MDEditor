@@ -1,9 +1,11 @@
 #include "panels/TagPanel.h"
 
+#include "app/AppSettings.h"
 #include "notes/NoteIndex.h"
 
 #include <QHeaderView>
 #include <QLabel>
+#include <QMenu>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
@@ -40,6 +42,35 @@ TagPanel::TagPanel(NoteIndex *index, QWidget *parent)
     });
     connect(m_tree, &QTreeWidget::itemClicked, this,
             [this](QTreeWidgetItem *item) { emit tagActivated(item->data(0, tagRole).toString()); });
+    m_tree->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_tree, &QWidget::customContextMenuRequested, this, [this](const QPoint &pos) {
+        QMenu menu(this);
+        if (QTreeWidgetItem *item = m_tree->itemAt(pos)) {
+            const QString tag = item->data(0, tagRole).toString();
+            menu.addAction(tr("&Rename Tag…"), this, [this, tag] {
+                QMetaObject::invokeMethod(this, [this, tag] { emit renameRequested(tag); }, Qt::QueuedConnection);
+            });
+            menu.addSeparator();
+        }
+        QAction *byName = menu.addAction(tr("Sort by &Name"), this, [this] { setSortByCount(false); });
+        QAction *byCount = menu.addAction(tr("Sort by &Count"), this, [this] { setSortByCount(true); });
+        byName->setCheckable(true);
+        byCount->setCheckable(true);
+        byName->setChecked(!sortByCount());
+        byCount->setChecked(sortByCount());
+        menu.exec(m_tree->viewport()->mapToGlobal(pos));
+    });
+    rebuild();
+}
+
+bool TagPanel::sortByCount() const
+{
+    return AppSettings::instance().value(QStringLiteral("tags/sortByCount"), false).toBool();
+}
+
+void TagPanel::setSortByCount(bool byCount)
+{
+    AppSettings::instance().setValue(QStringLiteral("tags/sortByCount"), byCount);
     rebuild();
 }
 
@@ -62,6 +93,7 @@ void TagPanel::rebuild()
         auto *item = parent ? new QTreeWidgetItem(parent) : new QTreeWidgetItem(m_tree);
         item->setText(0, u'#' + (slash > 0 ? tag.mid(slash + 1) : tag));
         item->setText(1, QString::number(counts.value(tag)));
+        item->setData(1, Qt::DisplayRole, counts.value(tag)); // sorted as a number
         item->setTextAlignment(1, Qt::AlignRight | Qt::AlignVCenter);
         item->setForeground(1, palette().brush(QPalette::PlaceholderText));
         item->setToolTip(0, u'#' + tag);
@@ -69,6 +101,8 @@ void TagPanel::rebuild()
         items.insert(tag, item);
     }
     const bool empty = tags.isEmpty();
+    if (sortByCount()) // most used first, at every level
+        m_tree->sortItems(1, Qt::DescendingOrder);
     m_tree->setVisible(!empty);
     m_empty->setVisible(empty);
     m_empty->setText(m_index->root().isEmpty() ? tr("Open a folder to see its tags.")

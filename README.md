@@ -9,7 +9,8 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
 ## Features
 
 - Live preview: headings, **bold**, *italic*, ~~strikethrough~~, ==highlight==, `inline code`, fenced code blocks,
-  quotes, bullet/ordered lists, task lists with clickable checkboxes, horizontal rules
+  quotes, bullet/ordered lists, task lists with clickable checkboxes (and custom statuses: `[/]` half done, `[-]`
+  cancelled, `[>]` forwarded, `[!]`, `[?]`…), horizontal rules
 - Any text file: Markdown files open with the live preview, other text files (code, config, logs, `.txt`) as
   plain text in a monospace font. View → Live Preview (Ctrl+E) switches notes to source mode (every marker shown, colors kept) and other files to Markdown, per tab, View → Word Wrap (Alt+Z) too.
   PDFs open in a viewer tab (below); other files that aren't text (images, archives) open in their default application
@@ -70,7 +71,9 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   the current file), Ctrl+Alt+click or Ctrl+Alt+Enter in the next pane (a new one to the right if there is none). `[[Note#Heading]]`, `[[Note#^block]]`,
   `[[#Heading]]` and `[x](Note.md#heading-slug)` scroll to the heading or block; `[[Note]]` also finds a note by
   its `aliases:`; following a link to a note that doesn't exist creates it where new notes go
-- Footnotes (View → Footnotes): the note's footnotes with their text; click one to go to its reference or definition
+- Tags pane: nested tags with their counts, sorted by name or count; right-click → Rename Tag… renames it in every note
+  (`#tag`, `#tag/child` and front matter lists)
+- Footnotes (View → Footnotes; inline `^[text]` ones too): the note's footnotes with their text; click one to go to its reference or definition
 - Backlinks (View → Backlinks, or the "N backlinks" button in the status bar): the notes linking to this one with
   their lines, and unlinked mentions of its name or aliases with a Link button that turns one into a `[[link]]`
   (closed notes are changed on disk with their own encoding and line endings). View → Outgoing Links lists this
@@ -84,6 +87,7 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
 - The note's name is shown as a title above it; editing it renames the file (links follow)
 - Folder panel: sort by name or modification time (⇅, folders first, natural number order), collapse all (⊟),
   Ctrl/Shift+click to select several items and move, bookmark or delete them together, Search in Folder on a folder
+- What opens at startup (Settings → Notes): the last session's tabs, a new note, today's daily note or a given file
 - Where new notes go (the open folder, the current note's folder or a given one) and where pasted images go (a
   subfolder, next to the note, or a folder in the open folder); File → Open Recent lists recent folders too
 - New links (dropped files, pasted images, `[[` suggestions) as Obsidian makes them: `[[wiki]]` or Markdown links, by the
@@ -92,7 +96,8 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
 - Settings → Hotkeys: every menu command's shortcut can be changed or removed (search by name or key, conflicts
   pointed out, Reset for the default)
 - Smaller Obsidian commands: Insert → Current Date / Current Time, Go → Open Random Note, File → New Unique Note
-  (a timestamp name), View → Full Screen (F11) and Always on Top; the command palette lists recently used commands first
+  (a timestamp name), View → Full Screen (F11) and Always on Top; the command palette lists recently used commands first;
+  the ⌄ button lists the pane's tabs (Close All, Bookmark All); the status bar switches live preview / source / reading
 - Version history (File → Version History): a copy of each note is kept when it's opened and when it's saved (at
   most every 5 minutes, for 7 days; Settings → Notes), and any of them can be brought back
 - File → Export to PDF (A4) or HTML: the note rendered without its front matter, with embedded notes' text, callout

@@ -576,3 +576,94 @@ TEST_CASE(small_obsidian_commands)
     for (EditorTab *t : window.findChildren<EditorTab *>())
         t->editor()->document()->setModified(false);
 }
+
+#include "app/Bookmarks.h"
+
+#include <QMenu>
+#include <QToolButton>
+
+TEST_CASE(tab_list_lists_and_acts_on_all_tabs)
+{
+    QTemporaryDir dir;
+    QStringList paths;
+    for (const char *name : {"one.md", "two.md", "three.md"}) {
+        QFile file(dir.filePath(QString::fromLatin1(name)));
+        CHECK(file.open(QIODevice::WriteOnly));
+        file.write("x\n");
+        paths << QFileInfo(file).absoluteFilePath();
+    }
+    QSettings().remove(QStringLiteral("session"));
+    QSettings().remove(QStringLiteral("bookmarks"));
+    MainWindow window;
+    window.show();
+    for (const QString &path : paths)
+        CHECK(window.openFile(path));
+    auto *button = window.findChild<QToolButton *>(QStringLiteral("tabList"));
+    CHECK(button && button->menu());
+    if (!button || !button->menu())
+        return;
+    QMenu *menu = button->menu();
+    emit menu->aboutToShow();
+    QList<QAction *> entries;
+    for (QAction *a : menu->actions()) {
+        if (!a->isSeparator())
+            entries << a;
+    }
+    CHECK(entries.size() == 5); // three tabs, Bookmark All, Close All
+    CHECK(entries[2]->isChecked()); // the current one
+    entries[0]->trigger();
+    EditorTab *current = qobject_cast<EditorTab *>(window.findChild<QTabWidget *>()->currentWidget());
+    CHECK(current && current->filePath() == paths[0]);
+    entries[3]->trigger(); // Bookmark All
+    for (const QString &path : paths)
+        CHECK(Bookmarks::contains(path));
+    QSettings().remove(QStringLiteral("bookmarks"));
+}
+
+#include "app/AppSettings.h"
+
+TEST_CASE(what_opens_at_startup)
+{
+    QTemporaryDir dir;
+    for (const char *name : {"Home.md", "Other.md"}) {
+        QFile file(dir.filePath(QString::fromLatin1(name)));
+        CHECK(file.open(QIODevice::WriteOnly));
+        file.write("x\n");
+    }
+    QSettings().remove(QStringLiteral("session"));
+    QSettings().remove(QStringLiteral("window"));
+    {
+        MainWindow window;
+        window.openFolder(dir.path());
+        CHECK(window.openFile(dir.filePath(QStringLiteral("Other.md"))));
+        window.close(); // the session: the folder and Other.md
+    }
+    const auto opened = [](MainWindow &window) {
+        QStringList names;
+        for (EditorTab *tab : window.findChildren<EditorTab *>())
+            names << (tab->isUntitled() ? QStringLiteral("(new)") : QFileInfo(tab->filePath()).fileName());
+        names.sort();
+        return names;
+    };
+    AppSettings &settings = AppSettings::instance();
+    {
+        MainWindow window;
+        window.restoreSession({});
+        CHECK(opened(window).contains(QStringLiteral("Other.md")));
+    }
+    settings.setValue(QString::fromLatin1(AppSettings::startupKey), QStringLiteral("file"));
+    settings.setValue(QString::fromLatin1(AppSettings::startupFileKey), QStringLiteral("Home.md"));
+    {
+        MainWindow window;
+        window.restoreSession({});
+        CHECK(opened(window) == QStringList{QStringLiteral("Home.md")});
+    }
+    settings.setValue(QString::fromLatin1(AppSettings::startupKey), QStringLiteral("new"));
+    {
+        MainWindow window;
+        window.restoreSession({});
+        CHECK(!opened(window).contains(QStringLiteral("Other.md")));
+    }
+    settings.setValue(QString::fromLatin1(AppSettings::startupKey), QStringLiteral("session"));
+    QSettings().remove(QStringLiteral("session"));
+}

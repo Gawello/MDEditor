@@ -276,6 +276,33 @@ private:
             r.footnotes.push_back({i, close + 1, i + 2, close, definition});
             i = close;
         }
+        // ^[text]: an inline footnote, its text in place (links and emphasis inside still work).
+        for (int i = 0; i + 2 < n; ++i) {
+            if (locked[i] || s[i] != u'^' || s[i + 1] != u'[' || locked[i + 1])
+                continue;
+            int depth = 0;
+            int close = -1;
+            for (int j = i + 1; j < n && close < 0; ++j) {
+                if (locked[j] && j > i + 1)
+                    continue;
+                if (s[j] == u'[')
+                    ++depth;
+                else if (s[j] == u']' && --depth == 0)
+                    close = j;
+            }
+            if (close <= i + 2)
+                continue;
+            mark(i, i + 2, Marker, true);
+            for (int j = i + 2; j < close; ++j)
+                r.styles[size_t(j)] |= InlineFootnote;
+            mark(close, close + 1, Marker, true);
+            FootnoteRange range{i, close + 1, i + 2, close, false};
+            range.inlineNote = true;
+            r.footnotes.push_back(range);
+            i = close;
+        }
+        std::sort(r.footnotes.begin(), r.footnotes.end(),
+                  [](const FootnoteRange &a, const FootnoteRange &b) { return a.start < b.start; });
     }
 
     // Obsidian's #tags: after a space (or at the start), letters, digits, '_', '-' and '/' for nesting,

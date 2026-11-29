@@ -25,7 +25,7 @@ public:
     // While the tree has the focus: renames its current item in place.
     bool renameCurrent();
     // Name A–Z / Z–A, modified newest / oldest first (folders stay first); kept in the settings.
-    enum class Sort { NameAscending, NameDescending, ModifiedNewest, ModifiedOldest };
+    enum class Sort { NameAscending, NameDescending, ModifiedNewest, ModifiedOldest, CreatedNewest, CreatedOldest };
     void setSort(Sort sort);
     Sort sort() const { return m_sort; }
     void collapseAll();

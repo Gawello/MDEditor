@@ -258,3 +258,57 @@ TEST_CASE(renaming_a_heading_updates_links_to_it)
     }
     AppSettings::instance().setValue(QString::fromLatin1(AppSettings::updateLinksKey), QStringLiteral("ask"));
 }
+
+#include "panels/TagPanel.h"
+
+#include <QTreeWidget>
+
+TEST_CASE(renaming_a_tag_everywhere)
+{
+    QTemporaryDir dir;
+    const auto write = [&dir](const QString &name, const QByteArray &data) {
+        QFile file(dir.filePath(name));
+        CHECK(file.open(QIODevice::WriteOnly));
+        file.write(data);
+        return QFileInfo(file).absoluteFilePath();
+    };
+    const auto read = [](const QString &path) {
+        QFile file(path);
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const QString a = write(QStringLiteral("a.md"), "---\ntags: [idea, x]\n---\nText #idea/sub\n");
+    const QString b = write(QStringLiteral("b.md"), "Open #Idea and #ideas\n");
+    const QString c = write(QStringLiteral("c.md"), "No tags, just idea\n");
+    write(QStringLiteral("d.md"), "#x #x\n");
+    write(QStringLiteral("e.md"), "#x\n"); // #x in three notes: the most used
+    QSettings().remove(QStringLiteral("session"));
+    MainWindow window;
+    window.show();
+    window.openFolder(dir.path());
+    CHECK(window.openFile(b));
+    QElapsedTimer wait;
+    wait.start();
+    while (window.findChild<NoteIndex *>()->notes().size() < 5 && wait.elapsed() < 5000)
+        QApplication::processEvents();
+    CHECK(window.renameTag(QStringLiteral("idea"), QStringLiteral("thought")) == 2);
+    CHECK(read(a) == "---\ntags: [thought, x]\n---\nText #thought/sub\n");
+    CHECK(read(c) == "No tags, just idea\n");
+    EditorTab *tab = nullptr;
+    for (EditorTab *candidate : window.findChildren<EditorTab *>())
+        tab = candidate->filePath() == b ? candidate : tab;
+    CHECK(tab && tab->editor()->markdown() == QStringLiteral("Open #thought and #ideas\n"));
+
+    // The tags pane: by name, or the most used first.
+    auto *tags = window.findChild<TagPanel *>();
+    CHECK(tags != nullptr);
+    if (tags) {
+        wait.restart();
+        while (window.findChild<NoteIndex *>()->scanning() && wait.elapsed() < 5000)
+            QApplication::processEvents();
+        tags->setSortByCount(true);
+        CHECK(tags->tree()->topLevelItem(0)->text(0) == QStringLiteral("#x"));
+        tags->setSortByCount(false);
+    }
+    for (EditorTab *candidate : window.findChildren<EditorTab *>())
+        candidate->editor()->document()->setModified(false);
+}

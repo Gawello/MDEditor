@@ -5,6 +5,8 @@
 
 class MarkdownEditor;
 class QLabel;
+class QLineEdit;
+class QToolButton;
 class QTimer;
 class QTreeWidget;
 class QTreeWidgetItem;
@@ -20,6 +22,9 @@ public:
     void setEditor(MarkdownEditor *editor); // null or a plain-text file: empty
     QTreeWidget *tree() const { return m_tree; }
     void rebuild();
+    // Obsidian's outline toolbar: only headings containing `text` (and the ones above them); all collapsed or not.
+    void setFilter(const QString &text);
+    void setCollapsed(bool collapsed);
 
 signals:
     void bookmarkRequested(const QString &heading);
@@ -29,10 +34,14 @@ protected:
 
 private:
     void markCurrent();
+    void applyFilter();
 
     QPointer<MarkdownEditor> m_editor;
     QTreeWidget *m_tree;
     QLabel *m_empty;
     QTimer *m_timer;
+    QLineEdit *m_filter;
+    QToolButton *m_collapse;
+    bool m_collapsed = false;
     QList<QMetaObject::Connection> m_connections;
 };

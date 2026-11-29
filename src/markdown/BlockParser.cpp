@@ -280,11 +280,12 @@ LineResult parseLine(std::u16string_view line, BlockState state, std::optional<s
         int p = skipWs(line, ind + 1);
         b.type = BlockType::BulletItem;
         b.listMarker = c;
-        if (p + 2 < n && line[p] == u'[' && line[p + 2] == u']'
-            && (line[p + 1] == u' ' || line[p + 1] == u'x' || line[p + 1] == u'X')
-            && (p + 3 == n || isWs(line[p + 3]))) {
+        // Any single character is a task status, as in Obsidian: "[ ]", "[x]", "[/]", "[-]", "[>]"...
+        if (p + 2 < n && line[p] == u'[' && line[p + 2] == u']' && line[p + 1] != u'[' && line[p + 1] != u']'
+            && line[p + 1] != u'\t' && (p + 3 == n || isWs(line[p + 3]))) {
             b.type = BlockType::TaskItem;
             b.checkboxStart = p;
+            b.taskStatus = line[p + 1];
             b.checked = line[p + 1] != u' ';
             p = skipWs(line, p + 3);
         }

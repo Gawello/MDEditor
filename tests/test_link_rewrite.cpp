@@ -101,3 +101,18 @@ TEST_CASE(rewrite_heading_anchors)
               return l.target == u"Plan" ? std::optional<std::u16string>(u"Plan 2") : std::nullopt;
           }) == u"[[#Old Goals]] [[Plan 2#Old Goals]]");
 }
+
+TEST_CASE(rename_a_tag_everywhere)
+{
+    CHECK(renameTag(u"Notes #idea and #Idea/sub, not #ideas or #other/idea.", u"idea", u"thought")
+          == u"Notes #thought and #thought/sub, not #ideas or #other/idea.");
+    CHECK(renameTag(u"```\n#idea\n```\n`#idea` %%#idea%% #idea", u"#idea", u"#thought")
+          == u"```\n#idea\n```\n`#idea` %%#idea%% #thought");
+    // Front matter: every way of writing the tags list; other keys alone.
+    CHECK(renameTag(u"---\ntags: [idea, \"Idea/x\", other]\ntopic: idea\n---\n", u"idea", u"t")
+          == u"---\ntags: [t, \"t/x\", other]\ntopic: idea\n---\n");
+    CHECK(renameTag(u"---\ntags:\n  - idea\n  - '#idea'\n  - ideas\naliases:\n  - idea\n---\nbody #idea\r\n", u"idea", u"t")
+          == u"---\ntags:\n  - t\n  - '#t'\n  - ideas\naliases:\n  - idea\n---\nbody #t\r\n");
+    CHECK(renameTag(u"---\ntag: idea other\n---\n", u"idea", u"t") == u"---\ntag: t other\n---\n");
+    CHECK(renameTag(u"nothing here", u"idea", u"t") == u"nothing here");
+}

@@ -88,6 +88,10 @@ TEST_CASE(explorer_sorts_and_selects_several)
     panel.setSort(FolderPanel::Sort::NameDescending);
     CHECK(waitFor([&panel] { return shownNames(panel) == QStringList{"sub", "c", "b", "a"}; })); // folders stay first
     CHECK(QSettings().value(QStringLiteral("explorer/sort")).toInt() == int(FolderPanel::Sort::NameDescending));
+    // By creation time (the modification time where the file system has none): folders still first.
+    panel.setSort(FolderPanel::Sort::CreatedNewest);
+    CHECK(waitFor([&panel] { return shownNames(panel).size() == 4 && shownNames(panel).first() == u"sub"; }));
+    CHECK(QSettings().value(QStringLiteral("explorer/sort")).toInt() == int(FolderPanel::Sort::CreatedNewest));
     panel.setSort(FolderPanel::Sort::NameAscending);
 
     // Ctrl+click selections; Delete asks about all of them at once.

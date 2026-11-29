@@ -517,3 +517,16 @@ TEST_CASE(polish_interface)
     checkMnemonics(onLink.get());
     CHECK(onLink->actions().constFirst()->text().contains(QStringLiteral("Otwórz")));
 }
+
+TEST_CASE(callout_type_from_the_menu)
+{
+    MarkdownEditor editor;
+    editor.setMarkdown(QStringLiteral("> [!note]- Title\n> body\n\nafter"));
+    editor.setTextCursor(QTextCursor(editor.document()->findBlockByNumber(1)));
+    editor.setCalloutType(0, QStringLiteral("warning"));
+    CHECK(editor.markdown() == QStringLiteral("> [!warning]- Title\n> body\n\nafter"));
+    editor.undo();
+    CHECK(editor.markdown() == QStringLiteral("> [!note]- Title\n> body\n\nafter"));
+    editor.setCalloutType(3, QStringLiteral("tip")); // not a callout
+    CHECK(editor.markdown() == QStringLiteral("> [!note]- Title\n> body\n\nafter"));
+}

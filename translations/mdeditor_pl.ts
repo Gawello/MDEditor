@@ -797,6 +797,14 @@
         <translation>Czas modyfikacji (od najstarszych)</translation>
     </message>
     <message>
+        <source>Created Time (New to Old)</source>
+        <translation>Data utworzenia (od najnowszych)</translation>
+    </message>
+    <message>
+        <source>Created Time (Old to New)</source>
+        <translation>Data utworzenia (od najstarszych)</translation>
+    </message>
+    <message>
         <source>Collapse all</source>
         <translation>Zwiń wszystko</translation>
     </message>
@@ -969,6 +977,18 @@
         <translation>Wstaw symbol lub emoji</translation>
     </message>
     <message>
+        <source>Tab list</source>
+        <translation>Lista kart</translation>
+    </message>
+    <message>
+        <source>Bookmark All</source>
+        <translation>Dodaj wszystkie do zakładek</translation>
+    </message>
+    <message>
+        <source>Close All</source>
+        <translation>Zamknij wszystkie</translation>
+    </message>
+    <message>
         <source>Outline</source>
         <translation>Konspekt</translation>
     </message>
@@ -1009,6 +1029,18 @@
         <translation>Ten wiersz się zmienił: nic nie połączono</translation>
     </message>
     <message>
+        <source>Rename Tag</source>
+        <translation>Zmiana nazwy tagu</translation>
+    </message>
+    <message>
+        <source>New name for #%1:</source>
+        <translation>Nowa nazwa dla #%1:</translation>
+    </message>
+    <message>
+        <source>A tag can&apos;t contain spaces or &apos;#&apos;.</source>
+        <translation>Tag nie może zawierać spacji ani „#”.</translation>
+    </message>
+    <message>
         <source>%1 no longer exists</source>
         <translation>%1 już nie istnieje</translation>
     </message>
@@ -1023,6 +1055,22 @@
     <message>
         <source>Show the backlinks of this note</source>
         <translation>Pokaż linki zwrotne tej notatki</translation>
+    </message>
+    <message>
+        <source>Editing mode</source>
+        <translation>Tryb edycji</translation>
+    </message>
+    <message>
+        <source>Live Preview</source>
+        <translation>Podgląd na żywo</translation>
+    </message>
+    <message>
+        <source>Source Mode</source>
+        <translation>Tryb źródłowy</translation>
+    </message>
+    <message>
+        <source>Reading</source>
+        <translation>Czytanie</translation>
     </message>
     <message>
         <source>&amp;File</source>
@@ -2193,6 +2241,14 @@ Usunąć trwale? Tego nie da się cofnąć.</translation>
         <translation>Usunięto %1</translation>
     </message>
     <message numerus="yes">
+        <source>Renamed #%1 to #%2 in %n note(s)</source>
+        <translation>
+            <numerusform>Zmieniono #%1 na #%2 w %n notatce</numerusform>
+            <numerusform>Zmieniono #%1 na #%2 w %n notatkach</numerusform>
+            <numerusform>Zmieniono #%1 na #%2 w %n notatkach</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>Update %n link(s) to this heading in other notes?</source>
         <translation>
             <numerusform>Zaktualizować %n link do tego nagłówka w innych notatkach?</numerusform>
@@ -2594,6 +2650,10 @@ Usunąć trwale? Tego nie da się cofnąć.</translation>
         <translation>Ta&amp;bela</translation>
     </message>
     <message>
+        <source>Callout &amp;Type</source>
+        <translation>&amp;Typ ramki</translation>
+    </message>
+    <message>
         <source>Rename This Heading…</source>
         <translation>Zmień nazwę tego nagłówka…</translation>
     </message>
@@ -2691,6 +2751,14 @@ Usunąć trwale? Tego nie da się cofnąć.</translation>
         <translation>Brak nagłówków</translation>
     </message>
     <message>
+        <source>Filter headings</source>
+        <translation>Filtruj nagłówki</translation>
+    </message>
+    <message>
+        <source>Collapse all</source>
+        <translation>Zwiń wszystko</translation>
+    </message>
+    <message>
         <source>&amp;Bookmark Heading</source>
         <translation>Dodaj nagłówek do &amp;zakładek</translation>
     </message>
@@ -2701,6 +2769,10 @@ Usunąć trwale? Tego nie da się cofnąć.</translation>
     <message>
         <source>Outlines are for Markdown notes</source>
         <translation>Konspekt jest dla notatek Markdown</translation>
+    </message>
+    <message>
+        <source>Expand all</source>
+        <translation>Rozwiń wszystko</translation>
     </message>
 </context>
 <context>
@@ -3127,6 +3199,30 @@ Usunąć trwale? Tego nie da się cofnąć.</translation>
         <translation>Format nowych linków</translation>
     </message>
     <message>
+        <source>The last session&apos;s tabs</source>
+        <translation>Karty z poprzedniej sesji</translation>
+    </message>
+    <message>
+        <source>A new note</source>
+        <translation>Nowa notatka</translation>
+    </message>
+    <message>
+        <source>Today&apos;s daily note</source>
+        <translation>Dzisiejsza notatka dzienna</translation>
+    </message>
+    <message>
+        <source>A file from the open folder</source>
+        <translation>Plik z otwartego folderu</translation>
+    </message>
+    <message>
+        <source>Path in the open folder, e.g. Home.md</source>
+        <translation>Ścieżka w otwartym folderze, np. Start.md</translation>
+    </message>
+    <message>
+        <source>Open at startup</source>
+        <translation>Przy starcie otwieraj</translation>
+    </message>
+    <message>
         <source>Use [[Wikilinks]] (off: Markdown links)</source>
         <translation>Używaj [[wikilinków]] (wyłączone: linki Markdown)</translation>
     </message>
@@ -3478,6 +3574,18 @@ szkice/stare
 </context>
 <context>
     <name>TagPanel</name>
+    <message>
+        <source>&amp;Rename Tag…</source>
+        <translation>&amp;Zmień nazwę tagu…</translation>
+    </message>
+    <message>
+        <source>Sort by &amp;Name</source>
+        <translation>Sortuj według &amp;nazwy</translation>
+    </message>
+    <message>
+        <source>Sort by &amp;Count</source>
+        <translation>Sortuj według &amp;liczby</translation>
+    </message>
     <message>
         <source>Open a folder to see its tags.</source>
         <translation>Otwórz folder, aby zobaczyć jego tagi.</translation>

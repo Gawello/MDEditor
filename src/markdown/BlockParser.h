@@ -76,6 +76,7 @@ struct BlockInfo {
     int contentStart = 0;    // first character of inline content
     int checkboxStart = -1;  // task items: position of "[ ]"
     bool checked = false;
+    char16_t taskStatus = 0; // the character in "[ ]": ' ', 'x', or a custom status ('/', '-', '>', '!', '?'...)
     int orderedNumber = 0;
     char16_t listMarker = 0; // '-', '*', '+' for bullets, '.' or ')' for ordered items
     // Quotes starting an Obsidian callout, "> [!note]- Title": the "[!note]" range and the fold sign.

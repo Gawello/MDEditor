@@ -16,8 +16,13 @@ public:
     void rebuild();
     QTreeWidget *tree() const { return m_tree; }
 
+    // Obsidian's tags pane: by name or by how many notes have them (AppSettings "tags/sortByCount").
+    void setSortByCount(bool byCount);
+    bool sortByCount() const;
+
 signals:
     void tagActivated(const QString &tag);
+    void renameRequested(const QString &tag); // right-click: Rename Tag…
 
 protected:
     void showEvent(QShowEvent *event) override;

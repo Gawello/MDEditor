@@ -163,6 +163,13 @@
         </translation>
     </message>
     <message numerus="yes">
+        <source>Renamed #%1 to #%2 in %n note(s)</source>
+        <translation>
+            <numerusform>Renamed #%1 to #%2 in %n note</numerusform>
+            <numerusform>Renamed #%1 to #%2 in %n notes</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>Update %n link(s) to this heading in other notes?</source>
         <translation>
             <numerusform>Update %n link to this heading in other notes?</numerusform>

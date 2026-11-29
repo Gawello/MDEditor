@@ -157,7 +157,9 @@ public:
         }
         return int(a.size() - i) - int(b.size() - j);
     }
-    bool byTime = false;
+    enum class Key { Name, Modified, Created };
+    Key key = Key::Name;
+    void clearCache() { m_created.clear(); }
 
 protected:
     bool lessThan(const QModelIndex &left, const QModelIndex &right) const override
@@ -167,14 +169,29 @@ protected:
         const bool rightDir = model->isDir(right);
         if (leftDir != rightDir) // the sort flips the result when descending: flip it back for this rule
             return (sortOrder() == Qt::AscendingOrder) ? leftDir : rightDir;
-        if (byTime) {
-            const QDateTime a = model->lastModified(left);
-            const QDateTime b = model->lastModified(right);
+        if (key != Key::Name) {
+            const QDateTime a = key == Key::Created ? created(model, left) : model->lastModified(left);
+            const QDateTime b = key == Key::Created ? created(model, right) : model->lastModified(right);
             if (a != b)
                 return a < b;
         }
         return naturalCompare(model->fileName(left), model->fileName(right)) < 0;
     }
+
+private:
+    // Creation times aren't in the model: read once per file (the modification time where there's none).
+    QDateTime created(const QFileSystemModel *model, const QModelIndex &index) const
+    {
+        const QString path = model->filePath(index);
+        auto it = m_created.find(path);
+        if (it == m_created.end()) {
+            const QFileInfo info(path);
+            it = m_created.insert(path, info.birthTime().isValid() ? info.birthTime() : info.lastModified());
+        }
+        return *it;
+    }
+
+    mutable QHash<QString, QDateTime> m_created;
 };
 
 FolderPanel::FolderPanel(QWidget *parent)
@@ -256,7 +273,9 @@ FolderPanel::FolderPanel(QWidget *parent)
     const std::pair<Sort, QString> sorts[] = {{Sort::NameAscending, tr("File Name (A to Z)")},
                                               {Sort::NameDescending, tr("File Name (Z to A)")},
                                               {Sort::ModifiedNewest, tr("Modified Time (New to Old)")},
-                                              {Sort::ModifiedOldest, tr("Modified Time (Old to New)")}};
+                                              {Sort::ModifiedOldest, tr("Modified Time (Old to New)")},
+                                              {Sort::CreatedNewest, tr("Created Time (New to Old)")},
+                                              {Sort::CreatedOldest, tr("Created Time (Old to New)")}};
     for (const auto &[sort, label] : sorts) {
         QAction *action = sortMenu->addAction(label, this, [this, sort] { setSort(sort); });
         action->setCheckable(true);
@@ -321,9 +340,12 @@ void FolderPanel::setSort(Sort sort)
     m_sort = sort;
     QSettings().setValue(QStringLiteral("explorer/sort"), int(sort));
     // QFileSystemModel's column 3 is the modification date; folders stay above files either way.
-    const bool byName = sort == Sort::NameAscending || sort == Sort::NameDescending;
-    const bool ascending = sort == Sort::NameAscending || sort == Sort::ModifiedOldest;
-    static_cast<SortProxy *>(m_proxy)->byTime = !byName;
+    const bool ascending = sort == Sort::NameAscending || sort == Sort::ModifiedOldest || sort == Sort::CreatedOldest;
+    auto *proxy = static_cast<SortProxy *>(m_proxy);
+    proxy->key = sort == Sort::NameAscending || sort == Sort::NameDescending ? SortProxy::Key::Name
+                 : sort == Sort::CreatedNewest || sort == Sort::CreatedOldest ? SortProxy::Key::Created
+                                                                              : SortProxy::Key::Modified;
+    proxy->clearCache();
     m_proxy->invalidate();
     m_proxy->sort(0, ascending ? Qt::AscendingOrder : Qt::DescendingOrder);
 }

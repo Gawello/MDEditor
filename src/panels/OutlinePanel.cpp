@@ -6,11 +6,15 @@
 
 #include <QHeaderView>
 #include <QLabel>
+#include <QLineEdit>
+#include <QToolButton>
 #include <QMenu>
 #include <QTextBlock>
 #include <QTimer>
 #include <QTreeWidget>
 #include <QVBoxLayout>
+
+#include <functional>
 
 namespace {
 constexpr int lineRole = Qt::UserRole;
@@ -22,7 +26,22 @@ OutlinePanel::OutlinePanel(QWidget *parent)
     , m_tree(new QTreeWidget(this))
     , m_empty(new QLabel(tr("No headings"), this))
     , m_timer(new QTimer(this))
+    , m_filter(new QLineEdit(this))
+    , m_collapse(new QToolButton(this))
 {
+    m_filter->setPlaceholderText(tr("Filter headings"));
+    m_filter->setClearButtonEnabled(true);
+    m_filter->setObjectName(QStringLiteral("outlineFilter"));
+    m_collapse->setText(QStringLiteral("⊟"));
+    m_collapse->setToolTip(tr("Collapse all"));
+    m_collapse->setAutoRaise(true);
+    m_collapse->setCheckable(true);
+    connect(m_filter, &QLineEdit::textChanged, this, &OutlinePanel::setFilter);
+    connect(m_collapse, &QToolButton::toggled, this, &OutlinePanel::setCollapsed);
+    auto *bar = new QHBoxLayout;
+    bar->setContentsMargins(4, 2, 4, 2);
+    bar->addWidget(m_filter, 1);
+    bar->addWidget(m_collapse);
     m_tree->setHeaderHidden(true);
     m_tree->setFrameShape(QFrame::NoFrame);
     m_tree->setIndentation(14);
@@ -31,6 +50,7 @@ OutlinePanel::OutlinePanel(QWidget *parent)
     m_empty->setForegroundRole(QPalette::PlaceholderText);
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
+    layout->addLayout(bar);
     layout->addWidget(m_tree);
     layout->addWidget(m_empty);
     layout->addStretch();
@@ -103,7 +123,11 @@ void OutlinePanel::rebuild()
             item->setData(0, headingRole, title);
             stack.append({heading.level, item});
         }
-        m_tree->expandAll();
+        if (m_collapsed)
+            m_tree->collapseAll();
+        else
+            m_tree->expandAll();
+        applyFilter();
     }
     const bool empty = m_tree->topLevelItemCount() == 0;
     m_tree->setVisible(!empty);
@@ -111,6 +135,45 @@ void OutlinePanel::rebuild()
     m_empty->setText(m_editor && !m_editor->markdownMode() ? tr("Outlines are for Markdown notes")
                                                             : tr("No headings"));
     markCurrent();
+}
+
+void OutlinePanel::setFilter(const QString &text)
+{
+    if (m_filter->text() != text)
+        m_filter->setText(text); // comes back here through textChanged
+    else
+        applyFilter();
+}
+
+void OutlinePanel::setCollapsed(bool collapsed)
+{
+    m_collapsed = collapsed;
+    if (m_collapse->isChecked() != collapsed) {
+        const QSignalBlocker blocker(m_collapse);
+        m_collapse->setChecked(collapsed);
+    }
+    m_collapse->setToolTip(collapsed ? tr("Expand all") : tr("Collapse all"));
+    if (collapsed)
+        m_tree->collapseAll();
+    else
+        m_tree->expandAll();
+}
+
+// Headings matching the filter stay, with the headings above them; a filter shows its matches expanded.
+void OutlinePanel::applyFilter()
+{
+    const QString wanted = m_filter->text().trimmed();
+    std::function<bool(QTreeWidgetItem *)> visit = [&](QTreeWidgetItem *item) {
+        bool any = wanted.isEmpty() || item->text(0).contains(wanted, Qt::CaseInsensitive);
+        for (int i = 0; i < item->childCount(); ++i)
+            any = visit(item->child(i)) || any;
+        item->setHidden(!any);
+        if (!wanted.isEmpty() && any)
+            item->setExpanded(true);
+        return any;
+    };
+    for (int i = 0; i < m_tree->topLevelItemCount(); ++i)
+        visit(m_tree->topLevelItem(i));
 }
 
 // The heading the cursor is under: the last one at or above its line.

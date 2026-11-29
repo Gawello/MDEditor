@@ -422,7 +422,8 @@ void LivePreviewHighlighter::highlightBlock(const QString &text)
     }
 
     QTextCharFormat content = base;
-    if (b.type == BlockType::TaskItem && b.checked) {
+    // Done and cancelled tasks are struck through; the other statuses (half done, forwarded, a question...) aren't.
+    if (b.type == BlockType::TaskItem && (b.taskStatus == u'x' || b.taskStatus == u'X' || b.taskStatus == u'-')) {
         content.setForeground(m_theme->faint);
         content.setFontStrikeOut(true);
     }
@@ -687,6 +688,10 @@ void LivePreviewHighlighter::applyInline(const QString &text, int offset, const 
             if (style & md::Tag) { // a pill, like Obsidian's
                 format.setForeground(m_theme->accent);
                 format.setBackground(EditorTheme::mix(m_theme->codeBackground, m_theme->accent, 0.14));
+            }
+            if ((style & md::InlineFootnote) && !active) { // ^[text]: the note's text in place, raised like a footnote
+                format.setForeground(EditorTheme::mix(m_theme->text, m_theme->accent, 0.6));
+                format.setVerticalAlignment(QTextCharFormat::AlignSuperScript);
             }
             if ((style & md::Footnote) && !active) { // the label as a superscript; the brackets collapse
                 format.setForeground(m_theme->accent);

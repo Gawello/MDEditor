@@ -189,3 +189,21 @@ TEST_CASE(autolinks)
     CHECK(none(r, 0, int(text.size()), Italic));
     CHECK(none(r, 23, 24, Link));
 }
+
+TEST_CASE(inline_footnotes)
+{
+    const std::u16string_view text = u"Fact^[with a **bold** source] and [^1] and x^2 and ^[] none";
+    const InlineResult r = parseInline(text);
+    int inlineNotes = 0;
+    for (const FootnoteRange &f : r.footnotes) {
+        if (!f.inlineNote)
+            continue;
+        ++inlineNotes;
+        CHECK(text.substr(size_t(f.labelStart), size_t(f.labelEnd - f.labelStart)) == u"with a **bold** source");
+        CHECK(r.styles[size_t(f.start)] & Marker);
+        CHECK(r.styles[size_t(f.labelStart)] & InlineFootnote);
+    }
+    CHECK(inlineNotes == 1);
+    // Emphasis inside still works.
+    CHECK(r.styles[text.find(u"bold")] & Bold);
+}

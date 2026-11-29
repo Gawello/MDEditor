@@ -150,6 +150,15 @@ std::vector<NoteFootnote> scanFootnotes(std::u16string_view text)
         const std::u16string_view content = lines[i].substr(start);
         const InlineResult inline_ = parseInline(content);
         for (const FootnoteRange &range : inline_.footnotes) {
+            if (range.inlineNote) { // ^[text]: defined where it's used, numbered in order
+                const std::u16string_view body = content.substr(size_t(range.labelStart), size_t(range.labelEnd - range.labelStart));
+                int count = 0;
+                for (const NoteFootnote &f : notes)
+                    count += f.label.rfind(u"^", 0) == 0;
+                const std::string number = std::to_string(count + 1);
+                notes.push_back({u"^" + std::u16string(number.begin(), number.end()), std::u16string(body), int(i), {int(i)}});
+                continue;
+            }
             const std::u16string_view label = content.substr(size_t(range.labelStart), size_t(range.labelEnd - range.labelStart));
             NoteFootnote &note = find(label);
             if (!range.definition) {

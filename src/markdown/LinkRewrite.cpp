@@ -4,6 +4,7 @@
 #include "markdown/InlineParser.h"
 #include "markdown/NoteScan.h"
 
+#include <optional>
 #include <vector>
 
 namespace md {
@@ -106,6 +107,126 @@ std::u16string rewrite(std::u16string_view text, const LinkRewriter &rewrite, bo
 }
 
 } // namespace
+
+namespace {
+
+std::u16string lowerAscii(std::u16string_view text)
+{
+    std::u16string out(text);
+    for (char16_t &c : out) {
+        if (c >= u'A' && c <= u'Z')
+            c = char16_t(c - u'A' + u'a');
+    }
+    return out;
+}
+
+// `tag` (without '#') renamed, or nothing if it isn't `from` or below it.
+std::optional<std::u16string> renamed(std::u16string_view tag, std::u16string_view from, std::u16string_view to)
+{
+    const std::u16string low = lowerAscii(tag), wanted = lowerAscii(from);
+    if (low == wanted)
+        return std::u16string(to);
+    if (low.size() > wanted.size() && low.compare(0, wanted.size(), wanted) == 0 && low[wanted.size()] == u'/')
+        return std::u16string(to) + std::u16string(tag.substr(wanted.size()));
+    return std::nullopt;
+}
+
+} // namespace
+
+std::u16string renameTag(std::u16string_view text, std::u16string_view fromTag, std::u16string_view toTag)
+{
+    std::u16string_view from = fromTag, to = toTag;
+    if (!from.empty() && from[0] == u'#')
+        from.remove_prefix(1);
+    if (!to.empty() && to[0] == u'#')
+        to.remove_prefix(1);
+    if (from.empty() || to.empty())
+        return std::u16string(text);
+
+    std::vector<std::u16string_view> lines;
+    std::vector<size_t> starts;
+    for (size_t start = 0;;) {
+        const size_t end = text.find(u'\n', start);
+        std::u16string_view line = text.substr(start, end == std::u16string_view::npos ? std::u16string_view::npos : end - start);
+        if (!line.empty() && line.back() == u'\r')
+            line.remove_suffix(1);
+        lines.push_back(line);
+        starts.push_back(start);
+        if (end == std::u16string_view::npos)
+            break;
+        start = end + 1;
+    }
+    const std::vector<BlockInfo> blocks = parseBlocks(lines);
+    struct Edit {
+        size_t from, length;
+        std::u16string text;
+    };
+    std::vector<Edit> edits;
+    bool inTags = false; // the front matter's "tags:" with its "- item" lines below
+    for (size_t i = 0; i < lines.size(); ++i) {
+        const std::u16string_view line = lines[i];
+        const BlockType type = blocks[i].type;
+        if (type == BlockType::FrontmatterLine) {
+            // Values to look at: after "tags:" on its line, or an item below it.
+            size_t valueStart = std::u16string_view::npos;
+            const size_t indent = line.find_first_not_of(u" \t");
+            if (indent != std::u16string_view::npos && indent == 0) {
+                const size_t colon = line.find(u':');
+                const std::u16string key = colon == std::u16string_view::npos ? std::u16string() : lowerAscii(line.substr(0, colon));
+                inTags = key == u"tags" || key == u"tag";
+                if (inTags)
+                    valueStart = colon + 1;
+            } else if (inTags && indent != std::u16string_view::npos && line[indent] == u'-') {
+                valueStart = indent + 1;
+            }
+            if (valueStart == std::u16string_view::npos)
+                continue;
+            // Tokens: runs of anything but separators; quotes and a leading '#' stay around the name.
+            size_t j = valueStart;
+            while (j < line.size()) {
+                while (j < line.size() && (line[j] == u' ' || line[j] == u'\t' || line[j] == u',' || line[j] == u'['
+                                           || line[j] == u']'))
+                    ++j;
+                size_t end = j;
+                while (end < line.size() && line[end] != u' ' && line[end] != u'\t' && line[end] != u',' && line[end] != u']')
+                    ++end;
+                size_t a = j, b = end;
+                while (a < b && (line[a] == u'"' || line[a] == u'\'' || line[a] == u'#'))
+                    ++a;
+                while (b > a && (line[b - 1] == u'"' || line[b - 1] == u'\''))
+                    --b;
+                if (b > a) {
+                    if (const auto name = renamed(line.substr(a, b - a), from, to))
+                        edits.push_back({starts[i] + a, b - a, *name});
+                }
+                j = end;
+            }
+            continue;
+        }
+        if (type == BlockType::FrontmatterOpen || type == BlockType::FrontmatterClose) {
+            inTags = false;
+            continue;
+        }
+        if (skipped(type))
+            continue;
+        const size_t contentStart = std::min<size_t>(blocks[i].contentStart, line.size());
+        const std::u16string_view content = line.substr(contentStart);
+        for (const TagRange &tag : parseInline(content).tags) {
+            const std::u16string_view name = content.substr(size_t(tag.start) + 1, size_t(tag.end - tag.start) - 1);
+            if (const auto replacement = renamed(name, from, to))
+                edits.push_back({starts[i] + contentStart + size_t(tag.start) + 1, name.size(), *replacement});
+        }
+    }
+    std::u16string result;
+    size_t done = 0;
+    for (const Edit &edit : edits) {
+        result.append(text.substr(done, edit.from - done));
+        result.append(edit.text);
+        done = edit.from + edit.length;
+    }
+    result.append(text.substr(done));
+    return result;
+}
 
 std::u16string rewriteLinks(std::u16string_view text, const LinkRewriter &rewriter)
 {

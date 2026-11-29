@@ -177,6 +177,16 @@ TEST_CASE(outline_follows_the_note)
     CHECK(tree->topLevelItemCount() == 2);
     CHECK(tree->topLevelItem(0)->text(0) == "One");
     CHECK(tree->topLevelItem(0)->childCount() == 1 && tree->topLevelItem(0)->child(0)->child(0)->text(0) == "Three");
+    // The filter keeps matches and the headings above them; collapse all and back.
+    outline.setFilter(QStringLiteral("thr"));
+    CHECK(!tree->topLevelItem(0)->isHidden() && !tree->topLevelItem(0)->child(0)->child(0)->isHidden());
+    CHECK(tree->topLevelItem(1)->isHidden()); // Four
+    outline.setFilter(QString());
+    CHECK(!tree->topLevelItem(1)->isHidden());
+    outline.setCollapsed(true);
+    CHECK(!tree->topLevelItem(0)->isExpanded());
+    outline.setCollapsed(false);
+    CHECK(tree->topLevelItem(0)->isExpanded());
 
     editor.moveCursor(QTextCursor::End);
     editor.insertPlainText("\n## Five");

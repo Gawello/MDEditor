@@ -45,6 +45,8 @@ public:
     void setSourceMode(bool on);
     // ```base blocks drawn again (the folder's files changed).
     void refreshDrawnBlocks();
+    // The callout starting on line `block` becomes a `type` callout ("[!note]" -> "[!warning]"), one undo step.
+    void setCalloutType(int block, const QString &type);
     bool sourceMode() const { return m_source; }
 
     // The document text exactly as it should be written to disk.
@@ -263,6 +265,7 @@ private:
     const MathRenderer::Formula &formula(const QString &tex, bool display) const;
     const QPixmap &diagram(int language, const QString &source) const;
     void paintDiagram(QPainter &painter, const QTextBlock &block, const BlockData &data) const;
+    void paintTaskBox(QPainter &painter, const QRectF &box, char16_t status) const;
     QRectF characterRect(const QTextBlock &block, int position) const;
     bool continueList();
     bool indentListItem(bool outdent);

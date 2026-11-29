@@ -44,6 +44,14 @@ TEST_CASE(bullets_and_tasks)
     CHECK(parse(u"- [x] done").checked);
     CHECK(parse(u"- [X] done").checked);
     CHECK(parse(u"- [link](x)").type == BlockType::BulletItem);
+    // Custom statuses, as Obsidian (and many themes) know them.
+    const auto half = parse(u"- [/] half done");
+    CHECK(half.type == BlockType::TaskItem && half.taskStatus == u'/' && half.checked);
+    CHECK(parse(u"- [-] cancelled").taskStatus == u'-');
+    CHECK(parse(u"- [>] forwarded").taskStatus == u'>');
+    CHECK(parse(u"- [ ] open").taskStatus == u' ');
+    CHECK(parse(u"- [[link]]").type == BlockType::BulletItem);
+    CHECK(parse(u"- []").type == BlockType::BulletItem);
     CHECK(parse(u"*emphasis*").type == BlockType::Paragraph);
     CHECK(parse(u"-").type == BlockType::BulletItem);
 }

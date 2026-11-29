@@ -309,6 +309,8 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
 - Heading renames (`MainWindow::renameHeading`): `md::rewriteAnchors` (the anchor counterpart of `rewriteLinks`) on
   this note (one undo step, with the heading) and on the notes `backlinks` names; which links point here is resolved
   on the GUI thread first, since `changeNotes` may run the change in the background.
+- Tag renames: `md::renameTag` (LinkRewrite.cpp; inline tags through the inline parser, front matter `tags:` in any
+  list form) applied with `changeNotes` to the notes whose scan has the tag (`MainWindow::renameTag`).
 - Page preview: Ctrl+hover (350 ms) → `MarkdownEditor::previewLink` → `NotePreview` (a `Qt::ToolTip` QTextBrowser
   that closes when the mouse leaves it and the link's line). `MarkdownEditor::excerpt` (front matter off, a section
   or block, `[[links]]` as text) feeds both previews and embeds. Tool-tip windows need `WA_StyledBackground` for

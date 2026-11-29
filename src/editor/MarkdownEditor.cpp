@@ -1350,19 +1350,7 @@ void MarkdownEditor::paintEvent(QPaintEvent *event)
             QRectF box(0, 0, side, side);
             box.moveCenter(QPointF((first.left() + last.right()) / 2, first.center().y()));
 
-            const QColor color = info.checked ? m_theme.accent : m_theme.faint;
-            painter.setPen(QPen(color, 1.5));
-            painter.setBrush(info.checked ? QBrush(color) : QBrush(Qt::NoBrush));
-            painter.drawRoundedRect(box, 3, 3);
-            if (info.checked) {
-                QPainterPath tick;
-                tick.moveTo(box.left() + side * 0.25, box.top() + side * 0.52);
-                tick.lineTo(box.left() + side * 0.43, box.top() + side * 0.70);
-                tick.lineTo(box.left() + side * 0.76, box.top() + side * 0.32);
-                painter.setPen(QPen(palette().color(QPalette::Base), 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-                painter.setBrush(Qt::NoBrush);
-                painter.drawPath(tick);
-            }
+            paintTaskBox(painter, box, info.taskStatus);
             break;
         }
         case BlockType::Paragraph:
@@ -1955,6 +1943,79 @@ void MarkdownEditor::paintDiagram(QPainter &painter, const QTextBlock &block, co
     const QTextLine first = layout ? layout->lineAt(0) : QTextLine();
     const qreal height = first.isValid() ? first.height() : rect.height();
     painter.drawPixmap(QPointF(x, rect.top() + (height - size.height()) / 2), drawn);
+}
+
+void MarkdownEditor::setCalloutType(int block, const QString &type)
+{
+    const QTextBlock line = document()->findBlockByNumber(block);
+    const auto *data = static_cast<const BlockData *>(line.userData());
+    if (!data || data->info.calloutStart < 0)
+        return;
+    // "[!old]" (with its fold sign kept) becomes "[!type]".
+    const QString text = line.text();
+    const int open = data->info.calloutStart;
+    const int close = int(text.indexOf(u']', open));
+    if (close < 0)
+        return;
+    QTextCursor cursor(line);
+    cursor.setPosition(line.position() + open + 2);
+    cursor.setPosition(line.position() + close, QTextCursor::KeepAnchor);
+    cursor.insertText(type);
+}
+
+// The checkbox of a task: empty, ticked, or a mark for a custom status, as popular Obsidian themes draw them.
+void MarkdownEditor::paintTaskBox(QPainter &painter, const QRectF &box, char16_t status) const
+{
+    const qreal side = box.width();
+    const bool done = status == u'x' || status == u'X';
+    const bool open = status == u' ' || status == 0;
+    const QColor color = open ? m_theme.faint : status == u'-' ? m_theme.faint : m_theme.accent;
+    const QColor mark = palette().color(QPalette::Base);
+    painter.save();
+    painter.setPen(QPen(color, 1.5));
+    painter.setBrush(done || (!open && status != u'/' && status != u'-') ? QBrush(color) : QBrush(Qt::NoBrush));
+    painter.drawRoundedRect(box, 3, 3);
+    QPen pen(done ? mark : (status == u'-' ? color : mark), 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+    painter.setPen(pen);
+    painter.setBrush(Qt::NoBrush);
+    const auto at = [&](qreal x, qreal y) { return QPointF(box.left() + side * x, box.top() + side * y); };
+    switch (status) {
+    case u' ':
+    case 0:
+        break;
+    case u'x':
+    case u'X': {
+        QPainterPath tick(at(0.25, 0.52));
+        tick.lineTo(at(0.43, 0.70));
+        tick.lineTo(at(0.76, 0.32));
+        painter.drawPath(tick);
+        break;
+    }
+    case u'-': // cancelled
+        painter.drawLine(at(0.25, 0.5), at(0.75, 0.5));
+        break;
+    case u'/': { // half done: the lower half filled
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(color);
+        painter.drawRoundedRect(QRectF(at(0, 0.5), at(1, 1)), 2, 2);
+        break;
+    }
+    case u'>': // forwarded
+        painter.drawPolyline(QPolygonF{at(0.35, 0.25), at(0.65, 0.5), at(0.35, 0.75)});
+        break;
+    case u'<': // scheduled
+        painter.drawPolyline(QPolygonF{at(0.65, 0.25), at(0.35, 0.5), at(0.65, 0.75)});
+        break;
+    default: { // !, ?, *, i... : the character itself
+        QFont font = this->font();
+        font.setBold(true);
+        font.setPixelSize(std::max(6, int(side * 0.8)));
+        painter.setFont(font);
+        painter.drawText(box, Qt::AlignCenter, QString(QChar(status)));
+        break;
+    }
+    }
+    painter.restore();
 }
 
 QRectF MarkdownEditor::characterRect(const QTextBlock &block, int position) const
@@ -3394,6 +3455,26 @@ std::unique_ptr<QMenu> MarkdownEditor::createContextMenu(const QPoint &pos)
             addTableActions(menu->addMenu(tr("Ta&ble")));
             menu->addSeparator();
         }
+        if (const QTextBlock callout = calloutStart(clicked); callout.isValid()) {
+            // Obsidian's callout menu: change its type.
+            const auto *first = static_cast<const BlockData *>(callout.userData());
+            QMenu *types = menu->addMenu(tr("Callout &Type"));
+            static const char *const names[] = {"note", "abstract", "info", "todo", "tip", "success", "question",
+                                                "warning", "failure", "danger", "bug", "example", "quote"};
+            const QString current = first ? first->callout : QString();
+            const int number = callout.blockNumber();
+            for (const char *name : names) {
+                const QString type = QString::fromLatin1(name);
+                QString label = type;
+                label[0] = label[0].toUpper();
+                QPixmap swatch(12, 12);
+                swatch.fill(EditorTheme::calloutColor(type));
+                QAction *action = types->addAction(QIcon(swatch), label, this, [this, number, type] { setCalloutType(number, type); });
+                action->setCheckable(true);
+                action->setChecked(type == current);
+            }
+            menu->addSeparator();
+        }
         if (blockType(clicked) == BlockType::Heading && !m_documentPath.isEmpty()) {
             const int block = clicked.blockNumber();
             menu->addAction(tr("Rename This Heading…"), this, [this, block] {
@@ -3799,7 +3880,7 @@ std::optional<std::pair<QString, QTextBlock>> MarkdownEditor::footnoteAt(const Q
     const md::InlineResult parsed = md::parseInline(toView(content));
     const int local = hit.positionInBlock() - info.contentStart;
     for (const md::FootnoteRange &footnote : parsed.footnotes) {
-        if (footnote.definition || local < footnote.start || local > footnote.end)
+        if (footnote.definition || footnote.inlineNote || local < footnote.start || local > footnote.end)
             continue;
         // Only when the mouse is really over it, not anywhere on the rest of the line.
         const QRectF first = characterRect(block, info.contentStart + footnote.start);

@@ -27,4 +27,8 @@ std::u16string rewriteLinks(std::u16string_view text, const LinkRewriter &rewrit
 // in the same note too (its target empty), and gives the new anchor, or nothing to leave it.
 std::u16string rewriteAnchors(std::u16string_view text, const LinkRewriter &rewrite);
 
+// A tag renamed everywhere in a note: #old and its nested #old/child in the text (not in code), and in the front
+// matter's tags (any of its list forms). Case-insensitive, like Obsidian's tags; everything else stays byte for byte.
+std::u16string renameTag(std::u16string_view text, std::u16string_view from, std::u16string_view to);
+
 } // namespace md

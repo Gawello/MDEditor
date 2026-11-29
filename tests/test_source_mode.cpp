@@ -54,6 +54,8 @@ TEST_CASE(source_mode_shows_every_marker)
 #include "app/MainWindow.h"
 
 #include <QAction>
+#include <QApplication>
+#include <QMenu>
 #include <QFile>
 #include <QSettings>
 #include <QTemporaryDir>
@@ -98,4 +100,43 @@ TEST_CASE(ctrl_e_switches_notes_to_source_mode)
     CHECK(codeTab->editor()->markdownMode() && !codeTab->editor()->sourceMode());
     live->trigger();
     CHECK(!codeTab->editor()->markdownMode());
+}
+
+#include <QToolButton>
+
+TEST_CASE(status_bar_shows_the_editing_mode)
+{
+    QTemporaryDir dir;
+    const QString note = dir.filePath(QStringLiteral("m.md"));
+    QFile file(note);
+    CHECK(file.open(QIODevice::WriteOnly));
+    file.write("# x\n");
+    file.close();
+    QSettings().remove(QStringLiteral("session"));
+    MainWindow window;
+    window.show();
+    CHECK(window.openFile(note));
+    auto *mode = window.findChild<QToolButton *>(QStringLiteral("editingMode"));
+    CHECK(mode && mode->isVisible() && mode->text() == QStringLiteral("Live Preview"));
+    QAction *live = nullptr, *reading = nullptr;
+    for (QAction *a : window.findChildren<QAction *>()) {
+        const QString text = QString(a->text()).remove(u'&');
+        if (text == QStringLiteral("Live Preview") && a->shortcut() == QKeySequence(Qt::CTRL | Qt::Key_E))
+            live = a;
+        if (text == QStringLiteral("Reading Mode"))
+            reading = a;
+    }
+    CHECK(live && reading);
+    if (!mode || !live || !reading)
+        return;
+    live->trigger();
+    CHECK(mode->text() == QStringLiteral("Source Mode"));
+    live->trigger();
+    reading->trigger();
+    QApplication::processEvents();
+    CHECK(mode->text() == QStringLiteral("Reading"));
+    // Its menu switches modes too.
+    emit mode->menu()->aboutToShow();
+    mode->menu()->actions().at(1)->trigger(); // Source Mode
+    CHECK(mode->text() == QStringLiteral("Source Mode"));
 }

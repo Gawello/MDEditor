@@ -155,6 +155,49 @@ MainWindow::MainWindow(QWidget *parent)
     cornerLayout->setSpacing(0);
     cornerLayout->addWidget(m_symbolButton);
     cornerLayout->addWidget(m_tableButton);
+    // Obsidian's tab list: every tab of the current pane, and what to do with all of them.
+    auto *tabList = new QToolButton(corner);
+    tabList->setObjectName(QStringLiteral("tabList"));
+    tabList->setText(QStringLiteral("⌄"));
+    tabList->setToolTip(tr("Tab list"));
+    tabList->setAutoRaise(true);
+    tabList->setPopupMode(QToolButton::InstantPopup);
+    tabList->setStyleSheet(QStringLiteral("QToolButton::menu-indicator { image: none; width: 0; }"));
+    auto *tabMenu = new QMenu(tabList);
+    connect(tabMenu, &QMenu::aboutToShow, this, [this, tabMenu] {
+        tabMenu->clear();
+        QTabWidget *pane = m_tabs;
+        for (int i = 0; i < pane->count(); ++i) {
+            auto *tab = qobject_cast<EditorTab *>(pane->widget(i));
+            if (!tab)
+                continue;
+            QString title = pane->tabText(i);
+            QAction *entry = tabMenu->addAction(title.replace(u'&', QStringLiteral("&&")), this,
+                                                [this, guard = QPointer<EditorTab>(tab)] {
+                                                    if (guard)
+                                                        activate(guard);
+                                                });
+            entry->setCheckable(true);
+            entry->setChecked(i == pane->currentIndex());
+        }
+        tabMenu->addSeparator();
+        tabMenu->addAction(tr("Bookmark All"), this, [this, pane = QPointer<QTabWidget>(pane)] {
+            if (!pane)
+                return;
+            for (int i = 0; i < pane->count(); ++i) {
+                if (auto *tab = qobject_cast<EditorTab *>(pane->widget(i)); tab && !tab->isUntitled() && !Bookmarks::contains(tab->filePath()))
+                    Bookmarks::add(tab->filePath());
+            }
+        });
+        tabMenu->addAction(tr("Close All"), this, [this, pane = QPointer<QTabWidget>(pane)] {
+            QMetaObject::invokeMethod(this, [this, pane] {
+                if (pane)
+                    closeTabs(pane, [](EditorTab *) { return true; });
+            }, Qt::QueuedConnection);
+        });
+    });
+    tabList->setMenu(tabMenu);
+    cornerLayout->addWidget(tabList);
     m_tabs->setCornerWidget(corner, Qt::TopRightCorner);
     applyStyle();
 
@@ -244,6 +287,20 @@ MainWindow::MainWindow(QWidget *parent)
     });
     m_sideBar->hide();
     connect(m_search, &SearchPanel::openRequested, this, &MainWindow::openAt);
+    connect(m_tagPanel, &TagPanel::renameRequested, this, [this](const QString &tag) {
+        bool ok = false;
+        QString to = QInputDialog::getText(this, tr("Rename Tag"), tr("New name for #%1:").arg(tag), QLineEdit::Normal, tag, &ok)
+                         .trimmed();
+        if (to.startsWith(u'#'))
+            to.remove(0, 1);
+        if (!ok || to.isEmpty() || to == tag)
+            return;
+        if (to.contains(u' ') || to.contains(u'#')) {
+            QMessageBox::warning(this, tr("Rename Tag"), tr("A tag can't contain spaces or '#'."));
+            return;
+        }
+        renameTag(tag, to);
+    });
     connect(m_tagPanel, &TagPanel::tagActivated, this, [this](const QString &tag) {
         m_sideBar->showPage(m_search);
         m_search->showTag(tag);
@@ -365,6 +422,36 @@ MainWindow::MainWindow(QWidget *parent)
     m_wordCount = new QLabel(this);
     m_wordCount->setForegroundRole(QPalette::PlaceholderText);
     statusBar()->addPermanentWidget(m_wordCount);
+    // Obsidian's editing mode switch: live preview, source mode or reading.
+    m_modeButton = new QToolButton(this);
+    m_modeButton->setObjectName(QStringLiteral("editingMode"));
+    m_modeButton->setAutoRaise(true);
+    m_modeButton->setFocusPolicy(Qt::NoFocus);
+    m_modeButton->setToolTip(tr("Editing mode"));
+    m_modeButton->setPopupMode(QToolButton::InstantPopup);
+    m_modeButton->setStyleSheet(QStringLiteral("QToolButton::menu-indicator { image: none; width: 0; }"));
+    auto *modeMenu = new QMenu(m_modeButton);
+    connect(modeMenu, &QMenu::aboutToShow, this, [this, modeMenu] {
+        modeMenu->clear();
+        EditorTab *tab = currentTab();
+        if (!tab)
+            return;
+        const auto mode = [this, tab, modeMenu](const QString &text, int which) {
+            QAction *action = modeMenu->addAction(text, this, [this, tab, which] {
+                setReading(tab, which == 2);
+                tab->editor()->setSourceMode(which == 1);
+                updateEncodingButton();
+            });
+            action->setCheckable(true);
+            const int now = tab->isReading() ? 2 : tab->editor()->sourceMode() ? 1 : 0;
+            action->setChecked(now == which);
+        };
+        mode(tr("Live Preview"), 0);
+        mode(tr("Source Mode"), 1);
+        mode(tr("Reading"), 2);
+    });
+    m_modeButton->setMenu(modeMenu);
+    statusBar()->addPermanentWidget(m_modeButton);
     statusBar()->addPermanentWidget(m_encodingButton);
     // Coming back to the window is when changes made elsewhere matter. No file watcher: they are
     // unreliable on network drives, and a watcher's stat calls could hang on a disconnected one.
@@ -912,6 +999,11 @@ void MainWindow::updateEncodingButton()
     if (!m_encodingButton || !tab)
         return;
     m_encodingButton->setVisible(!tab->pdfViewer()); // nothing to choose for a PDF
+    if (m_modeButton) {
+        const bool note = tab->editor()->markdownMode() && !tab->pdfViewer() && !tab->canvasView() && !tab->baseView();
+        m_modeButton->setVisible(note);
+        m_modeButton->setText(tab->isReading() ? tr("Reading") : tab->editor()->sourceMode() ? tr("Source Mode") : tr("Live Preview"));
+    }
     m_encodingButton->setText(QStringLiteral("%1  ·  %2").arg(Encodings::label(tab->encoding(), tab->hasBom()),
                                                               tab->usesCrlf() ? QStringLiteral("CRLF") : QStringLiteral("LF")));
 }
@@ -1129,6 +1221,25 @@ void MainWindow::restoreSession(const QStringList &files)
             openFile(path);
         m_cloudDrive->start();
         return;
+    }
+
+    // Settings → Notes: what opens besides the folder (Obsidian's "Default file to open").
+    const AppSettings &app = AppSettings::instance();
+    const QString startup = app.startup();
+    const QString root = m_folderPanel->rootPath();
+    if (startup == u"new" || (startup == u"daily" && !root.isEmpty())) {
+        if (startup == u"daily")
+            QMetaObject::invokeMethod(this, &MainWindow::openDailyNote, Qt::QueuedConnection);
+        m_cloudDrive->start();
+        return;
+    }
+    if (startup == u"file" && !root.isEmpty() && !app.startupFile().isEmpty()) {
+        const QString path = QDir(root).filePath(app.startupFile());
+        if (QFileInfo(path).isFile()) {
+            openFile(path);
+            m_cloudDrive->start();
+            return;
+        }
     }
 
     QVariantMap map;
@@ -1929,6 +2040,14 @@ EditorTab *MainWindow::addTab(QTabWidget *pane)
         }
     });
     connect(tab, &EditorTab::baseShown, m_baseRefresh, qOverload<>(&QTimer::start));
+    connect(tab->editor(), &MarkdownEditor::sourceModeChanged, this, [this, tab] {
+        if (tab == currentTab())
+            updateEncodingButton();
+    });
+    connect(tab->editor(), &MarkdownEditor::markdownModeChanged, this, [this, tab] {
+        if (tab == currentTab())
+            updateEncodingButton();
+    });
     connect(tab, &EditorTab::canvasCardToFile, this, [this, guard = QPointer<EditorTab>(tab)](const QString &id, const QString &name,
                                                                                               const QString &text) {
         if (!guard || !guard->canvasView())
@@ -3030,6 +3149,7 @@ void MainWindow::setReading(EditorTab *tab, bool reading)
 {
     if (!tab)
         return;
+    const auto refresh = qScopeGuard([this] { QMetaObject::invokeMethod(this, [this] { updateEncodingButton(); }, Qt::QueuedConnection); });
     if (!reading || !tab->editor()->markdownMode()) {
         tab->showReader(nullptr);
         return;
@@ -3772,6 +3892,35 @@ void MainWindow::deletePath(const QString &path)
     m_history.remove(QDir::cleanPath(path));
     updateHistoryActions();
     statusBar()->showMessage(tr("Deleted %1").arg(info.fileName()), 5000);
+}
+
+int MainWindow::renameTag(const QString &from, const QString &to)
+{
+    const QString wanted = from.toLower();
+    QStringList notes;
+    for (const auto &note : m_index->notes()) {
+        for (const std::u16string &tag : note->scan.tags) {
+            const QString low = QString::fromStdU16String(tag).toLower();
+            if (low == wanted || low.startsWith(wanted + u'/')) {
+                notes << note->path;
+                break;
+            }
+        }
+    }
+    if (notes.isEmpty())
+        return 0;
+    QList<std::pair<QString, std::function<std::optional<QString>(const QString &)>>> changes;
+    for (const QString &path : std::as_const(notes)) {
+        changes.append({path, [from, to](const QString &text) -> std::optional<QString> {
+            return QString::fromStdU16String(md::renameTag(text.toStdU16String(), from.toStdU16String(), to.toStdU16String()));
+        }});
+    }
+    const QStringList failed = changeNotes(changes);
+    if (!failed.isEmpty())
+        QMessageBox::warning(this, tr("Rename Tag"), failed.join(u'\n'));
+    statusBar()->showMessage(tr("Renamed #%1 to #%2 in %n note(s)", nullptr, int(notes.size() - failed.size())).arg(from, to), 6000);
+    m_index->refresh();
+    return int(notes.size() - failed.size());
 }
 
 bool MainWindow::renameHeading(EditorTab *tab, int block, const QString &text)

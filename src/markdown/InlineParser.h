@@ -22,6 +22,7 @@ enum Style : std::uint16_t {
     Math      = 1 << 10, // $inline$ or $$display$$ TeX (see InlineResult::math)
     Tag       = 1 << 11, // #tag, the '#' included (see InlineResult::tags)
     Footnote  = 1 << 12, // the label of a [^footnote] reference or definition (see InlineResult::footnotes)
+    InlineFootnote = 1 << 13, // the text of an inline footnote: ^[text]
 };
 
 struct TagRange {
@@ -35,6 +36,7 @@ struct FootnoteRange {
     int labelStart = 0;
     int labelEnd = 0;
     bool definition = false; // "[^label]:" at the start of the text
+    bool inlineNote = false; // "^[text]": label* are the text
 };
 
 struct MathRange {

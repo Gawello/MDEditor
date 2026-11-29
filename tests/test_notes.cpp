@@ -152,3 +152,12 @@ TEST_CASE(footnotes_of_a_note)
     CHECK(notes[2].label == u"unused" && notes[2].references.empty());
     CHECK(notes[3].label == u"none" && notes[3].definitionLine == -1);
 }
+
+TEST_CASE(inline_footnotes_in_the_list)
+{
+    const auto notes = md::scanFootnotes(u"A^[first] and B[^x].\nC^[second]\n[^x]: def\n");
+    CHECK(notes.size() == 3);
+    CHECK(notes[0].label == u"^1" && notes[0].text == u"first" && notes[0].definitionLine == 0);
+    CHECK(notes[1].label == u"x");
+    CHECK(notes[2].label == u"^2" && notes[2].text == u"second" && notes[2].references == std::vector<int>{1});
+}
