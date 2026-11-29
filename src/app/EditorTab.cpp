@@ -5,6 +5,7 @@
 #include "app/ExternalChangeBar.h"
 #include "app/FileActions.h"
 #include "app/FindBar.h"
+#include "bases/BaseView.h"
 #include "canvas/CanvasView.h"
 #include "document/Encodings.h"
 #include "editor/MarkdownEditor.h"
@@ -84,7 +85,7 @@ void EditorTab::showReader(QTextDocument *document)
     if (!document) {
         if (m_reader)
             m_reader->hide();
-        if (m_pdf || (m_canvas && !m_canvas->isHidden()))
+        if (m_pdf || (m_canvas && !m_canvas->isHidden()) || (m_base && !m_base->isHidden()))
             return; // no reading view for PDFs and canvases: the editor stays hidden
         m_editor->show();
         m_editor->setFocus();
@@ -280,6 +281,48 @@ void EditorTab::canvasTextChanged()
     emit statusMessage(tr("%1 isn't a valid canvas: %2").arg(displayName(), error));
 }
 
+bool EditorTab::isBaseFile(const QString &path)
+{
+    return QFileInfo(path).suffix().compare(QStringLiteral("base"), Qt::CaseInsensitive) == 0;
+}
+
+void EditorTab::showBase()
+{
+    if (!m_base) {
+        m_base = new BaseView(this);
+        static_cast<QVBoxLayout *>(layout())->insertWidget(layout()->indexOf(m_editor), m_base, 1);
+        connect(m_base, &BaseView::statusMessage, this, &EditorTab::statusMessage);
+        connect(m_base, &BaseView::openFileRequested, this, [this](const QString &path) { emit openFileRequested(path, {}); });
+        connect(m_base, &BaseView::propertyEdited, this, &EditorTab::propertyEditRequested);
+        connect(m_base, &BaseView::changed, this, [this](const QString &yaml) {
+            m_canvasWriting = true;
+            m_editor->applyText(yaml);
+            m_canvasWriting = false;
+        });
+        connect(m_editor->document(), &QTextDocument::contentsChanged, this, &EditorTab::baseTextChanged);
+    }
+    baseTextChanged();
+    emit baseShown();
+}
+
+void EditorTab::baseTextChanged()
+{
+    if (!m_base || m_canvasWriting)
+        return;
+    QString error;
+    if (m_base->setSource(m_editor->document()->toPlainText(), &error)) {
+        m_editor->hide();
+        m_title->hide();
+        m_base->show();
+        setFocusProxy(m_base);
+        return;
+    }
+    m_base->hide();
+    m_editor->show();
+    setFocusProxy(m_editor);
+    emit statusMessage(tr("%1 isn't a valid base: %2").arg(displayName(), error));
+}
+
 bool EditorTab::load(const QString &path, QString &error, bool *binary)
 {
     if (PdfPages::isAvailable() && PdfPages::isPdf(path))
@@ -309,6 +352,8 @@ bool EditorTab::load(const QString &path, QString &error, bool *binary)
     m_changeBar->hide();
     if (isCanvasFile(path))
         showCanvas();
+    else if (isBaseFile(path))
+        showBase();
     emit stateChanged();
     if (file->lossy)
         emit statusMessage(tr("%1 has bytes that aren't valid %2: saving will replace them")
@@ -466,6 +511,8 @@ void EditorTab::openTwin(EditorTab *copy)
     copy->m_editor->document()->setModified(isModified());
     if (m_canvas)
         copy->showCanvas();
+    if (m_base)
+        copy->showBase();
     if (!m_group)
         m_group = std::make_shared<QList<QPointer<EditorTab>>>(QList<QPointer<EditorTab>>{this});
     m_group->append(copy);

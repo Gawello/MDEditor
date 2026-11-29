@@ -16,6 +16,7 @@ class QTextDocument;
 class MarkdownEditor;
 class PdfViewer;
 class CanvasView;
+class BaseView;
 struct LoadedFile;
 
 // One open file: the editor widget plus the file it's bound to.
@@ -33,6 +34,9 @@ public:
     // views work as for text, and the board shows whatever the text says.
     CanvasView *canvasView() const { return m_canvas; }
     static bool isCanvasFile(const QString &path);
+    // A .base file shown as its views, the same way: its YAML stays in the hidden editor.
+    BaseView *baseView() const { return m_base; }
+    static bool isBaseFile(const QString &path);
     FindBar *findBar() const { return m_findBar; }
     QString filePath() const { return m_document.filePath(); }
     QString displayName() const { return m_document.displayName(); }
@@ -94,7 +98,9 @@ signals:
     void renameRequested(const QString &newName); // the inline title was edited: "Name.md"
     void readerLinkClicked(const QString &target); // a link in the reading view, as written
     void statusMessage(const QString &message);
-    void openFileRequested(const QString &path, const QString &anchor); // a card on the canvas
+    void openFileRequested(const QString &path, const QString &anchor); // a card on the canvas, a row of a base
+    void baseShown(); // a base view appeared: it needs the folder's files
+    void propertyEditRequested(const QString &path, const QString &key, const QString &value, bool list);
     void diskCheckFinished();
 
 protected:
@@ -112,6 +118,8 @@ private:
     bool loadPdf(const QString &path, QString &error, bool reloading);
     void showCanvas();
     void canvasTextChanged();
+    void showBase();
+    void baseTextChanged();
 
     MarkdownEditor *m_editor;
     std::shared_ptr<QList<QPointer<EditorTab>>> m_group; // the views of this file, this one included
@@ -127,6 +135,7 @@ private:
     QTextBrowser *m_reader = nullptr;
     PdfViewer *m_pdf = nullptr;
     CanvasView *m_canvas = nullptr;
+    BaseView *m_base = nullptr;
     bool m_canvasWriting = false; // the board's own edit going into the text
     Document m_document;
     QFutureWatcher<DiskCheck> m_diskCheck;

@@ -27,6 +27,8 @@ add_library(mdcore STATIC
     src/markdown/Mermaid.cpp
     src/markdown/Slides.cpp
     src/markdown/JsonCanvas.cpp
+    src/markdown/Yaml.cpp
+    src/markdown/BaseQuery.cpp
     src/markdown/MermaidLayout.cpp
     src/markdown/AutoPair.cpp
     src/markdown/Frontmatter.cpp
@@ -67,6 +69,8 @@ if(MDEDITOR_BUILD_APP)
         src/app/PopoutWindow.cpp src/app/PopoutWindow.h
         src/app/PresentationWindow.cpp src/app/PresentationWindow.h
         src/canvas/CanvasView.cpp src/canvas/CanvasView.h
+        src/bases/BaseData.cpp src/bases/BaseData.h
+        src/bases/BaseView.cpp src/bases/BaseView.h
         src/app/RecentFiles.cpp src/app/RecentFiles.h
         src/app/SymbolPicker.cpp src/app/SymbolPicker.h
         src/app/SymbolSets.cpp src/app/SymbolSets.h

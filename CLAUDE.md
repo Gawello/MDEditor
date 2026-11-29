@@ -157,6 +157,12 @@ src/app/PopoutWindow    a pane of tabs in a window of its own (Obsidian's pop-ou
 src/markdown/JsonCanvas  Qt-free ordered JSON (json::Value, objects keep key order) and canvas::Canvas: parse, write in
                         Obsidian's layout (one node/edge per line, tabs), unknown keys kept in place, so an untouched file
                         writes back byte for byte
+src/markdown/Yaml       Qt-free YAML subset for .base files (block/flow collections, quoted, | and > blocks) into
+                        json::Value; writes Obsidian's style (quotes only where a plain scalar would read differently)
+src/markdown/BaseQuery  Qt-free Bases: expression parser (precedence climbing) and evaluator with Obsidian's types and
+                        quirks (checked against Obsidian 1.15: tests/test_base_query.cpp), filters, run() of a view
+src/bases/              BaseData (bases::Context from the NoteIndex snapshot, built off the GUI thread: typed front
+                        matter via PropertyTypes/inferType, links resolved by path or name), BaseView (table/cards)
 src/canvas/CanvasView   the board (QGraphicsView): CanvasNodeItem cards/groups (content cached by a key, files read on
                         change only), CanvasEdgeItem arrows (cubic from side to side), editing through a proxied
                         QPlainTextEdit. Every edit changes the model and emits `changed(json)`
@@ -202,6 +208,10 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
   `changed` goes in with `applyText` (one undo step, modified flag), and the editor document's `contentsChanged`
   (undo, reload, a twin's mirrored edit) calls `setSource`, which rebuilds the items. Text that doesn't parse shows
   the editor instead. Undo/Redo are the window's actions on the (hidden) current editor.
+- Bases: like canvases, the YAML stays in the hidden editor (`showBase`). `MainWindow::refreshBases` (250 ms after
+  `NoteIndex::changed` or a base appearing) builds one shared context in the background for every BaseView. Edited
+  property cells go through `changeNotes` with `md::setProperty`. `NoteIndex::Note::frontmatter` holds the parsed
+  front matter for this. `this` isn't set (the context is shared).
 - PDFs: `EditorTab::load` hands `.pdf` to `loadPdf` (bytes via `Document::readBytes` off the GUI thread, then
   `PdfViewer::open`, which keeps a QBuffer the QPdfDocument reads). The editor stays empty, read-only and hidden,
   so the tab is never modified; `save` is a no-op for its own path and copies the bytes for Save As; `reload`

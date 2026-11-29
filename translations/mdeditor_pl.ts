@@ -36,6 +36,81 @@
     </message>
 </context>
 <context>
+    <name>BaseView</name>
+    <message>
+        <source>Add View</source>
+        <translation>Dodaj widok</translation>
+    </message>
+    <message>
+        <source>&amp;Table</source>
+        <translation>&amp;Tabela</translation>
+    </message>
+    <message>
+        <source>&amp;Cards</source>
+        <translation>&amp;Karty</translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation>Właściwości</translation>
+    </message>
+    <message>
+        <source>not a set of &quot;key: value&quot; settings</source>
+        <translation>to nie są ustawienia „klucz: wartość”</translation>
+    </message>
+    <message>
+        <source>Open a folder to see its notes here: a base lists the files of the open folder.</source>
+        <translation>Otwórz folder, aby zobaczyć tu jego notatki: baza pokazuje pliki otwartego folderu.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n result(s)</source>
+        <translation>
+            <numerusform>%n wynik</numerusform>
+            <numerusform>%n wyniki</numerusform>
+            <numerusform>%n wyników</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>(empty)</source>
+        <translation>(puste)</translation>
+    </message>
+    <message>
+        <source>Cards</source>
+        <translation>Karty</translation>
+    </message>
+    <message>
+        <source>Table</source>
+        <translation>Tabela</translation>
+    </message>
+    <message>
+        <source>&amp;Hide Column</source>
+        <translation>Ukryj &amp;kolumnę</translation>
+    </message>
+    <message>
+        <source>&amp;Summarize</source>
+        <translation>&amp;Podsumuj</translation>
+    </message>
+    <message>
+        <source>&amp;None</source>
+        <translation>&amp;Brak</translation>
+    </message>
+    <message>
+        <source>&amp;Group by This Property</source>
+        <translation>&amp;Grupuj według tej właściwości</translation>
+    </message>
+    <message>
+        <source>&amp;Ungroup</source>
+        <translation>&amp;Rozgrupuj</translation>
+    </message>
+    <message>
+        <source>Sort &amp;A → Z</source>
+        <translation>Sortuj &amp;A → Z</translation>
+    </message>
+    <message>
+        <source>Sort &amp;Z → A</source>
+        <translation>Sortuj &amp;Z → A</translation>
+    </message>
+</context>
+<context>
     <name>Bookmarks</name>
     <message>
         <source>Search: %1</source>
@@ -343,6 +418,10 @@
     <message>
         <source>%1 isn&apos;t a valid canvas: %2</source>
         <translation>%1 nie jest prawidłowym płótnem: %2</translation>
+    </message>
+    <message>
+        <source>%1 isn&apos;t a valid base: %2</source>
+        <translation>%1 nie jest prawidłową bazą: %2</translation>
     </message>
     <message>
         <source>%1 has bytes that aren&apos;t valid %2: saving will replace them</source>
@@ -715,6 +794,10 @@
         <translation>No&amp;we płótno</translation>
     </message>
     <message>
+        <source>New Bas&amp;e</source>
+        <translation>Nowa &amp;baza</translation>
+    </message>
+    <message>
         <source>New &amp;Folder</source>
         <translation>Nowy &amp;folder</translation>
     </message>
@@ -874,6 +957,10 @@
     <message>
         <source>&amp;New Tab</source>
         <translation>&amp;Nowa karta</translation>
+    </message>
+    <message>
+        <source>New Base</source>
+        <translation>Nowa baza</translation>
     </message>
     <message>
         <source>New Canvas</source>
@@ -1330,6 +1417,10 @@
         <translation>&amp;Usuń obszar roboczy</translation>
     </message>
     <message>
+        <source>Change Property</source>
+        <translation>Zmiana właściwości</translation>
+    </message>
+    <message>
         <source>Open Folder</source>
         <translation>Otwórz folder</translation>
     </message>
@@ -1635,6 +1726,14 @@ Umieść tam notatki, aby używać ich jako szablonów, albo wybierz inny folder
             <numerusform>%n strona</numerusform>
             <numerusform>%n strony</numerusform>
             <numerusform>%n stron</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n result(s)</source>
+        <translation>
+            <numerusform>%n wynik</numerusform>
+            <numerusform>%n wyniki</numerusform>
+            <numerusform>%n wyników</numerusform>
         </translation>
     </message>
     <message numerus="yes">

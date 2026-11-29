@@ -187,7 +187,7 @@ any text file can be edited, not just Markdown.
 | Obsidian | MDEditor | Notes | Prio | Effort |
 |---|---|---|---|---|
 | Canvas (`.canvas`, JSON Canvas: cards, notes, media, groups, arrows) | 🟡 | Same file format, written byte-faithfully. Cards (text, file, link), groups, labeled colored arrows, editing, drop, undo. Missing: web page previews (link cards show the address), snap to grid, export as image, convert card to file | P2 | L |
-| Bases (`.base`: table and card views of notes by properties, filters, formulas) | ❌ | Needs typed properties first | P2 | L |
+| Bases (`.base`: table and card views of notes by properties, filters, formulas) | 🟡 | Tables and cards, filters, formulas, sort, group, limit, summaries, editable property cells; expressions checked against Obsidian 1.15. Missing: list view, ```base blocks in notes, `this` (the embedding note), filter editor UI, rich cell rendering (links as chips, images) | P2 | L |
 | Slides (presentation from `---`-separated notes) | ✅ | View → Start Presentation, tab menu; rendered like the reading view | P3 | M |
 | Audio recorder (record into an attachment) | ❌ | QtMultimedia | P3 | M |
 | Web viewer (open web links in a tab, save as note) | ❌ | Needs QtWebEngine (large) | P3 | L |

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "markdown/Frontmatter.h"
 #include "markdown/NoteScan.h"
 
 #include <QDateTime>
@@ -23,6 +24,7 @@ public:
         QDateTime modified;
         qint64 size = 0;
         md::NoteScan scan;
+        md::Frontmatter frontmatter; // typed properties (Bases)
     };
     using Notes = QHash<QString, std::shared_ptr<const Note>>; // by path
 

@@ -490,6 +490,7 @@ void FolderPanel::showContextMenu(const QPoint &pos)
     }
     add(&menu, tr("New &Note"), [this, parent] { emit newNoteRequested(parent); });
     add(&menu, tr("New Can&vas"), [this, parent] { emit newCanvasRequested(parent); });
+    add(&menu, tr("New Bas&e"), [this, parent] { emit newBaseRequested(parent); });
     add(&menu, tr("New &Folder"), [this, parent] { emit newFolderRequested(parent); });
     if (item && !folder)
         add(&menu, tr("Make a &Copy"), [this, path] { emit duplicateRequested(path); });

@@ -125,6 +125,7 @@ NoteIndex::Result NoteIndex::scan(const QString &root, const Notes &previous, co
             note->size = entry.size();
             const QString text = QString::fromUtf8(file.readAll());
             note->scan = md::scanNote(toView(text));
+            note->frontmatter = md::parseFrontmatter(toView(text));
             result.notes.insert(path, note);
         }
     }
@@ -165,6 +166,7 @@ void NoteIndex::update(const QString &path, const QString &text)
     note->path = clean;
     // No date: the next scan reads the file again.
     note->scan = md::scanNote(toView(text));
+    note->frontmatter = md::parseFrontmatter(toView(text));
     m_notes.insert(clean, note);
     if (!m_files.contains(clean)) {
         m_files << clean;

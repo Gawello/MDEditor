@@ -85,7 +85,7 @@ The menu is built from groups; which groups appear depends on what's under the m
 | Note | Copy path ▸ as Obsidian URL / from vault folder / from system root | 🟡 absolute path only |
 | Note | Open version history (File recovery), Start presentation | ❌ |
 | Note | Open in default app, Show in system explorer, Rename…, Delete | ✅ |
-| Folder | New note, New folder, New canvas, New base | 🟡 note, folder, canvas |
+| Folder | New note, New folder, New canvas, New base | ✅ |
 | Folder | Make a copy, Move folder to…, Bookmark…, Rename…, Delete, Copy path, Show in system explorer | ✅ |
 | Folder | Search in folder | ✅ |
 | Several selected (Ctrl/Shift+click) | New folder with selection (N items), Move N items to…, Bookmark…, Delete | 🟡 move, bookmark, delete |
@@ -144,9 +144,9 @@ The menu is built from groups; which groups appear depends on what's under the m
 | Canvas background | Add card, Add note from vault, Add media from vault, Add web page, Create group, Paste, Snap to grid, Snap to objects, Read-only | 🟡 Add card, note/file, web page, group, zoom |
 | Canvas card | Zoom to selection, Edit, Convert to file…, Remove (plus color and alignment in the card toolbar) | 🟡 all but Convert to file and alignment |
 | Canvas commands | Create new canvas, Convert to file, Export as image, Jump to group | 🟡 File → New Canvas |
-| Bases toolbar | View switcher (Table, Cards…), result count, Display, sort, filter, properties | ❌ |
-| Bases column header | Hide column, Summarize…, Sort A→Z / Z→A, Edit property… | ❌ |
-| Bases row | File menu | ❌ |
+| Bases toolbar | View switcher (Table, Cards…), result count, Display, sort, filter, properties | 🟡 views, add view, count, properties; sort from the columns; no filter editor |
+| Bases column header | Hide column, Summarize…, Sort A→Z / Z→A, Edit property… | 🟡 all but Edit property |
+| Bases row | File menu | 🟡 click opens the file |
 
 ## 8. Ribbon (left icon bar)
 
@@ -228,7 +228,7 @@ out.
 | File recovery | Open local history | ✅ File → Version History |
 | Workspaces | Save layout, Load workspace layout, Manage, Save and load another | 🟡 File → Workspaces: Save Workspace…, open one, Delete Workspace |
 | Canvas | Create new canvas, Convert to file…, Export as image, Jump to group | ❌ |
-| Bases | Create new base, Insert new base, Add item, Add view, Switch view…, Copy table to clipboard | ❌ |
+| Bases | Create new base, Insert new base, Add item, Add view, Switch view…, Copy table to clipboard | 🟡 File → New Base, add and switch views |
 | Slides | Start presentation | ✅ View → Start Presentation |
 | Audio recorder | Start / stop recording audio | ❌ |
 | Web viewer | Open web viewer, Focus address bar, Search the web, Show history, Save to vault, Toggle reader mode, Zoom in/out/reset | ❌ |

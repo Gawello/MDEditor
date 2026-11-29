@@ -47,6 +47,13 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   more; drop files from the folder panel or the desktop. The wheel scrolls, Ctrl+wheel zooms, Shift+1 fits it all,
   the middle button or Space+drag pans. Undo, saving and split views work as for notes; the file is written the way
   Obsidian writes it, changing only what was edited
+- Bases (`.base`, Obsidian's format): tables and cards of the open folder's files, chosen by filters
+  (`file.hasTag("book")`, `pages > 300`, and / or / not), with formulas, sorting, grouping, a limit and column
+  summaries (Average, Sum, Min, Max, Median, Earliest, Checked, …). The expression language follows Obsidian's
+  (`file.*`, note properties, `formula.*`, string / number / date / list methods, date arithmetic like
+  `started + "1 week"`), checked against what Obsidian 1.15 shows. Click a column to sort, right-click it to hide,
+  summarize or group; Properties picks the columns; `+` adds a view. Property cells are editable and change the
+  note's front matter. File → New Base, or the folder panel's New Base
 - Presentations (View → Start Presentation, or the tab's menu): the note full screen, one slide at a time, slides
   separated by `---` lines; arrows, Space, Page Up/Down, Home/End or a click move between them, Esc ends (back in the
   note at the last slide shown). Images, tables and diagrams are drawn

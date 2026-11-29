@@ -18,6 +18,8 @@
 #include "app/PaletteDialog.h"
 #include "app/PopoutWindow.h"
 #include "app/PresentationWindow.h"
+#include "bases/BaseData.h"
+#include "bases/BaseView.h"
 #include "canvas/CanvasView.h"
 #include "app/UpdateController.h"
 #include "document/Encodings.h"
@@ -209,6 +211,21 @@ MainWindow::MainWindow(QWidget *parent)
                 m_backlinks->refresh();
             });
     connect(m_index, &NoteIndex::changed, this, &MainWindow::updateBacklinkCount);
+    m_baseRefresh = new QTimer(this);
+    m_baseRefresh->setSingleShot(true);
+    m_baseRefresh->setInterval(250);
+    connect(m_baseRefresh, &QTimer::timeout, this, &MainWindow::refreshBases);
+    connect(m_index, &NoteIndex::changed, m_baseRefresh, qOverload<>(&QTimer::start));
+    m_baseBuild = new QFutureWatcher<std::shared_ptr<const bases::Context>>(this);
+    connect(m_baseBuild, &QFutureWatcherBase::finished, this, [this] {
+        const auto context = m_baseBuild->result();
+        for (EditorTab *tab : allTabs()) {
+            if (BaseView *base = tab->baseView())
+                base->setContext(context, m_index->root());
+        }
+        if (std::exchange(m_basesAgain, false))
+            refreshBases();
+    });
     m_sideBar->hide();
     connect(m_search, &SearchPanel::openRequested, this, &MainWindow::openAt);
     connect(m_tagPanel, &TagPanel::tagActivated, this, [this](const QString &tag) {
@@ -269,6 +286,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_folderPanel, &FolderPanel::duplicateRequested, this, &MainWindow::duplicateFile);
     connect(m_folderPanel, &FolderPanel::newNoteRequested, this, &MainWindow::newNote);
     connect(m_folderPanel, &FolderPanel::newCanvasRequested, this, &MainWindow::newCanvas);
+    connect(m_folderPanel, &FolderPanel::newBaseRequested, this, &MainWindow::newBase);
     connect(m_folderPanel, &FolderPanel::newFolderRequested, this, &MainWindow::newFolder);
     connect(m_folderPanel, &FolderPanel::rootRequested, this, &MainWindow::openFolder);
     connect(m_folderPanel, &FolderPanel::headingRequested, this, [this](const QString &path, const QString &heading) {
@@ -363,6 +381,9 @@ void MainWindow::createMenus()
 {
     QMenu *file = menuBar()->addMenu(tr("&File"));
     file->addAction(tr("&New Tab"), QKeySequence::New, this, &MainWindow::newFile);
+    file->addAction(tr("New Base"), this, [this] {
+        QMetaObject::invokeMethod(this, [this] { newBase(newNoteFolder()); }, Qt::QueuedConnection);
+    });
     file->addAction(tr("New Canvas"), this, [this] {
         QMetaObject::invokeMethod(this, [this] { newCanvas(newNoteFolder()); }, Qt::QueuedConnection);
     });
@@ -1853,6 +1874,23 @@ EditorTab *MainWindow::addTab(QTabWidget *pane)
             updateBacklinkCount();
         }
     });
+    connect(tab, &EditorTab::baseShown, m_baseRefresh, qOverload<>(&QTimer::start));
+    connect(tab, &EditorTab::propertyEditRequested, this,
+            [this](const QString &path, const QString &key, const QString &value, bool list) {
+                std::vector<std::u16string> values;
+                if (list) {
+                    for (const QString &item : value.split(u',', Qt::SkipEmptyParts))
+                        values.push_back(item.trimmed().toStdU16String());
+                } else {
+                    values.push_back(value.toStdU16String());
+                }
+                const QStringList failed = changeNotes({{path, [key, values, list](const QString &text) -> std::optional<QString> {
+                    return QString::fromStdU16String(md::setProperty(text.toStdU16String(), key.toStdU16String(), values, list, true));
+                }}});
+                if (!failed.isEmpty())
+                    QMessageBox::warning(this, tr("Change Property"), failed.join(u'\n'));
+                m_baseRefresh->start();
+            });
     connect(tab, &EditorTab::openFileRequested, this, [this, tab](const QString &path, const QString &anchor) {
         followLink(tab, path, anchor, false);
     });
@@ -2953,6 +2991,10 @@ void MainWindow::updateWordCount()
         m_wordCount->setText(tr("%n page(s)", nullptr, pdf->pageCount()));
         return;
     }
+    if (const BaseView *base = tab->baseView(); base && !base->isHidden()) {
+        m_wordCount->setText(tr("%n result(s)", nullptr, base->result().total));
+        return;
+    }
     if (const CanvasView *canvas = tab->canvasView(); canvas && !canvas->isHidden()) {
         m_wordCount->setText(tr("%n card(s)", nullptr, int(canvas->model().nodes.size())));
         return;
@@ -3593,6 +3635,54 @@ void MainWindow::deletePath(const QString &path)
     m_history.remove(QDir::cleanPath(path));
     updateHistoryActions();
     statusBar()->showMessage(tr("Deleted %1").arg(info.fileName()), 5000);
+}
+
+void MainWindow::refreshBases()
+{
+    QList<BaseView *> views;
+    for (EditorTab *tab : allTabs()) {
+        if (BaseView *base = tab->baseView())
+            views << base;
+    }
+    if (views.isEmpty())
+        return;
+    if (m_index->root().isEmpty()) {
+        for (BaseView *base : std::as_const(views))
+            base->setContext(nullptr, {});
+        return;
+    }
+    if (m_baseBuild->isRunning()) {
+        m_basesAgain = true;
+        return;
+    }
+    const BaseData::Input input = BaseData::snapshot(*m_index, {});
+    m_baseBuild->setFuture(runInBackground([input] { return BaseData::build(input); }));
+}
+
+void MainWindow::newBase(const QString &folder)
+{
+    bool ok = false;
+    QString name = QInputDialog::getText(this, tr("New Base"), tr("Name:"), QLineEdit::Normal, tr("Untitled"), &ok).trimmed();
+    if (!ok)
+        return;
+    if (const QString problem = FileActions::checkName(name); !problem.isEmpty()) {
+        QMessageBox::warning(this, tr("New Base"), problem);
+        return;
+    }
+    if (!EditorTab::isBaseFile(name))
+        name += QStringLiteral(".base");
+    const FileActions::Result result = FileActions::createFile(QDir(folder).filePath(name), this);
+    if (!result.ok) {
+        QMessageBox::warning(this, tr("New Base"), tr("Cannot create %1:\n%2").arg(name, result.error));
+        return;
+    }
+    if (!openFile(result.path))
+        return;
+    // What Obsidian writes into a new base: one table.
+    if (EditorTab *tab = currentTab(); tab && tab->baseView() && tab->editor()->markdown().isEmpty()) {
+        tab->editor()->applyText(QStringLiteral("views:\n  - type: table\n    name: Table\n"));
+        save(tab);
+    }
 }
 
 void MainWindow::newCanvas(const QString &folder)

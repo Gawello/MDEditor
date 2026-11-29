@@ -5,6 +5,7 @@
 #include "app/PaletteDialog.h"
 #include "editor/CompletionPopup.h"
 
+#include <QFutureWatcher>
 #include <QMainWindow>
 #include <QPointer>
 
@@ -14,6 +15,7 @@
 class EditorTab;
 class PopoutWindow;
 class PresentationWindow;
+namespace bases { struct Context; }
 class FolderPanel;
 class MarkdownEditor;
 class QMenu;
@@ -128,6 +130,8 @@ private:
     void deletePath(const QString &path);
     void newNote(const QString &folder);
     void newCanvas(const QString &folder); // File → New Canvas, the folder panel
+    void newBase(const QString &folder);   // File → New Base, the folder panel
+    void refreshBases(); // the open folder's files for every base shown, worked out in the background
     void newFolder(const QString &folder);
     void duplicateFile(const QString &path);
     void newFile();
@@ -236,6 +240,9 @@ private:
     CloudDrive *m_cloudDrive;
     UpdateController *m_updates;
     NoteIndex *m_index;
+    QFutureWatcher<std::shared_ptr<const bases::Context>> *m_baseBuild = nullptr;
+    QTimer *m_baseRefresh = nullptr;
+    bool m_basesAgain = false;
     SideBar *m_sideBar = nullptr;
     OutlinePanel *m_outline = nullptr;
     SearchPanel *m_search = nullptr;
