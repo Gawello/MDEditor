@@ -6,6 +6,7 @@
 #include "editor/LivePreviewHighlighter.h"
 #include "editor/MermaidRenderer.h"
 #include "editor/RemoteImages.h"
+#include "pdf/PdfPages.h"
 #include "format/CodeFormatters.h"
 #include "format/FormatterRegistry.h"
 #include "markdown/AutoPair.h"
@@ -1662,6 +1663,26 @@ MarkdownEditor::CachedImage *MarkdownEditor::cachedImage(const QString &target) 
     }
     if (QUrl(target).scheme().size() > 1)
         return nullptr;
+    // ![[doc.pdf]] and ![[doc.pdf#page=3]]: the page, drawn like an image.
+    int page = 0;
+    if (const QString file = PdfPages::splitTarget(target, &page); PdfPages::isAvailable() && PdfPages::isPdf(file)) {
+        const QString path = resolvePath(file);
+        const QFileInfo info(path);
+        if (path.isEmpty() || !info.isFile())
+            return nullptr;
+        const QString key = path + QStringLiteral("#page=") + QString::number(page + 1);
+        auto it = m_images.find(key);
+        if (it == m_images.end() || it->modified != info.lastModified()) {
+            const QImage image = PdfPages::render(path, page, 1200);
+            if (image.isNull()) {
+                m_images.remove(key);
+                return nullptr;
+            }
+            it = m_images.insert(key, {image, info.lastModified(), {}});
+        }
+        m_hasImages = true;
+        return &it.value();
+    }
     const QString path = resolvePath(target);
     const QFileInfo info(path);
     if (path.isEmpty() || !info.isFile()) {
@@ -1695,7 +1716,13 @@ QSizeF MarkdownEditor::imageDisplaySize(const QString &target, int requestedWidt
         return {};
     }
     const QSizeF natural = cached->image.size();
-    const qreal available = viewport()->width() - 2 * document()->documentMargin();
+    qreal available = viewport()->width() - 2 * document()->documentMargin();
+    if (PdfPages::isPdf(PdfPages::splitTarget(target, nullptr)) && natural.height() > 0) {
+        // A page is fitted into the view: a line taller than the view can't be scrolled through.
+        m_hasDiagrams = true;
+        const qreal height = std::max<qreal>(160, viewport()->height() - 2 * imageVerticalPadding - 16);
+        available = std::min(available, height * natural.width() / natural.height());
+    }
     const qreal width = std::min<qreal>(requestedWidth > 0 ? requestedWidth : natural.width(), available);
     if (width <= 0 || natural.width() <= 0)
         return {};
@@ -2012,11 +2039,11 @@ void MarkdownEditor::openLink(const QString &target, bool toTheRight)
     if (path.isEmpty())
         return;
 
-    // Notes and other text files open in a tab (a missing note is created, as in Obsidian); images, PDFs
-    // and the like in their own application.
+    // Notes, other text files and PDFs (when the build can show them) open in a tab (a missing note is
+    // created, as in Obsidian); images and the like in their own application.
     const QFileInfo file(path);
     const QString suffix = file.suffix().toLower();
-    const bool text = isMarkdownFile(path) || suffix == u"txt"
+    const bool text = isMarkdownFile(path) || suffix == u"txt" || (PdfPages::isAvailable() && PdfPages::isPdf(path))
                       || (!isImageFile(path) && !FormatterRegistry::instance().languageForSuffix(suffix).isEmpty());
     if (!file.exists() && !isMarkdownFile(path)) {
         emit statusMessage(tr("%1 doesn't exist").arg(QDir::toNativeSeparators(path)));

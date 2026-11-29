@@ -39,7 +39,7 @@ any text file can be edited, not just Markdown.
 | Remote (http) images | ✅ | Disk cache, can be turned off | | |
 | Embedded notes `![[Note]]` and sections `![[Note#Heading]]` | ✅ | | | |
 | Embedded blocks `![[Note#^id]]` | ✅ | | | |
-| Embedded PDF, audio, video | ❌ | PDF needs QtPdf; audio/video QtMultimedia | P3 | M |
+| Embedded PDF, audio, video | 🟡 | `![[doc.pdf#page=N]]` shows the page (Qt Pdf); audio/video would need QtMultimedia | P3 | M |
 | Embedded search results (` ```query `) | ❌ | | P3 | M |
 | Strict line breaks option | ❌ | Rendering-only option | P3 | S |
 | Right-to-left text | ❌ | | P3 | S |
@@ -191,7 +191,7 @@ any text file can be edited, not just Markdown.
 | Slides (presentation from `---`-separated notes) | ❌ | | P3 | M |
 | Audio recorder (record into an attachment) | ❌ | QtMultimedia | P3 | M |
 | Web viewer (open web links in a tab, save as note) | ❌ | Needs QtWebEngine (large) | P3 | L |
-| PDF viewer with annotations links | ❌ | QtPdf | P3 | M |
+| PDF viewer with annotations links | 🟡 | Viewer tab (Qt Pdf): pages, zoom, outline, search, copy page text, passwords, `#page=N` links. Missing: text selection, annotations, links to a selection (`#selection=`), dark mode | P3 | M |
 | Footnotes view (all footnotes of the note) | ❌ | | P3 | S |
 | Daily notes (folder, date format, template) | ✅ | | | |
 | Templates (folder, `{{title}}`, `{{date}}`, `{{time}}`) | ✅ | | | |

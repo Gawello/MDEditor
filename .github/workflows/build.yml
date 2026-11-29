@@ -39,6 +39,7 @@ jobs:
         uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.*'
+          modules: 'qtpdf' # the PDF viewer
           cache: true
 
       - name: Set up MSVC

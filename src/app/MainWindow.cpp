@@ -29,6 +29,8 @@
 #include "notes/NoteEdits.h"
 #include "notes/Snapshots.h"
 #include "notes/NoteIndex.h"
+#include "pdf/PdfPages.h"
+#include "pdf/PdfViewer.h"
 #include "notes/Templates.h"
 #include "panels/FolderPanel.h"
 #include "panels/GraphView.h"
@@ -457,12 +459,27 @@ void MainWindow::createMenus()
         m_fileProperties->clearProperties();
     });
     edit->addSeparator();
-    edit->addAction(tr("&Find…"), QKeySequence::Find, this, [this] { currentTab()->findBar()->openFind(); });
+    edit->addAction(tr("&Find…"), QKeySequence::Find, this, [this] {
+        if (PdfViewer *pdf = currentTab()->pdfViewer())
+            pdf->openFind();
+        else
+            currentTab()->findBar()->openFind();
+    });
     edit->addAction(tr("R&eplace…"), QKeySequence(Qt::CTRL | Qt::Key_H), this,
                     [this] { currentTab()->findBar()->openReplace(); });
-    edit->addAction(tr("Find &Next"), QKeySequence::FindNext, this, [this] { currentTab()->findBar()->findNext(); });
+    edit->addAction(tr("Find &Next"), QKeySequence::FindNext, this, [this] {
+        if (PdfViewer *pdf = currentTab()->pdfViewer())
+            pdf->findNext();
+        else
+            currentTab()->findBar()->findNext();
+    });
     edit->addAction(tr("Find Pre&vious"), QKeySequence::FindPrevious, this,
-                    [this] { currentTab()->findBar()->findPrevious(); });
+                    [this] {
+                        if (PdfViewer *pdf = currentTab()->pdfViewer())
+                            pdf->findPrevious();
+                        else
+                            currentTab()->findBar()->findPrevious();
+                    });
     edit->addAction(tr("Search in F&older…"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F), this, [this] {
         m_sideBar->show();
         m_sideBar->showPage(m_search);
@@ -574,8 +591,18 @@ void MainWindow::createMenus()
             editor->setAllFolded(false);
     });
     view->addSeparator();
-    view->addAction(tr("Zoom &In"), QKeySequence::ZoomIn, this, [this] { currentEditor()->zoomIn(1); });
-    view->addAction(tr("Zoom &Out"), QKeySequence::ZoomOut, this, [this] { currentEditor()->zoomOut(1); });
+    view->addAction(tr("Zoom &In"), QKeySequence::ZoomIn, this, [this] {
+        if (PdfViewer *pdf = currentTab()->pdfViewer())
+            pdf->zoomIn();
+        else
+            currentEditor()->zoomIn(1);
+    });
+    view->addAction(tr("Zoom &Out"), QKeySequence::ZoomOut, this, [this] {
+        if (PdfViewer *pdf = currentTab()->pdfViewer())
+            pdf->zoomOut();
+        else
+            currentEditor()->zoomOut(1);
+    });
 
     // Back / Forward like Obsidian (Ctrl+Alt+arrows) and browsers (Alt+arrows); the mouse's side buttons too.
     QMenu *go = menuBar()->addMenu(tr("&Go"));
@@ -792,6 +819,7 @@ void MainWindow::updateEncodingButton()
     EditorTab *tab = currentTab();
     if (!m_encodingButton || !tab)
         return;
+    m_encodingButton->setVisible(!tab->pdfViewer()); // nothing to choose for a PDF
     m_encodingButton->setText(QStringLiteral("%1  ·  %2").arg(Encodings::label(tab->encoding(), tab->hasBom()),
                                                               tab->usesCrlf() ? QStringLiteral("CRLF") : QStringLiteral("LF")));
 }
@@ -2389,6 +2417,11 @@ void MainWindow::followLink(EditorTab *from, const QString &path, const QString 
 
     if (anchor.isEmpty())
         return;
+    if (PdfViewer *pdf = currentTab() ? currentTab()->pdfViewer() : nullptr) { // [[doc.pdf#page=3]]
+        if (const int page = PdfPages::pageFromAnchor(QUrl::fromPercentEncoding(anchor.toUtf8())); page >= 0)
+            pdf->goToPage(page);
+        return;
+    }
     MarkdownEditor *editor = currentEditor();
     const int line = NoteIndex::findAnchor(editor->document()->toPlainText(), anchor); // '\n' between lines
     if (line < 0) {
@@ -2846,6 +2879,10 @@ void MainWindow::updateWordCount()
     EditorTab *tab = currentTab();
     if (!tab) {
         m_wordCount->clear();
+        return;
+    }
+    if (const PdfViewer *pdf = tab->pdfViewer()) {
+        m_wordCount->setText(tr("%n page(s)", nullptr, pdf->pageCount()));
         return;
     }
     const QTextCursor cursor = tab->editor()->textCursor();

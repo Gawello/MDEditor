@@ -970,11 +970,12 @@ Drawing drawingFor(const QString &source, const MermaidRenderer::Style &style)
     return titled;
 }
 
-QImage paintImage(const Drawing &drawing, qreal scale, qreal devicePixelRatio)
+// `background` invalid: transparent (the editor paints on its own background).
+QImage paintImage(const Drawing &drawing, qreal scale, qreal devicePixelRatio, const QColor &background = {})
 {
     const QSize pixels = (drawing.size * scale * devicePixelRatio).toSize().expandedTo(QSize(1, 1));
-    QImage image(pixels, QImage::Format_ARGB32_Premultiplied);
-    image.fill(Qt::transparent);
+    QImage image(pixels, background.isValid() ? QImage::Format_RGB32 : QImage::Format_ARGB32_Premultiplied);
+    image.fill(background.isValid() ? background : QColor(Qt::transparent));
     image.setDevicePixelRatio(devicePixelRatio);
     QPainter painter(&image);
     painter.setRenderHint(QPainter::Antialiasing);
@@ -1047,5 +1048,6 @@ const QPixmap &MermaidRenderer::render(const QString &source, const Style &style
 QImage MermaidRenderer::image(const QString &source, const Style &style, qreal scale)
 {
     const Drawing drawing = drawingFor(source, style);
-    return drawing.isValid() ? paintImage(drawing, scale, 1) : QImage();
+    // Opaque: PDF viewers draw the soft edges of transparent images darker (gray outlines).
+    return drawing.isValid() ? paintImage(drawing, scale, 1, style.background) : QImage();
 }

@@ -20,6 +20,7 @@ struct LoadedFile {
     QString error;
     QString path;
     QString text;
+    QByteArray bytes; // readBytes() only: the file as it is (PDFs)
     QString encoding; // as QStringConverter names it
     bool crlf = false;
     bool bom = false;
@@ -77,6 +78,8 @@ public:
     // `fallback` is the encoding for files that aren't UTF-8; `forced`, if given, is used whatever the bytes.
     static LoadedFile read(const QString &path, const QString &fallback = {}, const QString &forced = {});
     static SavedFile write(const QString &path, const QByteArray &data);
+    // The bytes of a file shown but not edited as text (a PDF), with its stamp.
+    static LoadedFile readBytes(const QString &path);
     static DiskCheck check(const QString &path, const FileStamp &known);
 
 private:

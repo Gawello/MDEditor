@@ -12,7 +12,12 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   quotes, bullet/ordered lists, task lists with clickable checkboxes, horizontal rules
 - Any text file: Markdown files open with the live preview, other text files (code, config, logs, `.txt`) as
   plain text in a monospace font. View → Live Preview (Ctrl+E) switches per tab, View → Word Wrap (Alt+Z) too.
-  Files that aren't text (images, PDFs, archives) open in their default application
+  PDFs open in a viewer tab (below); other files that aren't text (images, archives) open in their default application
+- PDF viewer: pages one under another, page number and ‹ › buttons, zoom (Fit Width, Fit Page, steps, Ctrl+wheel,
+  View → Zoom In/Out), the document's outline (☰), Find (Ctrl+F) with the matches highlighted, Copy Text of a page,
+  password-protected files. `[[doc.pdf#page=3]]` opens page 3; `![[doc.pdf]]` / `![[doc.pdf#page=2]]` in a note shows
+  the page. Split panes, pop-out windows and the session work as for notes. Needs Qt's optional Qt Pdf module at
+  build time (without it PDFs open in the system's viewer)
 - Obsidian-style right-click menu: open or copy a link, Add Link / Add External Link (Ctrl+K), Format (bold,
   italic, strikethrough, highlight, code, Clear Formatting), Paragraph (lists, task list, headings 1–6, body,
   quote), Insert (table, callout, code block, horizontal rule, footnote, symbol), Paste as Plain Text

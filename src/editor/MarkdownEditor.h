@@ -313,7 +313,7 @@ private:
     mutable bool m_hasImages = false;              // re-layout images when the width changes
     int m_layoutWidth = 0;
     int m_layoutHeight = 0;               // diagrams also fit the height
-    mutable bool m_hasDiagrams = false;
+    mutable bool m_hasDiagrams = false;   // diagrams or PDF pages: laid out again when the height changes
     std::optional<QTextCursor> m_batchCursor; // set while formatDocument edits
     QTimer *m_imageRelayout = nullptr;
     QTimer *m_foldTimer = nullptr;

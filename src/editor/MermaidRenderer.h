@@ -37,7 +37,8 @@ public:
     // The diagram fitted into `available` (scaled down, never up); empty if it can't be drawn. Cached.
     const QPixmap &render(const QString &source, const Style &style, QSizeF available, qreal devicePixelRatio);
 
-    // Uncached, at `scale` times the natural size (export). A null image if it can't be drawn.
+    // Uncached, at `scale` times the natural size, on the style's background (export). A null image if it
+    // can't be drawn.
     static QImage image(const QString &source, const Style &style, qreal scale = 1);
 
     // True if `source` is a diagram type that is drawn (and has something in it).

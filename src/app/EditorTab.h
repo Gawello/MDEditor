@@ -14,6 +14,8 @@ class QLineEdit;
 class QTextBrowser;
 class QTextDocument;
 class MarkdownEditor;
+class PdfViewer;
+struct LoadedFile;
 
 // One open file: the editor widget plus the file it's bound to.
 class EditorTab : public QWidget {
@@ -24,6 +26,8 @@ public:
     ~EditorTab() override { unlinkTwin(); }
 
     MarkdownEditor *editor() const { return m_editor; }
+    // A PDF shown instead of the editor (when the build has Qt Pdf); the editor stays empty and read-only.
+    PdfViewer *pdfViewer() const { return m_pdf; }
     FindBar *findBar() const { return m_findBar; }
     QString filePath() const { return m_document.filePath(); }
     QString displayName() const { return m_document.displayName(); }
@@ -98,6 +102,8 @@ private:
     void mirror(int position, int removed, int added);
     void mirrorTo(EditorTab *other, int position, int removed, int added);
     void shareFileState(); // after a save or reload: the twin has the same file version now
+    bool showPdf(const QByteArray &data, QString &error);
+    bool loadPdf(const QString &path, QString &error, bool reloading);
 
     MarkdownEditor *m_editor;
     std::shared_ptr<QList<QPointer<EditorTab>>> m_group; // the views of this file, this one included
@@ -111,6 +117,7 @@ private:
     ExternalChangeBar *m_changeBar;
     QLineEdit *m_title;
     QTextBrowser *m_reader = nullptr;
+    PdfViewer *m_pdf = nullptr;
     Document m_document;
     QFutureWatcher<DiskCheck> m_diskCheck;
     QString m_checkedPath;

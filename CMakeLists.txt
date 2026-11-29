@@ -85,6 +85,8 @@ if(MDEDITOR_BUILD_APP)
         src/editor/MathRenderer.cpp src/editor/MathRenderer.h
         src/editor/MermaidRenderer.cpp src/editor/MermaidRenderer.h
         src/notes/NoteIndex.cpp src/notes/NoteIndex.h
+        src/pdf/PdfPages.cpp src/pdf/PdfPages.h
+        src/pdf/PdfViewer.cpp src/pdf/PdfViewer.h
         src/notes/SearchQuery.cpp src/notes/SearchQuery.h
         src/notes/Templates.cpp src/notes/Templates.h
         src/format/FormatterRegistry.cpp src/format/FormatterRegistry.h
@@ -105,6 +107,15 @@ if(MDEDITOR_BUILD_APP)
         src/theme/ThemeManager.cpp src/theme/ThemeManager.h
     )
     target_link_libraries(mdeditor_app PUBLIC mdcore microtex hunspell Qt6::Widgets Qt6::Qml Qt6::Network)
+    # The PDF viewer needs Qt Pdf, an optional module: without it PDFs open in the system's viewer.
+    find_package(Qt6 QUIET COMPONENTS Pdf PdfWidgets)
+    if(TARGET Qt6::PdfWidgets)
+        target_link_libraries(mdeditor_app PUBLIC Qt6::Pdf Qt6::PdfWidgets)
+        target_compile_definitions(mdeditor_app PUBLIC MDEDITOR_HAS_PDF)
+        message(STATUS "PDF viewer: on (Qt Pdf ${Qt6Pdf_VERSION})")
+    else()
+        message(STATUS "PDF viewer: off (Qt Pdf not found)")
+    endif()
     # Compiled translations are committed (tools/update_translations.sh), so no Qt Linguist is needed to build.
     qt_add_resources(mdeditor_app "translations" PREFIX "/" FILES
         translations/mdeditor_en.qm translations/mdeditor_pl.qm)

@@ -34,7 +34,8 @@ library (parsers + formatters) and its tests. With Qt, all app code except `main
 `mdeditor_app`, linked by `MDEditor` and by `app_tests` (Qt tests run offscreen: plugins, examples). A git-ignored `CMakeUserPresets.json` adds `qt-debug` / `qt-release`, which point
 `CMAKE_PREFIX_PATH` at the local Qt (`C:/Qt/6.8.0/mingw_64`); CLion picks these up as profiles.
 
-On Linux (Ubuntu, Qt 6.10 from `qt6-base-dev qt6-declarative-dev`) the plain presets work as is:
+On Linux (Ubuntu, Qt 6.10 from `qt6-base-dev qt6-declarative-dev`; `qt6-pdf-dev` for the PDF viewer) the plain
+presets work as is:
 `cmake --preset debug; cmake --build --preset debug; ctest --preset debug`.
 
 On the Windows machine cmake, ninja and MinGW are not on PATH. Use CLion's bundled tools:
@@ -45,6 +46,10 @@ cmake --preset qt-debug; cmake --build --preset qt-debug; ctest --preset qt-debu
 cmake --build --preset core; ctest --preset core          # parser only, no Qt needed
 ```
 
+- Qt Pdf (`Qt6::Pdf`, `Qt6::PdfWidgets`) is optional: CMake defines `MDEDITOR_HAS_PDF` when found, and
+  `PdfPages::isAvailable()` tells the code. CI installs it (install-qt-action `modules: qtpdf`); every test must pass
+  with and without it. Without root, a build can use the Ubuntu packages unpacked with `dpkg -x` (`qt6-pdf-dev`,
+  `libqt6pdf6`, `libqt6pdfwidgets6`): `-DQT_ADDITIONAL_PACKAGES_PREFIX_PATH=<dir>/usr` and `LD_LIBRARY_PATH` to run.
 - On Windows a post-build step copies the Qt and MinGW runtime DLLs next to `MDEditor.exe` and writes a
   `qt.conf`, so `build/qt-debug/MDEditor.exe` runs directly.
 - `cmake --install` runs Qt's deploy script, which **requires an absolute `--prefix`**. A relative path makes
@@ -149,6 +154,8 @@ src/notes/PropertyTypes property types chosen by the user (AppSettings `notes/pr
 src/notes/NoteEdits     changing closed notes byte-faithfully (background); Completions: [[/# suggestions
 src/app/Translation     UI language: translators from `:/translations/*.qm`, `source()` for language-independent ids
 src/app/PopoutWindow    a pane of tabs in a window of its own (Obsidian's pop-out window)
+src/pdf/                PdfPages (availability, #page=N anchors, a page as an image for embeds), PdfViewer (QPdfView,
+                        toolbar, outline, search; #ifdef MDEDITOR_HAS_PDF inside, so it always compiles)
 src/app/PaletteDialog   quick switcher / command palette / template picker: fuzzy list, frameless modal dialog
 src/spell/SpellChecker  Hunspell dictionaries (several languages at once), background loading, user words
 third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the local patch) + tinyxml2, Hunspell
@@ -182,6 +189,14 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
   menu actions with shortcuts are added to it (a window shortcut fires in every window its action is in). Its close
   button asks `closePopout` (closes the tabs, asking); its last tab going removes it; `WA_QuitOnClose` is off and
   `closeEvent` hides them, or the application wouldn't quit. Session/workspace key `windows`: pane index + geometry.
+- PDFs: `EditorTab::load` hands `.pdf` to `loadPdf` (bytes via `Document::readBytes` off the GUI thread, then
+  `PdfViewer::open`, which keeps a QBuffer the QPdfDocument reads). The editor stays empty, read-only and hidden,
+  so the tab is never modified; `save` is a no-op for its own path and copies the bytes for Save As; `reload`
+  and `checkDisk` work through the stamp as for text; twins share the bytes (`openTwin`, `shareFileState`).
+  `MainWindow` sends Find, Find Next/Previous and Zoom to `pdfViewer()` and `#page=N` anchors to `goToPage`.
+  QPdfView's navigator only scrolls to a page's top: `PdfViewer::Private::scrollTo` scrolls to a point on it.
+  Embeds: `MarkdownEditor::cachedImage` renders `![[doc.pdf#page=N]]` with `PdfPages::render`, fitted to the
+  view's height like diagrams.
 - Pinned tabs (`EditorTab::isPinned`, `MainWindow::setPinned`): `closeTab` is the explicit close and closes them;
   Ctrl+W, middle click and `closeTabs` (Close Others/Right/All) skip them; `isPristine` is false, so they're never
   reused. Tab buttons come from `installTabButton` (the `TabCloseButton` paints a pin, a click unpins).

@@ -7,6 +7,8 @@
 #include "app/FindBar.h"
 #include "document/Encodings.h"
 #include "editor/MarkdownEditor.h"
+#include "pdf/PdfPages.h"
+#include "pdf/PdfViewer.h"
 #include "plugins/PluginManager.h"
 
 #include <QFileInfo>
@@ -81,6 +83,8 @@ void EditorTab::showReader(QTextDocument *document)
     if (!document) {
         if (m_reader)
             m_reader->hide();
+        if (m_pdf)
+            return; // no reading view for PDFs: the editor stays hidden
         m_editor->show();
         m_editor->setFocus();
         return;
@@ -183,8 +187,59 @@ QString EditorTab::waitLabel() const
     return tr("Waiting for %1…").arg(displayName());
 }
 
+// PDFs: the bytes are read off the GUI thread like text, then shown by a PdfViewer in the editor's place.
+bool EditorTab::loadPdf(const QString &path, QString &error, bool reloading)
+{
+    const auto file = runAndWait([path] { return Document::readBytes(path); },
+                                 tr("Waiting for %1…").arg(QFileInfo(path).fileName()), this);
+    if (!file) {
+        error = tr("Stopped waiting for the drive.");
+        return false;
+    }
+    if (!file->ok) {
+        error = file->error;
+        return false;
+    }
+    if (!showPdf(file->bytes, error))
+        return false;
+    if (!reloading)
+        m_document.reset();
+    m_document.setFilePath(file->path);
+    m_document.setStamp(file->stamp);
+    m_changeBar->hide();
+    emit stateChanged();
+    if (reloading)
+        shareFileState();
+    return true;
+}
+
+bool EditorTab::showPdf(const QByteArray &data, QString &error)
+{
+    if (!m_pdf) {
+        m_pdf = new PdfViewer(this);
+        connect(m_pdf, &PdfViewer::statusMessage, this, &EditorTab::statusMessage);
+        static_cast<QVBoxLayout *>(layout())->insertWidget(layout()->indexOf(m_editor), m_pdf, 1);
+    }
+    if (!m_pdf->open(data, error))
+        return false;
+    // Nothing can be typed into the hidden editor, so the tab is never modified and never saves text over the PDF.
+    m_editor->setMarkdownMode(false);
+    m_editor->setMarkdown(QString());
+    m_editor->setReadOnly(true);
+    m_editor->document()->setModified(false);
+    m_editor->hide();
+    m_title->hide();
+    m_findBar->hide();
+    m_pdf->show();
+    setFocusProxy(m_pdf);
+    return true;
+}
+
 bool EditorTab::load(const QString &path, QString &error, bool *binary)
 {
+    if (PdfPages::isAvailable() && PdfPages::isPdf(path))
+        return loadPdf(path, error, false);
+
     const QString fallback = AppSettings::instance().fallbackEncoding();
     const auto file = runAndWait([path, fallback] { return Document::read(path, fallback); },
                                  tr("Waiting for %1…").arg(QFileInfo(path).fileName()), this);
@@ -217,6 +272,8 @@ bool EditorTab::load(const QString &path, QString &error, bool *binary)
 
 bool EditorTab::reload(QString &error, const QString &encoding)
 {
+    if (m_pdf)
+        return loadPdf(filePath(), error, true);
     const QString path = filePath();
     const QString forced = encoding; // otherwise detected again: the file may have been rewritten as UTF-8
     const QString fallback = AppSettings::instance().fallbackEncoding();
@@ -242,6 +299,19 @@ bool EditorTab::reload(QString &error, const QString &encoding)
 
 EditorTab::SaveResult EditorTab::save(const QString &path, QString &error, bool overwrite, bool hooks)
 {
+    if (m_pdf) { // never changed here: saving is a copy (Save As) or nothing
+        if (QFileInfo(path).absoluteFilePath() == filePath())
+            return SaveResult::Saved;
+        const QByteArray data = m_pdf->data();
+        const auto file = runAndWait([path, data] { return Document::write(path, data); }, waitLabel(), this);
+        if (!file || !file->ok) {
+            error = file ? file->error : tr("Stopped waiting for the drive.");
+            return SaveResult::Failed;
+        }
+        m_document.adopt(*file);
+        emit stateChanged();
+        return SaveResult::Saved;
+    }
     // Save As targets a different file, and the file dialog already asked about replacing it.
     if (!overwrite && !isUntitled() && QFileInfo(path).absoluteFilePath() == filePath()) {
         const FileStamp known = m_document.stamp();
@@ -329,6 +399,19 @@ void EditorTab::openTwin(EditorTab *copy)
     if (copy == this)
         return;
     copy->unlinkTwin();
+    if (m_pdf) { // nothing to mirror: another view of the same bytes
+        QString error;
+        if (copy->showPdf(m_pdf->data(), error)) {
+            copy->m_document = m_document;
+            copy->m_pdf->goToPage(m_pdf->currentPage());
+        }
+        if (!m_group)
+            m_group = std::make_shared<QList<QPointer<EditorTab>>>(QList<QPointer<EditorTab>>{this});
+        m_group->append(copy);
+        copy->m_group = m_group;
+        emit copy->stateChanged();
+        return;
+    }
     copy->m_document = m_document;
     copy->m_editor->setDocumentPath(filePath());
     copy->m_editor->setMarkdownMode(m_editor->markdownMode());
@@ -415,6 +498,10 @@ void EditorTab::mirrorTo(EditorTab *other, int position, int removed, int added)
 void EditorTab::shareFileState()
 {
     for (EditorTab *other : twins()) {
+        if (m_pdf && other->m_pdf) { // reloaded: the new version in every view
+            QString error;
+            other->m_pdf->open(m_pdf->data(), error);
+        }
         other->m_document = m_document;
         other->m_editor->setDocumentPath(filePath());
         other->m_editor->document()->setModified(isModified());

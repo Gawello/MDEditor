@@ -127,6 +127,27 @@ SavedFile Document::write(const QString &path, const QByteArray &data)
     return result;
 }
 
+LoadedFile Document::readBytes(const QString &path)
+{
+    LoadedFile result;
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        result.error = file.errorString();
+        return result;
+    }
+    result.bytes = file.readAll();
+    if (file.error() != QFile::NoError) {
+        result.error = file.errorString();
+        result.bytes.clear();
+        return result;
+    }
+    result.path = QFileInfo(path).absoluteFilePath();
+    result.binary = true;
+    result.stamp = stampOf(path, result.bytes);
+    result.ok = true;
+    return result;
+}
+
 DiskCheck Document::check(const QString &path, const FileStamp &known)
 {
     DiskCheck result;

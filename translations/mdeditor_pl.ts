@@ -1483,6 +1483,14 @@ Umieść tam notatki, aby używać ich jako szablonów, albo wybierz inny folder
         </translation>
     </message>
     <message numerus="yes">
+        <source>%n page(s)</source>
+        <translation>
+            <numerusform>%n strona</numerusform>
+            <numerusform>%n strony</numerusform>
+            <numerusform>%n stron</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>%n word(s)</source>
         <translation>
             <numerusform>%n słowo</numerusform>
@@ -2293,6 +2301,113 @@ Usunąć trwale? Tego nie da się cofnąć.</translation>
     <message>
         <source>Outlines are for Markdown notes</source>
         <translation>Konspekt jest dla notatek Markdown</translation>
+    </message>
+</context>
+<context>
+    <name>PdfViewer</name>
+    <message>
+        <source>This build of MDEditor can&apos;t show PDF files.</source>
+        <translation>Ta wersja MDEditor nie wyświetla plików PDF.</translation>
+    </message>
+    <message>
+        <source>Outline</source>
+        <translation>Spis treści</translation>
+    </message>
+    <message>
+        <source>Previous Page</source>
+        <translation>Poprzednia strona</translation>
+    </message>
+    <message>
+        <source>Page</source>
+        <translation>Strona</translation>
+    </message>
+    <message>
+        <source>Next Page</source>
+        <translation>Następna strona</translation>
+    </message>
+    <message>
+        <source>Zoom Out</source>
+        <translation>Pomniejsz</translation>
+    </message>
+    <message>
+        <source>Fit Width</source>
+        <translation>Do szerokości</translation>
+    </message>
+    <message>
+        <source>Fit Page</source>
+        <translation>Cała strona</translation>
+    </message>
+    <message>
+        <source>Zoom In</source>
+        <translation>Powiększ</translation>
+    </message>
+    <message>
+        <source>Copy Text</source>
+        <translation>Kopiuj tekst</translation>
+    </message>
+    <message>
+        <source>Copy the text of this page</source>
+        <translation>Kopiuj tekst tej strony</translation>
+    </message>
+    <message>
+        <source>Find in PDF</source>
+        <translation>Znajdź w PDF</translation>
+    </message>
+    <message>
+        <source>Previous Match</source>
+        <translation>Poprzednie trafienie</translation>
+    </message>
+    <message>
+        <source>Next Match</source>
+        <translation>Następne trafienie</translation>
+    </message>
+    <message>
+        <source>This PDF is protected by a password.</source>
+        <translation>Ten plik PDF jest chroniony hasłem.</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>Hasło</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Otwórz</translation>
+    </message>
+    <message>
+        <source>This page has no text to copy (a scanned page?)</source>
+        <translation>Ta strona nie zawiera tekstu do skopiowania (skan?)</translation>
+    </message>
+    <message>
+        <source>Copied the text of page %1</source>
+        <translation>Skopiowano tekst strony %1</translation>
+    </message>
+    <message>
+        <source>No matches</source>
+        <translation>Brak trafień</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 z %2</translation>
+    </message>
+    <message>
+        <source>Its encryption isn&apos;t supported.</source>
+        <translation>Jego szyfrowanie nie jest obsługiwane.</translation>
+    </message>
+    <message>
+        <source>It is not a valid PDF file.</source>
+        <translation>To nie jest prawidłowy plik PDF.</translation>
+    </message>
+    <message>
+        <source>of %1</source>
+        <translation>z %1</translation>
+    </message>
+    <message>
+        <source>Wrong password. Try again:</source>
+        <translation>Złe hasło. Spróbuj ponownie:</translation>
+    </message>
+    <message>
+        <source>Searching…</source>
+        <translation>Szukam…</translation>
     </message>
 </context>
 <context>
