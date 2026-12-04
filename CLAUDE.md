@@ -359,7 +359,8 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
   downloads next to itself and renames over it, then restarts; `.deb` (`/opt/mdeditor`) and `.zip` get a link.
   Asset names must match CPack's (`-win64.exe`, `-win64.zip`, `_amd64.deb`, `-x86_64.AppImage`).
 - `MDEDITOR_UPDATE_URL` overrides the API URL (file:// works): tests and the Xvfb check use a local release JSON.
-  Besides this, the network is used only for images from the web (`RemoteImages`, Settings → Editor).
+  Besides this, the network is used only for images from the web (`RemoteImages`, Settings → Editor) and File →
+  Download Attachments (`RemoteImages::fetch`, `MarkdownEditor::downloadAttachments`).
 
 ### Settings, themes, formatting, plugins
 

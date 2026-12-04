@@ -6,6 +6,8 @@
 #include <QSet>
 #include <QUrl>
 
+#include <functional>
+
 class QNetworkAccessManager;
 
 // Images from the web (![](https://…)), shared by every editor: downloaded once in the background, kept in
@@ -20,6 +22,8 @@ public:
     QImage image(const QUrl &url);
     bool failed(const QUrl &url) const { return m_failed.contains(url); }
     static bool isRemote(const QString &target); // http(s) URL
+    // The file's bytes as served (empty on failure), for saving it: "Download attachments". Same limits and cache.
+    void fetch(const QUrl &url, std::function<void(const QByteArray &data, const QString &contentType)> done);
 
     static constexpr qint64 maxBytes = 10 * 1024 * 1024;
     static constexpr int timeoutMs = 20000;

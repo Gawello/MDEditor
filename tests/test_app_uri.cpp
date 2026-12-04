@@ -1,4 +1,5 @@
 #include "TestHarness.h"
+#include "app/AppSettings.h"
 #include "app/AppUri.h"
 #include "app/EditorTab.h"
 #include "app/MainWindow.h"
@@ -75,4 +76,61 @@ TEST_CASE(app_uris_open_create_and_search)
     auto *search = window.findChild<SearchPanel *>();
     CHECK(search && search->findChild<QLineEdit *>()->text() == QStringLiteral("goal"));
     CHECK(!window.openUri(QStringLiteral("mdeditor://open?file=Missing")));
+}
+
+#include "editor/RemoteImages.h"
+
+#include <QBuffer>
+#include <QImage>
+#include <QTcpServer>
+#include <QTcpSocket>
+
+TEST_CASE(downloading_a_notes_web_images)
+{
+    // A tiny web server: /pic.png is an image, anything else 404.
+    QImage picture(8, 8, QImage::Format_RGB32);
+    picture.fill(Qt::red);
+    QByteArray png;
+    QBuffer buffer(&png);
+    CHECK(buffer.open(QIODevice::WriteOnly) && picture.save(&buffer, "PNG"));
+    QTcpServer server;
+    CHECK(server.listen(QHostAddress::LocalHost));
+    QObject::connect(&server, &QTcpServer::newConnection, [&] {
+        QTcpSocket *socket = server.nextPendingConnection();
+        QObject::connect(socket, &QTcpSocket::readyRead, socket, [socket, png] {
+            const QByteArray request = socket->readAll();
+            const bool found = request.startsWith("GET /pic.png");
+            socket->write(found ? "HTTP/1.0 200 OK\r\nContent-Type: image/png\r\nContent-Length: " + QByteArray::number(png.size()) + "\r\n\r\n" + png
+                                : QByteArray("HTTP/1.0 404 Not Found\r\nContent-Length: 0\r\n\r\n"));
+            socket->disconnectFromHost();
+        });
+    });
+    const QString base = QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort());
+
+    QTemporaryDir dir;
+    const QString notePath = dir.filePath(QStringLiteral("Note.md"));
+    MarkdownEditor editor;
+    editor.setDocumentPath(notePath);
+    const QString text = QStringLiteral("# Pics\n\n![red](%1/pic.png)\n\nagain ![](%1/pic.png) and ![x](%1/missing.png)\n\n"
+                                        "```\n![code](%1/pic.png)\n```\n").arg(base);
+    editor.setMarkdown(text);
+    QString message;
+    QObject::connect(&editor, &MarkdownEditor::statusMessage, [&message](const QString &m) { message = m; });
+    editor.downloadAttachments();
+    QElapsedTimer wait;
+    wait.start();
+    while (!message.startsWith(QStringLiteral("Downloaded")) && wait.elapsed() < 10000)
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+    CHECK(message == QStringLiteral("Downloaded 1 of 2 images"));
+    const QString folder = AppSettings::instance().attachmentsFolder();
+    CHECK(QFile::exists(dir.filePath(folder + QStringLiteral("/pic.png"))));
+    QFile saved(dir.filePath(folder + QStringLiteral("/pic.png")));
+    CHECK(saved.open(QIODevice::ReadOnly) && saved.readAll() == png); // the bytes as served
+    const QString local = folder + QStringLiteral("/pic.png");
+    CHECK(editor.markdown().contains(QStringLiteral("![red](%1)").arg(local)));
+    CHECK(editor.markdown().contains(QStringLiteral("again ![](%1)").arg(local)));
+    CHECK(editor.markdown().contains(QStringLiteral("![x](%1/missing.png)").arg(base))); // failed: left alone
+    CHECK(editor.markdown().contains(QStringLiteral("![code](%1/pic.png)").arg(base)));  // code is text
+    editor.document()->undo();
+    CHECK(editor.markdown() == text);
 }

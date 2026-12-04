@@ -15,6 +15,7 @@
 #include <QKeySequence>
 #include <QPixmap>
 #include <QPlainTextEdit>
+#include <QDir>
 #include <QTextBlock>
 
 #include <functional>
@@ -37,6 +38,9 @@ public:
     void resetZoom() { applyFontSettings(); }
     // The outline's drag and drop: a heading's section moved before line `beforeLine` (-1: the end); one undo step.
     bool moveSection(int headingLine, int beforeLine);
+    // Obsidian's "Download attachments for current file": images from the web saved to the attachment folder, their
+    // links pointed at the copies (one undo step). Messages go to statusMessage.
+    void downloadAttachments();
     explicit MarkdownEditor(QWidget *parent = nullptr);
 
     // Markdown files get the live preview; any other text file is edited as plain text.
@@ -252,6 +256,8 @@ private:
     void insertFileLinks(const QStringList &files, QTextCursor cursor);
     void insertImageLinks(const QStringList &files, QTextCursor cursor);
     void pasteImage(const QImage &image);
+    // Where pasted and downloaded files go (Settings → Notes); nothing (and a message) if the note isn't saved.
+    std::optional<QDir> attachmentDirectory(const QString &title);
     TableGeometry tableGeometry(const QTextBlock &header) const;
     std::vector<TextRun> cellRuns(const QString &text, bool header) const;
     void paintTable(QPainter &painter, const TableGeometry &table) const;

@@ -32,6 +32,28 @@ bool RemoteImages::isRemote(const QString &target)
     return scheme == u"http" || scheme == u"https";
 }
 
+void RemoteImages::fetch(const QUrl &url, std::function<void(const QByteArray &, const QString &)> done)
+{
+    QNetworkRequest request(url);
+    request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::PreferCache);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("MDEditor/%1").arg(QCoreApplication::applicationVersion()));
+    request.setTransferTimeout(timeoutMs);
+    QNetworkReply *reply = m_network->get(request);
+    connect(reply, &QNetworkReply::downloadProgress, reply, [reply](qint64 received, qint64 total) {
+        if (received > maxBytes || total > maxBytes)
+            reply->abort();
+    });
+    connect(reply, &QNetworkReply::finished, this, [reply, done = std::move(done)] {
+        reply->deleteLater();
+        if (reply->error() != QNetworkReply::NoError) {
+            done({}, {});
+            return;
+        }
+        done(reply->readAll(), reply->header(QNetworkRequest::ContentTypeHeader).toString());
+    });
+}
+
 QImage RemoteImages::image(const QUrl &url)
 {
     if (const auto it = m_images.constFind(url); it != m_images.constEnd())

@@ -1273,6 +1273,10 @@
         <translation>Eksportuj do HT&amp;ML…</translation>
     </message>
     <message>
+        <source>Download Attachments</source>
+        <translation>Pobierz załączniki</translation>
+    </message>
+    <message>
         <source>Rena&amp;me…</source>
         <translation>Zmień n&amp;azwę…</translation>
     </message>
@@ -2508,6 +2512,34 @@ Usunąć trwale? Tego nie da się cofnąć.</translation>
     <message>
         <source>Save the note first: pasted images are stored in an &quot;%1&quot; folder next to it.</source>
         <translation>Najpierw zapisz notatkę: wklejone obrazy trafiają do folderu „%1” obok niej.</translation>
+    </message>
+    <message>
+        <source>No images from the web in this note</source>
+        <translation>W tej notatce nie ma obrazów z internetu</translation>
+    </message>
+    <message>
+        <source>Download Attachments</source>
+        <translation>Pobierz załączniki</translation>
+    </message>
+    <message numerus="yes">
+        <source>Downloading %n image(s)…</source>
+        <translation>
+            <numerusform>Pobieranie %n obrazu…</numerusform>
+            <numerusform>Pobieranie %n obrazów…</numerusform>
+            <numerusform>Pobieranie %n obrazów…</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Downloaded %n image(s)</source>
+        <translation>
+            <numerusform>Pobrano %n obraz</numerusform>
+            <numerusform>Pobrano %n obrazy</numerusform>
+            <numerusform>Pobrano %n obrazów</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Downloaded %1 of %2 images</source>
+        <translation>Pobrano %1 z %2 obrazów</translation>
     </message>
     <message>
         <source>Cannot create the folder %1.</source>

@@ -157,7 +157,7 @@ any text file can be edited, not just Markdown.
 | Note composer (merge notes, extract selection to a new note) | ✅ | Extract selection or heading; merge into | | |
 | Unique note creator (timestamp prefix, Zettelkasten) | ✅ | File → New Unique Note (yyyyMMddHHmm) | | |
 | Format converter / importer (Roam, Notion, Bear, Evernote…) | ❌ | | P3 | L |
-| Download remote attachments into the folder | ❌ | | P3 | S |
+| Download remote attachments into the folder | ✅ | File → Download Attachments: web images saved to the attachment folder, links rewritten (one undo step) | | |
 
 ## 7. Workspace and layout
 

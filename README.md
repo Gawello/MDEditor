@@ -96,6 +96,8 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   subfolder, next to the note, or a folder in the open folder); File → Open Recent lists recent folders too
 - New links (dropped files, pasted images, `[[` suggestions) as Obsidian makes them: `[[wiki]]` or Markdown links, by the
   shortest path, a relative one or one from the open folder (Settings → Notes)
+- File → Download Attachments saves a note's images from the web into its attachment folder and points the links
+  at the copies
 - Deleted files go to the system trash, the folder's `.trash` or away for good (Settings → Notes), with or without
   asking first; names starting with a dot (`.trash`, `.obsidian`) aren't shown in the folder panel
 - Excluded files (Settings → Notes): folders and patterns left out of search, the graph, suggestions and backlinks

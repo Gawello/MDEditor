@@ -555,6 +555,11 @@ void MainWindow::createMenus()
     QAction *exportHtml = file->addAction(tr("Export to &HTML…"), this, [this] {
         QMetaObject::invokeMethod(this, [this] { exportNote(false); }, Qt::QueuedConnection);
     });
+    // Obsidian's "Download attachments for current file".
+    QAction *download = file->addAction(tr("Download Attachments"), this, [this] {
+        if (MarkdownEditor *editor = markdownEditor())
+            QMetaObject::invokeMethod(editor, &MarkdownEditor::downloadAttachments, Qt::QueuedConnection);
+    });
     file->addSeparator();
     // F2 renames like in Obsidian: the current file, or what's selected in the folder panel if it has the focus.
     file->addAction(tr("Rena&me…"), QKeySequence(Qt::Key_F2), this, [this] {
@@ -671,7 +676,7 @@ void MainWindow::createMenus()
     QMenu *insert = format->addMenu(tr("I&nsert"));
     MarkdownEditor::addInsertActions(insert, markdown);
     m_markdownActions = format->actions();
-    m_markdownActions << checkbox << cycle << exportPdf << exportHtml << extractSelection << extractHeading << merge
+    m_markdownActions << checkbox << cycle << exportPdf << exportHtml << download << extractSelection << extractHeading << merge
                       << addProperty << addAlias << clearProperties;
     format->addSeparator();
     format->addAction(tr("&Prettify"), MarkdownEditor::prettifyShortcut(), this,

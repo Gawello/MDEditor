@@ -187,6 +187,20 @@
 <context>
     <name>MarkdownEditor</name>
     <message numerus="yes">
+        <source>Downloading %n image(s)…</source>
+        <translation>
+            <numerusform>Downloading %n image…</numerusform>
+            <numerusform>Downloading %n images…</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Downloaded %n image(s)</source>
+        <translation>
+            <numerusform>Downloaded %n image</numerusform>
+            <numerusform>Downloaded %n images</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>Prettified %n block(s)</source>
         <translation>
             <numerusform>Prettified %n block</numerusform>

@@ -667,6 +667,98 @@ void MarkdownEditor::setRenderedMarkdown(QTextDocument *document, const QString 
     cursor.endEditBlock();
 }
 
+namespace {
+
+QString encodedPath(QString path); // below, with linkTo
+
+// The web images of a note: their URLs as written, in order, each once.
+QStringList remoteImages(const QTextDocument *document)
+{
+    QStringList urls;
+    for (QTextBlock block = document->firstBlock(); block.isValid(); block = block.next()) {
+        const auto *data = static_cast<const BlockData *>(block.userData());
+        if (data && (isCode(data->info.type) || md::isTableType(data->info.type)))
+            continue;
+        const QString text = block.text();
+        for (const md::LinkRange &link : md::parseInline(toView(text)).links) {
+            const QString target = text.mid(link.urlStart, link.urlEnd - link.urlStart);
+            if (link.image && !link.wiki && RemoteImages::isRemote(target) && !urls.contains(target))
+                urls << target;
+        }
+    }
+    return urls;
+}
+
+} // namespace
+
+void MarkdownEditor::downloadAttachments()
+{
+    if (!m_markdown)
+        return;
+    const QStringList urls = remoteImages(document());
+    if (urls.isEmpty()) {
+        emit statusMessage(tr("No images from the web in this note"));
+        return;
+    }
+    const std::optional<QDir> folder = attachmentDirectory(tr("Download Attachments"));
+    if (!folder)
+        return;
+    emit statusMessage(tr("Downloading %n image(s)…", nullptr, int(urls.size())));
+    auto saved = std::make_shared<QHash<QString, QString>>(); // URL → file
+    auto pending = std::make_shared<int>(int(urls.size()));
+    const QPointer<MarkdownEditor> self(this);
+    const QDir directory = *folder;
+    for (const QString &url : urls) {
+        RemoteImages::instance().fetch(QUrl(url), [self, directory, url, saved, pending, total = urls.size()](
+                                                      const QByteArray &data, const QString &contentType) {
+            if (!self)
+                return;
+            if (!data.isEmpty()) {
+                // The name from the address (or "image"), the type from it or from the server.
+                QString name = QFileInfo(QUrl(url).path()).completeBaseName();
+                name.remove(QRegularExpression(QStringLiteral("[\\\\/:*?\"<>|#^\\[\\]]")));
+                if (name.isEmpty())
+                    name = QStringLiteral("image");
+                QString suffix = QFileInfo(QUrl(url).path()).suffix().toLower();
+                if (suffix.isEmpty() || suffix.size() > 5)
+                    suffix = contentType.section(u'/', 1).section(u';', 0, 0).section(u'+', 0, 0).trimmed();
+                if (suffix.isEmpty() || suffix == u"jpeg")
+                    suffix = suffix.isEmpty() ? QStringLiteral("png") : QStringLiteral("jpg");
+                QString file = directory.filePath(name + u'.' + suffix);
+                for (int n = 1; QFileInfo::exists(file); ++n)
+                    file = directory.filePath(QStringLiteral("%1 %2.%3").arg(name).arg(n).arg(suffix));
+                QFile out(file);
+                if (out.open(QIODevice::WriteOnly) && out.write(data) == data.size())
+                    saved->insert(url, file);
+            }
+            if (--*pending > 0)
+                return;
+            // All in: the links point at the copies, in one step.
+            const QString noteFolder = QFileInfo(self->m_documentPath).absolutePath();
+            QStringList lines;
+            for (QTextBlock block = self->document()->firstBlock(); block.isValid(); block = block.next()) {
+                lines << block.text();
+                const auto *info = static_cast<const BlockData *>(block.userData());
+                if (info && (isCode(info->info.type) || md::isTableType(info->info.type)))
+                    continue; // code shows the link as text
+                QString &line = lines.last();
+                const md::InlineResult parsed = md::parseInline(toView(line));
+                for (auto it = parsed.links.rbegin(); it != parsed.links.rend(); ++it) {
+                    const QString target = line.mid(it->urlStart, it->urlEnd - it->urlStart);
+                    if (it->image && !it->wiki && saved->contains(target))
+                        line.replace(it->urlStart, it->urlEnd - it->urlStart,
+                                     encodedPath(QDir(noteFolder).relativeFilePath(saved->value(target))));
+                }
+            }
+            if (!saved->isEmpty())
+                self->applyText(lines.join(u'\n'));
+            emit self->statusMessage(saved->size() == total
+                                         ? tr("Downloaded %n image(s)", nullptr, int(saved->size()))
+                                         : tr("Downloaded %1 of %2 images").arg(saved->size()).arg(total));
+        });
+    }
+}
+
 bool MarkdownEditor::moveSection(int headingLine, int beforeLine)
 {
     const QString text = markdown();
@@ -1648,27 +1740,35 @@ QString MarkdownEditor::htmlToMarkdown(const QString &html)
     return result.join(u'\n');
 }
 
-void MarkdownEditor::pasteImage(const QImage &image)
+std::optional<QDir> MarkdownEditor::attachmentDirectory(const QString &title)
 {
-    if (image.isNull())
-        return;
     const QString attachmentsFolder = AppSettings::instance().attachmentsFolder();
     if (m_documentPath.isEmpty()) {
-        QMessageBox::information(this, tr("Paste Image"),
+        QMessageBox::information(this, title,
                                  tr("Save the note first: pasted images are stored in an \"%1\" folder next to it.")
                                      .arg(attachmentsFolder));
-        return;
+        return std::nullopt;
     }
-
     // Where: a subfolder next to the note (default), next to it, or a folder in the open folder.
     const QString location = AppSettings::instance().attachmentLocation();
     QDir directory(location == u"root" && !notesRoot().isEmpty() ? notesRoot() : QFileInfo(m_documentPath).absolutePath());
     if (location != u"same" && (!directory.mkpath(attachmentsFolder) || !directory.cd(attachmentsFolder))) {
-        QMessageBox::warning(this, tr("Paste Image"),
+        QMessageBox::warning(this, title,
                              tr("Cannot create the folder %1.")
                                  .arg(QDir::toNativeSeparators(directory.filePath(attachmentsFolder))));
-        return;
+        return std::nullopt;
     }
+    return directory;
+}
+
+void MarkdownEditor::pasteImage(const QImage &image)
+{
+    if (image.isNull())
+        return;
+    const std::optional<QDir> folder = attachmentDirectory(tr("Paste Image"));
+    if (!folder)
+        return;
+    const QDir &directory = *folder;
 
     const QString stem = QStringLiteral("pasted-image-%1")
                              .arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss")));
