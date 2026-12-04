@@ -604,11 +604,19 @@ QWidget *SettingsDialog::createEditorPage()
 
     auto *indent = new QSpinBox(page);
     indent->setRange(1, 8);
-    indent->setSuffix(tr(" spaces"));
+    indent->setSuffix(tr(" spaces wide"));
     indent->setValue(AppSettings::instance().indentSize());
     connect(indent, &QSpinBox::valueChanged, this,
             [](int value) { AppSettings::instance().setValue(AppSettings::indentSizeKey, value); });
-    form->addRow(tr("Indentation"), indent);
+    auto *tabs = new QCheckBox(tr("Indent with tabs"), page);
+    tabs->setChecked(AppSettings::instance().indentWithTabs());
+    connect(tabs, &QCheckBox::toggled, this,
+            [](bool on) { AppSettings::instance().setValue(QString::fromLatin1(AppSettings::indentWithTabsKey), on); });
+    auto *indentRow = new QHBoxLayout;
+    indentRow->addWidget(indent);
+    indentRow->addWidget(tabs);
+    indentRow->addStretch();
+    form->addRow(tr("Indentation"), indentRow);
 
     auto *attachments = new QLineEdit(AppSettings::instance().attachmentsFolder(), page);
     connect(attachments, &QLineEdit::editingFinished, this, [attachments] {

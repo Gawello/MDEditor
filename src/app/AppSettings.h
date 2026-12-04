@@ -22,6 +22,7 @@ public:
     static constexpr auto accentKey = "appearance/accent"; // "#rrggbb"; empty: the theme's
     static constexpr auto readableWidthKey = "editor/readableWidth";
     static constexpr auto indentSizeKey = "editor/indentSize";
+    static constexpr auto indentWithTabsKey = "editor/indentWithTabs"; // Tab inserts a tab (else spaces)
     static constexpr auto attachmentsFolderKey = "editor/attachmentsFolder";
     static constexpr auto fallbackEncodingKey = "editor/fallbackEncoding";
     static constexpr auto autoPairBracketsKey = "editor/autoPairBrackets";
@@ -78,6 +79,7 @@ public:
     QColor accent() const { return QColor(value(accentKey).toString()); } // invalid: the theme's
     int readableWidth() const { return value(readableWidthKey, 100).toInt(); } // characters, 0 = full width
     int indentSize() const { return value(indentSizeKey, 4).toInt(); }
+    bool indentWithTabs() const { return value(indentWithTabsKey, false).toBool(); }
     QString attachmentsFolder() const { return value(attachmentsFolderKey, QStringLiteral("assets")).toString(); }
     // For files that aren't valid UTF-8 and have no byte order mark.
     QString fallbackEncoding() const;

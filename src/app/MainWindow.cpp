@@ -701,6 +701,12 @@ void MainWindow::createMenus()
     view->addAction(tr("File Properties"), this, [this] { toggleSidePage(m_fileProperties); });
     view->addAction(tr("All Properties"), this, [this] { toggleSidePage(m_properties); });
     view->addAction(tr("Graph &View"), QKeySequence(Qt::CTRL | Qt::Key_G), this, &MainWindow::showGraph);
+    // Obsidian's "Open local graph": the graph of the current note and its links.
+    view->addAction(tr("Local Graph"), this, [this] {
+        showGraph();
+        if (auto *local = m_graphWindow->findChild<QCheckBox *>(QStringLiteral("localGraph")))
+            local->setChecked(true);
+    });
     view->addAction(tr("&Command Palette…"), QKeySequence(Qt::CTRL | Qt::Key_P), this, [this] {
         QMetaObject::invokeMethod(this, &MainWindow::showCommandPalette, Qt::QueuedConnection);
     });
@@ -3038,6 +3044,7 @@ void MainWindow::showGraph()
         m_graphWindow->resize(980, 620);
         m_graph = new GraphView(m_index, m_graphWindow);
         auto *local = new QCheckBox(tr("Current note and its links only"), m_graphWindow);
+        local->setObjectName(QStringLiteral("localGraph"));
         auto *hint = new QLabel(tr("Drag to move · wheel to zoom · click a note to open it"), m_graphWindow);
         hint->setForegroundRole(QPalette::PlaceholderText);
         // Obsidian's timelapse: notes appear in the order they were created (times read in the background).
@@ -4142,13 +4149,40 @@ void MainWindow::deletePath(const QString &path)
     question += u' ' + FileActions::removeExplanation(path, root);
     if (unsaved)
         question += QStringLiteral("\n\n") + tr("Unsaved changes in its open tabs will be lost.");
-    if (AppSettings::instance().confirmDelete() || unsaved) {
+    // Files the note embeds that no other note links to: they can go with it.
+    QStringList attachments;
+    if (const auto note = m_index->notes().value(QDir::cleanPath(path)); note && !info.isDir()) {
+        for (const md::NoteLink &link : note->scan.links) {
+            if (!link.embed)
+                continue;
+            const QString target = m_index->resolveIndexed(QString::fromStdU16String(link.target), link.wiki, note->path);
+            if (target.isEmpty() || MarkdownEditor::isMarkdownFile(target) || attachments.contains(target))
+                continue;
+            const QList<NoteIndex::Backlink> users = m_index->backlinks(target);
+            if (std::all_of(users.begin(), users.end(), [&](const NoteIndex::Backlink &b) { return RecentFiles::samePath(b.source, note->path); }))
+                attachments << target;
+        }
+    }
+    bool withAttachments = false;
+    if (AppSettings::instance().confirmDelete() || unsaved || !attachments.isEmpty()) {
         QMessageBox box(QMessageBox::Question, tr("Delete"), question, QMessageBox::Cancel, this);
         QPushButton *remove = box.addButton(tr("Delete"), QMessageBox::DestructiveRole);
         box.setDefaultButton(QMessageBox::Cancel);
+        auto *also = attachments.isEmpty() ? nullptr
+                                           : new QCheckBox(tr("Also delete %n attachment(s) only this note uses", nullptr,
+                                                              int(attachments.size())), &box);
+        if (also) {
+            also->setObjectName(QStringLiteral("deleteAttachments"));
+            box.setCheckBox(also);
+            QStringList names;
+            for (const QString &file : std::as_const(attachments))
+                names << QDir::toNativeSeparators(file);
+            box.setDetailedText(names.join(u'\n'));
+        }
         box.exec();
         if (box.clickedButton() != remove)
             return;
+        withAttachments = also && also->isChecked();
     }
 
     FileActions::Result result = FileActions::remove(path, root, this);
@@ -4173,6 +4207,18 @@ void MainWindow::deletePath(const QString &path)
     RecentFiles::remove(path);
     Bookmarks::removed(path);
     m_history.remove(QDir::cleanPath(path));
+    if (withAttachments) {
+        for (const QString &file : std::as_const(attachments)) {
+            if (FileActions::remove(file, root, this).ok) {
+                for (EditorTab *tab : allTabs()) {
+                    if (RecentFiles::samePath(tab->filePath(), file))
+                        discardTab(tab);
+                }
+                RecentFiles::remove(file);
+                Bookmarks::removed(file);
+            }
+        }
+    }
     updateHistoryActions();
     statusBar()->showMessage(tr("Deleted %1").arg(info.fileName()), 5000);
 }

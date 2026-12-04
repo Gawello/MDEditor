@@ -163,6 +163,13 @@
         </translation>
     </message>
     <message numerus="yes">
+        <source>Also delete %n attachment(s) only this note uses</source>
+        <translation>
+            <numerusform>Also delete %n attachment only this note uses</numerusform>
+            <numerusform>Also delete %n attachments only this note uses</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>Renamed #%1 to #%2 in %n note(s)</source>
         <translation>
             <numerusform>Renamed #%1 to #%2 in %n note</numerusform>

@@ -41,6 +41,8 @@ public:
     // Obsidian's "Download attachments for current file": images from the web saved to the attachment folder, their
     // links pointed at the copies (one undo step). Messages go to statusMessage.
     void downloadAttachments();
+    // Obsidian's "Delete footnote and reference" (one undo step); `label` as written, "^2" for the second inline one.
+    bool deleteFootnote(const QString &label);
     explicit MarkdownEditor(QWidget *parent = nullptr);
 
     // Markdown files get the live preview; any other text file is edited as plain text.
@@ -263,6 +265,7 @@ private:
     void paintTable(QPainter &painter, const TableGeometry &table) const;
     void paintIndentGuides(QPainter &painter, const QTextBlock &block, const QRectF &rect) const;
     void moveOutOfHiddenProperties();
+    static QString indentUnit();
     int m_zoomWheel = 0; // Ctrl+wheel: eighths of a degree not yet turned into a zoom step
     bool focusTableCellAt(const QPoint &pos);
     bool moveToTableCell(bool backwards);

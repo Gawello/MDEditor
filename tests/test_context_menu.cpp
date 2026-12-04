@@ -530,3 +530,34 @@ TEST_CASE(callout_type_from_the_menu)
     editor.setCalloutType(3, QStringLiteral("tip")); // not a callout
     CHECK(editor.markdown() == QStringLiteral("> [!note]- Title\n> body\n\nafter"));
 }
+
+TEST_CASE(delete_footnote_from_the_context_menu)
+{
+    MarkdownEditor editor;
+    editor.resize(500, 300);
+    const QString text = QStringLiteral("Text[^a] here.\n\n[^a]: The note.\n");
+    editor.setMarkdown(text);
+    editor.setTextCursor(QTextCursor(editor.document()->lastBlock()));
+    // On the reference: the menu offers to delete it.
+    QTextCursor on(editor.document()->firstBlock());
+    on.setPosition(6);
+    const QPoint pos = editor.cursorRect(on).center();
+    std::unique_ptr<QMenu> menu = editor.createContextMenu(pos);
+    QAction *remove = nullptr;
+    for (QAction *a : menu->actions()) {
+        if (QString(a->text()).remove(u'&') == QStringLiteral("Delete Footnote and References"))
+            remove = a;
+    }
+    CHECK(remove != nullptr);
+    if (remove)
+        remove->trigger();
+    CHECK(editor.markdown() == QStringLiteral("Text here.\n\n"));
+    editor.document()->undo();
+    CHECK(editor.markdown() == text);
+    // Elsewhere: not offered.
+    menu = editor.createContextMenu(editor.cursorRect(QTextCursor(editor.document()->firstBlock())).center());
+    bool offered = false;
+    for (QAction *a : menu->actions())
+        offered = offered || QString(a->text()).remove(u'&') == QStringLiteral("Delete Footnote and References");
+    CHECK(!offered);
+}

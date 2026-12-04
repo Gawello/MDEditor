@@ -374,3 +374,56 @@ TEST_CASE(deleting_to_the_folder_trash_without_asking)
     QSettings().remove(QLatin1String(AppSettings::deleteToKey));
     QSettings().remove(QLatin1String(AppSettings::confirmDeleteKey));
 }
+
+#include <QCheckBox>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QTimer>
+
+TEST_CASE(deleting_a_note_with_its_own_attachments)
+{
+    QTemporaryDir dir;
+    const QString root = dir.path();
+    writeNote(root + QStringLiteral("/Note.md"), "![[only.png]]\n![[shared.png]]\n[[Other]]\n");
+    writeNote(root + QStringLiteral("/Other.md"), "![[shared.png]]\n");
+    writeNote(root + QStringLiteral("/only.png"), "png");
+    writeNote(root + QStringLiteral("/shared.png"), "png");
+    AppSettings::instance().setValue(QLatin1String(AppSettings::deleteToKey), QStringLiteral("permanent"));
+    QSettings().remove(QStringLiteral("session"));
+    QSettings().remove(QStringLiteral("window"));
+    MainWindow window;
+    window.show();
+    window.openFolder(root);
+    auto *panel = window.findChild<FolderPanel *>();
+    auto *index = window.findChild<NoteIndex *>();
+    CHECK(panel && index && waitFor([&] { return !index->scanning() && index->notes().size() == 2; }));
+    if (!panel || !index)
+        return;
+    QString offered;
+    auto *timer = new QTimer;
+    timer->setInterval(10);
+    QObject::connect(timer, &QTimer::timeout, [timer, &offered] {
+        QMessageBox *box = nullptr;
+        for (QWidget *w : QApplication::topLevelWidgets())
+            box = w->isVisible() && qobject_cast<QMessageBox *>(w) ? static_cast<QMessageBox *>(w) : box;
+        if (!box)
+            return;
+        timer->stop();
+        timer->deleteLater();
+        if (auto *also = box->findChild<QCheckBox *>(QStringLiteral("deleteAttachments"))) {
+            offered = also->text();
+            also->setChecked(true);
+        }
+        for (QAbstractButton *button : box->buttons()) {
+            if (box->buttonRole(button) == QMessageBox::DestructiveRole)
+                button->click();
+        }
+    });
+    timer->start();
+    emit panel->deleteRequested(root + QStringLiteral("/Note.md"));
+    CHECK(offered == QStringLiteral("Also delete 1 attachment only this note uses"));
+    CHECK(!QFile::exists(root + QStringLiteral("/Note.md")));
+    CHECK(!QFile::exists(root + QStringLiteral("/only.png")));
+    CHECK(QFile::exists(root + QStringLiteral("/shared.png"))); // another note shows it
+    QSettings().remove(QLatin1String(AppSettings::deleteToKey));
+}

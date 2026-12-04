@@ -498,3 +498,34 @@ TEST_CASE(graph_timelapse_shows_notes_in_order)
     CHECK(graph.isShown("New"));
     graph.grab();
 }
+
+#include <QCheckBox>
+
+TEST_CASE(local_graph_command)
+{
+    QTemporaryDir dir;
+    writeNote(dir.filePath("A.md"), "[[B]]\n");
+    writeNote(dir.filePath("B.md"), "x\n");
+    writeNote(dir.filePath("C.md"), "y\n");
+    QSettings().remove(QStringLiteral("session"));
+    QSettings().remove(QStringLiteral("window"));
+    MainWindow window;
+    window.show();
+    window.openFolder(dir.path());
+    CHECK(window.openFile(dir.filePath("A.md")));
+    auto *index = window.findChild<NoteIndex *>();
+    CHECK(index && waitFor([&] { return !index->scanning() && index->notes().size() == 3; }));
+    QAction *local = nullptr;
+    for (QAction *a : window.findChildren<QAction *>()) {
+        if (a->text() == QStringLiteral("Local Graph"))
+            local = a;
+    }
+    CHECK(local != nullptr);
+    if (!local)
+        return;
+    local->trigger();
+    auto *graph = window.findChild<GraphView *>();
+    CHECK(graph && waitFor([&] { return graph->nodeCount() == 2; })); // A and B, not C
+    if (auto *graphWindow = graph ? graph->window() : nullptr)
+        graphWindow->close();
+}

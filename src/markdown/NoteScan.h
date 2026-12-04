@@ -60,6 +60,9 @@ struct NoteFootnote {
     std::vector<int> references;   // lines with a reference
 };
 std::vector<NoteFootnote> scanFootnotes(std::u16string_view text);
+// Obsidian's "Delete footnote and reference": every [^label] reference, and the definition with its indented lines.
+// Inline footnotes ("^1"...): the n-th ^[text]. Code and math are left alone; line breaks kept.
+std::u16string deleteFootnote(std::u16string_view text, std::u16string_view label);
 
 // Splits on '\n', dropping a '\r' before it.
 std::vector<std::u16string_view> splitLines(std::u16string_view text);

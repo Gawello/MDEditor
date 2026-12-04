@@ -222,3 +222,38 @@ TEST_CASE(ctrl_wheel_zooms_the_text)
     wheel(-120, Qt::NoModifier); // plain wheel scrolls
     CHECK(editor.font().pointSizeF() == size);
 }
+
+#include <QKeyEvent>
+
+TEST_CASE(tab_indents_with_spaces_or_tabs)
+{
+    MarkdownEditor editor;
+    const auto press = [&](int key, Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
+        QKeyEvent event(QEvent::KeyPress, key, modifiers);
+        QApplication::sendEvent(&editor, &event);
+    };
+    AppSettings::instance().setValue(QLatin1String(AppSettings::indentSizeKey), 2);
+    AppSettings::instance().setValue(QLatin1String(AppSettings::indentWithTabsKey), false);
+    editor.setMarkdown(QStringLiteral("- a\n- b\ntext"));
+    editor.setTextCursor(QTextCursor(editor.document()->findBlockByNumber(1)));
+    press(Qt::Key_Tab);
+    CHECK(editor.markdown() == QStringLiteral("- a\n  - b\ntext"));
+    press(Qt::Key_Backtab, Qt::ShiftModifier);
+    CHECK(editor.markdown() == QStringLiteral("- a\n- b\ntext"));
+    editor.moveCursor(QTextCursor::End);
+    press(Qt::Key_Tab);
+    CHECK(editor.markdown() == QStringLiteral("- a\n- b\ntext  "));
+
+    AppSettings::instance().setValue(QLatin1String(AppSettings::indentWithTabsKey), true);
+    editor.setMarkdown(QStringLiteral("- a\n- b\ntext"));
+    editor.setTextCursor(QTextCursor(editor.document()->findBlockByNumber(1)));
+    press(Qt::Key_Tab);
+    CHECK(editor.markdown() == QStringLiteral("- a\n\t- b\ntext"));
+    press(Qt::Key_Backtab, Qt::ShiftModifier);
+    CHECK(editor.markdown() == QStringLiteral("- a\n- b\ntext"));
+    editor.moveCursor(QTextCursor::End);
+    press(Qt::Key_Tab);
+    CHECK(editor.markdown() == QStringLiteral("- a\n- b\ntext\t"));
+    QSettings().remove(QLatin1String(AppSettings::indentSizeKey));
+    QSettings().remove(QLatin1String(AppSettings::indentWithTabsKey));
+}

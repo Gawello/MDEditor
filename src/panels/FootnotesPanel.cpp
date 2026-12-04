@@ -4,6 +4,7 @@
 #include "markdown/NoteScan.h"
 
 #include <QLabel>
+#include <QMenu>
 #include <QTextBlock>
 #include <QTimer>
 #include <QTreeWidget>
@@ -11,6 +12,7 @@
 
 namespace {
 constexpr int lineRole = Qt::UserRole;
+constexpr int labelRole = Qt::UserRole + 1;
 }
 
 FootnotesPanel::FootnotesPanel(QWidget *parent)
@@ -33,6 +35,22 @@ FootnotesPanel::FootnotesPanel(QWidget *parent)
     m_timer->setSingleShot(true);
     m_timer->setInterval(300);
     connect(m_timer, &QTimer::timeout, this, &FootnotesPanel::rebuild);
+    // Right-click a footnote: delete it, references and definition.
+    m_tree->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_tree, &QWidget::customContextMenuRequested, this, [this](const QPoint &pos) {
+        QTreeWidgetItem *item = m_tree->itemAt(pos);
+        while (item && item->parent())
+            item = item->parent();
+        if (!item || !m_editor)
+            return;
+        const QString label = item->data(0, labelRole).toString();
+        QMenu menu(this);
+        menu.addAction(tr("&Delete Footnote and References"), this, [this, label] {
+            if (m_editor)
+                m_editor->deleteFootnote(label);
+        });
+        menu.exec(m_tree->viewport()->mapToGlobal(pos));
+    });
     connect(m_tree, &QTreeWidget::itemClicked, this, [this](QTreeWidgetItem *item) {
         const int line = item->data(0, lineRole).toInt();
         if (!m_editor || line < 0)
@@ -79,6 +97,7 @@ void FootnotesPanel::rebuild()
             const QString body = note.definitionLine < 0 ? tr("(no definition)") : QString::fromStdU16String(note.text);
             auto *item = new QTreeWidgetItem(m_tree, {QStringLiteral("[%1] %2").arg(label, body)});
             item->setData(0, lineRole, note.references.empty() ? note.definitionLine : note.references.front());
+            item->setData(0, labelRole, label);
             item->setToolTip(0, body);
             if (note.references.empty())
                 item->setForeground(0, palette().color(QPalette::PlaceholderText));

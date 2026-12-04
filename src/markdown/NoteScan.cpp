@@ -185,6 +185,61 @@ std::vector<NoteFootnote> scanFootnotes(std::u16string_view text)
     return notes;
 }
 
+std::u16string deleteFootnote(std::u16string_view text, std::u16string_view label)
+{
+    const std::vector<std::u16string_view> lines = splitLines(text);
+    const std::vector<BlockInfo> blocks = parseBlocks(lines);
+    const bool inlineNote = !label.empty() && label[0] == u'^';
+    int inlineCount = 0;
+    std::u16string result;
+    size_t start = 0;
+    bool skipping = false; // the definition's indented continuation lines
+    for (size_t i = 0; i < lines.size(); ++i) {
+        const size_t newline = text.find(u'\n', start);
+        const size_t end = newline == std::u16string_view::npos ? text.size() : newline + 1;
+        std::u16string line(text.substr(start, end - start));
+        start = end;
+        if (skipping && !lines[i].empty() && (lines[i][0] == u' ' || lines[i][0] == u'\t'))
+            continue;
+        skipping = false;
+        const BlockType type = blocks[i].type;
+        if (type == BlockType::CodeLine || type == BlockType::FenceOpen || type == BlockType::FenceClose || isMathType(type)
+            || isFrontmatterType(type)) {
+            result += line;
+            continue;
+        }
+        const size_t offset = std::min<size_t>(size_t(blocks[i].contentStart), lines[i].size());
+        const InlineResult parsed = parseInline(lines[i].substr(offset));
+        bool definition = false;
+        std::vector<std::pair<size_t, size_t>> cuts; // removed from the end, so earlier ones keep their positions
+        for (const FootnoteRange &range : parsed.footnotes) {
+            if (range.inlineNote) {
+                const std::string number = std::to_string(++inlineCount);
+                if (inlineNote && label.substr(1) == std::u16string(number.begin(), number.end()))
+                    cuts.emplace_back(offset + size_t(range.start), size_t(range.end - range.start));
+                continue;
+            }
+            if (inlineNote)
+                continue;
+            const std::u16string_view name = lines[i].substr(offset + size_t(range.labelStart), size_t(range.labelEnd - range.labelStart));
+            if (name != label)
+                continue;
+            if (range.definition)
+                definition = true;
+            else
+                cuts.emplace_back(offset + size_t(range.start), size_t(range.end - range.start));
+        }
+        if (definition) {
+            skipping = true;
+            continue;
+        }
+        for (auto it = cuts.rbegin(); it != cuts.rend(); ++it)
+            line.erase(it->first, it->second);
+        result += line;
+    }
+    return result;
+}
+
 NoteScan scanNote(std::u16string_view text)
 {
     NoteScan scan;

@@ -759,6 +759,16 @@ void MarkdownEditor::downloadAttachments()
     }
 }
 
+bool MarkdownEditor::deleteFootnote(const QString &label)
+{
+    const QString text = markdown();
+    const QString changed = QString::fromStdU16String(md::deleteFootnote(toView(text), toView(label)));
+    if (changed == text)
+        return false;
+    applyText(changed);
+    return true;
+}
+
 bool MarkdownEditor::moveSection(int headingLine, int beforeLine)
 {
     const QString text = markdown();
@@ -896,6 +906,11 @@ void MarkdownEditor::keyPressEvent(QKeyEvent *event)
             return;
         if (key == Qt::Key_Backtab && (moveToTableCell(true) || indentListItem(true)))
             return;
+    }
+    // Tab elsewhere in a note: spaces, or a tab if wanted (code files keep Qt's own tab).
+    if (key == Qt::Key_Tab && modifiers == Qt::NoModifier && m_markdown && !textCursor().hasSelection()) {
+        insertPlainText(indentUnit());
+        return;
     }
 
     QPlainTextEdit::keyPressEvent(event);
@@ -2259,6 +2274,12 @@ bool MarkdownEditor::continueList()
     return true;
 }
 
+// Settings → Editor: a tab, or as many spaces as the indentation width.
+QString MarkdownEditor::indentUnit()
+{
+    return AppSettings::instance().indentWithTabs() ? QStringLiteral("\t") : QString(AppSettings::instance().indentSize(), u' ');
+}
+
 bool MarkdownEditor::indentListItem(bool outdent)
 {
     const QTextCursor cursor = textCursor();
@@ -2271,16 +2292,17 @@ bool MarkdownEditor::indentListItem(bool outdent)
 
     QTextCursor edit(block);
     if (!outdent) {
-        edit.insertText(QString(AppSettings::instance().indentSize(), u' '));
+        edit.insertText(indentUnit());
         return true;
     }
 
     const QString text = block.text();
+    const int size = AppSettings::instance().indentSize();
     int remove = 0;
     if (text.startsWith(u'\t'))
         remove = 1;
     else
-        while (remove < 4 && remove < text.size() && text[remove] == u' ')
+        while (remove < size && remove < text.size() && text[remove] == u' ')
             ++remove;
     if (remove > 0) {
         edit.movePosition(QTextCursor::Right, QTextCursor::KeepAnchor, remove);
@@ -3648,6 +3670,22 @@ std::unique_ptr<QMenu> MarkdownEditor::createContextMenu(const QPoint &pos)
         addImageActions(menu.get(), clicked);
         menu->addSeparator();
     } else if (m_markdown) {
+        // On a footnote reference ([^label]): delete it everywhere, with its definition.
+        {
+            const QTextCursor hit = cursorForPosition(pos);
+            const QString text = hit.block().text();
+            const int offset = blockInfo(hit.block()).contentStart;
+            const md::InlineResult parsed = md::parseInline(toView(text.mid(offset)));
+            for (const md::FootnoteRange &range : parsed.footnotes) {
+                const int column = hit.positionInBlock() - offset;
+                if (range.inlineNote || range.definition || column < range.start || column > range.end)
+                    continue;
+                const QString label = text.mid(offset + range.labelStart, range.labelEnd - range.labelStart);
+                menu->addAction(tr("&Delete Footnote and References"), this, [this, label] { deleteFootnote(label); });
+                menu->addSeparator();
+                break;
+            }
+        }
         if (const auto target = linkTargetAt(pos)) {
             const QString link = *target;
             const QString file = linkFile(link);

@@ -199,3 +199,14 @@ TEST_CASE(hard_line_breaks_like_obsidian)
     CHECK(md::hardLineBreaks(u"a\r\nb\r\n") == u"a  \r\nb\r\n");
     CHECK(md::hardLineBreaks(u"") == u"");
 }
+
+TEST_CASE(deleting_a_footnote_and_its_references)
+{
+    const std::u16string text = u"Text[^a] and more[^b].\nAgain[^a] here.\n\n[^a]: The note\n    continued.\n[^b]: Other.\n";
+    CHECK(md::deleteFootnote(text, u"a") == u"Text and more[^b].\nAgain here.\n\n[^b]: Other.\n");
+    CHECK(md::deleteFootnote(text, u"b") == u"Text[^a] and more.\nAgain[^a] here.\n\n[^a]: The note\n    continued.\n");
+    CHECK(md::deleteFootnote(text, u"none") == text);
+    // Inline ones by number; code stays.
+    CHECK(md::deleteFootnote(u"One^[first] two^[second]\n```\n[^a]\n```\n", u"^2") == u"One^[first] two\n```\n[^a]\n```\n");
+    CHECK(md::deleteFootnote(u"a[^a]\r\n[^a]: x\r\n", u"a") == u"a\r\n");
+}

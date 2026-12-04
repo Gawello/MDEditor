@@ -1040,6 +1040,10 @@
         <translation>Brak przypisów</translation>
     </message>
     <message>
+        <source>&amp;Delete Footnote and References</source>
+        <translation>&amp;Usuń przypis i odwołania</translation>
+    </message>
+    <message>
         <source>(no definition)</source>
         <translation>(brak definicji)</translation>
     </message>
@@ -1463,6 +1467,10 @@
     <message>
         <source>Graph &amp;View</source>
         <translation>&amp;Graf</translation>
+    </message>
+    <message>
+        <source>Local Graph</source>
+        <translation>Graf lokalny</translation>
     </message>
     <message>
         <source>&amp;Command Palette…</source>
@@ -2374,6 +2382,14 @@ Umieść tam notatki, aby używać ich jako szablonów, albo wybierz inny folder
         <source>Unsaved changes in its open tabs will be lost.</source>
         <translation>Niezapisane zmiany w jego otwartych kartach zostaną utracone.</translation>
     </message>
+    <message numerus="yes">
+        <source>Also delete %n attachment(s) only this note uses</source>
+        <translation>
+            <numerusform>Usuń też %n załącznik używany tylko przez tę notatkę</numerusform>
+            <numerusform>Usuń też %n załączniki używane tylko przez tę notatkę</numerusform>
+            <numerusform>Usuń też %n załączników używanych tylko przez tę notatkę</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Cannot move %1 to the trash:
 %2
@@ -2824,6 +2840,10 @@ Usunąć trwale? Tego nie da się cofnąć.</translation>
     <message>
         <source>Ignore “%1”</source>
         <translation>Ignoruj „%1”</translation>
+    </message>
+    <message>
+        <source>&amp;Delete Footnote and References</source>
+        <translation>&amp;Usuń przypis i odwołania</translation>
     </message>
     <message>
         <source>&amp;Open Link</source>
@@ -3726,8 +3746,12 @@ szkice/stare
         <translation>Czytelna długość wiersza</translation>
     </message>
     <message>
-        <source> spaces</source>
-        <translation> spacji</translation>
+        <source> spaces wide</source>
+        <translation> spacji szerokości</translation>
+    </message>
+    <message>
+        <source>Indent with tabs</source>
+        <translation>Wcinaj tabulatorem</translation>
     </message>
     <message>
         <source>Indentation</source>

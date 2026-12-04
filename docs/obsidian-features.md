@@ -55,7 +55,7 @@ any text file can be edited, not just Markdown.
 | Fold indentation (lists) | ✅ | | | |
 | Line numbers | ✅ | View → Line Numbers | | |
 | Indentation guides for lists | ✅ | Settings → Editor | | |
-| Indent with tabs or spaces, tab width | 🟡 | Width setting only | P3 | S |
+| Indent with tabs or spaces, tab width | ✅ | Settings → Editor → Indentation (width, tabs or spaces) | | |
 | Spell checking | ✅ | Hunspell, several languages | | |
 | Multiple cursors (Alt+click, Ctrl+D…) | ❌ | Hard in QPlainTextEdit | P3 | L |
 | Vim key bindings | ❌ | | P3 | L |
@@ -74,7 +74,7 @@ any text file can be edited, not just Markdown.
 | "Search for “selection”" in the right-click menu | ✅ | | | |
 | Image right-click menu: copy image, swap file, remove, delete file; resize by dragging | ✅ | No "swap file" | | |
 | Callout right-click: change type (Info, Tip, Warning…), edit | ✅ | Callout Type submenu | | |
-| Edit link / edit tag dialogs, "Delete footnote and reference" | ❌ | | P3 | S |
+| Edit link / edit tag dialogs, "Delete footnote and reference" | 🟡 | Delete footnote and references (right-click a reference, or a footnote in the Footnotes panel); no edit dialogs | P3 | S |
 | Prettify / format code | ✅ | MDEditor extra: JSON, XML, CSS, C-like, Python, tables | | |
 
 ## 3. Links and knowledge graph
@@ -150,7 +150,7 @@ any text file can be edited, not just Markdown.
 | Default location for new notes / attachments, attachment subfolder | ✅ | Settings → Notes / Editor | | |
 | Excluded files (hidden from search, graph, switcher) | ✅ | Folders and patterns; out of the index entirely | | |
 | Delete to system trash / `.trash` folder / permanently, confirm deletion | ✅ | Settings → Notes → Deleted files; asking can be turned off (it still asks when unsaved changes would go) | | |
-| Delete attachments with the note | ❌ | | P3 | S |
+| Delete attachments with the note | ✅ | Deleting a note offers to delete the files it embeds that no other note links to | | |
 | Show all file types | ✅ | Every text file opens; binary files go to their app | | |
 | Open in default app, reveal in file manager, copy path | ✅ | | | |
 | File recovery (snapshots of notes, browse and restore) | ✅ | On open and save; interval and days in Settings | | |
@@ -168,7 +168,7 @@ any text file can be edited, not just Markdown.
 | Undo close tab (Ctrl+Shift+T) | ✅ | | | |
 | Go to tab 1–8 (Ctrl+1…8), last tab (Ctrl+9) | ✅ | | | |
 | Tab list drop-down (all open tabs, close all, bookmark all) | ✅ | ⌄ next to the table button | | |
-| "Open linked view" for a note: its local graph, backlinks, outline, properties beside it | ❌ | | P3 | S |
+| "Open linked view" for a note: its local graph, backlinks, outline, properties beside it | 🟡 | View → Local Graph; backlinks, outline and properties are sidebar pages following the current note | P3 | S |
 | Status bar: backlink and property counts, editing mode switch | 🟡 | Backlinks, words, editing mode (live preview / source / reading), encoding; no property count | P3 | S |
 | Window always on top | ✅ | View → Always on Top | | |
 | Pinned tabs | ✅ | Tab menu Pin/Unpin, File → Toggle Pin Tab; a pin instead of the close button (click unpins); Ctrl+W, middle click and Close Others/All skip them; never reused; kept in the session | | |

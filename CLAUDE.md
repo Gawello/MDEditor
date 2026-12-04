@@ -140,7 +140,7 @@ docs/                   plugins.md (plugin API), themes.md (theme JSON), obsidia
                         Obsidian menu, panel, command and setting, entry by entry, with how it was gathered);
                         examples/plugins/ = sample plugins
 src/markdown/NoteScan   Qt-free: a note's headings, tags (inline + frontmatter), links, properties, ^block ids; parseBlocks,
-                        foldEnd, moveSection (the outline's drag and drop). Completion: what's being typed ([[note, [[note#heading, #tag)
+                        foldEnd, moveSection (the outline's drag and drop), deleteFootnote, hardLineBreaks. Completion: what's being typed ([[note, [[note#heading, #tag)
 src/markdown/Frontmatter Qt-free typed properties: parse (lists, quoting, nested = `complex`), infer/convert types, and
                         edits that rewrite one property's lines only (set, remove, rename, sort, clear, copy, paste)
 src/markdown/Mermaid    Qt-free Mermaid: parse (flowchart, sequence, state, class, ER, mind map: graphs; Gantt, timeline, journey,

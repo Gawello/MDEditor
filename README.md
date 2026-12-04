@@ -76,7 +76,8 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   its `aliases:`; following a link to a note that doesn't exist creates it where new notes go
 - Tags pane: nested (or flat) tags with their counts, sorted by name or count, with a filter; right-click → Rename Tag… renames it in every note
   (`#tag`, `#tag/child` and front matter lists)
-- Footnotes (View → Footnotes; inline `^[text]` ones too): the note's footnotes with their text; click one to go to its reference or definition
+- Footnotes (View → Footnotes; inline `^[text]` ones too): the note's footnotes with their text; click one to go to its reference or definition,
+  right-click to delete it with its references (also on a reference in the note)
 - Backlinks (View → Backlinks, or the "N backlinks" button in the status bar): the notes linking to this one with
   their lines, and unlinked mentions of its name or aliases with a Link button that turns one into a `[[link]]`
   (closed notes are changed on disk with their own encoding and line endings). View → Outgoing Links lists this
@@ -99,7 +100,7 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
 - File → Download Attachments saves a note's images from the web into its attachment folder and points the links
   at the copies
 - Deleted files go to the system trash, the folder's `.trash` or away for good (Settings → Notes), with or without
-  asking first; names starting with a dot (`.trash`, `.obsidian`) aren't shown in the folder panel
+  asking first (a note's own attachments, embedded nowhere else, can go with it); names starting with a dot (`.trash`, `.obsidian`) aren't shown in the folder panel
 - Excluded files (Settings → Notes): folders and patterns left out of search, the graph, suggestions and backlinks
 - Settings → Hotkeys: every menu command's shortcut can be changed or removed (search by name or key, conflicts
   pointed out, Reset for the default)
@@ -156,7 +157,7 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   open folder
 - Daily notes (File → Open Today's Note, Ctrl+Shift+D, or any day from View → Calendar) and templates (Format → Insert → Template…) with
   `{{title}}`, `{{date}}`, `{{time}}` and `{{date:dddd, D MMMM}}`; folders and date format in Settings → Notes
-- Graph view (View → Graph View, Ctrl+G): notes and their links, laid out by a force simulation; drag, zoom, click to
+- Graph view (View → Graph View, Ctrl+G; View → Local Graph for the current note): notes and their links, laid out by a force simulation; drag, zoom, click to
   open, or only the current note and its neighbors (to a chosen depth). Settings beside it: a filter (path words or
   `tag:x`), color groups (a query and a color), Animate (notes appearing in the order they were created), tags, attachments and not-yet-created notes as nodes, orphans, arrows, and the four forces
 - Word and character count in the status bar (of the selection, if any)
