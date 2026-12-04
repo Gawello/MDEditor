@@ -51,8 +51,6 @@ signals:
     void newBaseRequested(const QString &folder);
     void newFolderRequested(const QString &folder);
     void rootRequested(const QString &folder);
-    void headingRequested(const QString &path, const QString &heading); // a heading bookmark
-    void searchRequested(const QString &query);                         // a search bookmark
     // `folder` empty: ask where to.
     void moveRequested(const QString &path, const QString &folder);
     // Several selected items at once: one question for all of them.
@@ -68,8 +66,6 @@ protected:
 private:
     void applyStyle();
     void showContextMenu(const QPoint &pos);
-    void showBookmarkMenu(const QPoint &pos);
-    void refreshBookmarks();
     void applyFilter();
 
     QModelIndex source(const QModelIndex &index) const; // the tree's index in the file model
@@ -82,8 +78,6 @@ private:
     int m_filterGeneration = 0;
     QTreeView *m_tree;
     QLabel *m_title;
-    QLabel *m_bookmarksTitle;
-    QListWidget *m_bookmarks;
     QString m_root;
     bool m_applyingStyle = false;
     Sort m_sort = Sort::NameAscending;

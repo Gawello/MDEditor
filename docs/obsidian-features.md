@@ -10,8 +10,8 @@ below are the features those entries add up to.
 against a product decision in [CLAUDE.md](../CLAUDE.md)).
 **Priority:** P1 next, P2 later, P3 nice to have. **Effort:** S (days), M (a week or two), L (a month or more).
 
-Product decisions that shape this list: no vaults (any folder, any file), one live-preview pane per tab, and
-any text file can be edited, not just Markdown.
+Product decisions that shape this list: an optional vault with any folder and any file besides it, one live-preview
+pane per tab, and any text file can be edited, not just Markdown.
 
 ## 1. Markdown syntax and rendering
 
@@ -146,7 +146,7 @@ any text file can be edited, not just Markdown.
 | Select several files (Ctrl/Shift+click): move, delete, bookmark, new folder with them | ✅ | No "new folder with them" | | |
 | "Search in folder" on a folder | ✅ | | | |
 | Copy path relative to the open folder, as an app URL | ✅ | Full path, relative to the folder, file name, `mdeditor://` link | | |
-| Multiple vaults, vault switcher | ➖ | No vaults by design; recent folders are in File → Open Recent | | |
+| Multiple vaults, vault switcher | 🟡 | One optional vault (File → Open Vault…, Close Vault), the Files section browses any other folder; recent folders in File → Open Recent | | |
 | Default location for new notes / attachments, attachment subfolder | ✅ | Settings → Notes / Editor | | |
 | Excluded files (hidden from search, graph, switcher) | ✅ | Folders and patterns; out of the index entirely | | |
 | Delete to system trash / `.trash` folder / permanently, confirm deletion | ✅ | Settings → Notes → Deleted files; asking can be turned off (it still asks when unsaved changes would go) | | |
@@ -175,7 +175,7 @@ any text file can be edited, not just Markdown.
 | Stacked tabs | ❌ | | P3 | M |
 | Linked panes (one follows the other) | ❌ | | P3 | M |
 | Pop-out windows | ✅ | Tab menu / View: Move Tab to New Window, Open Tab in New Window; menu shortcuts work there; restored with the session and workspaces | | |
-| Left and right sidebars with tabs | ✅ | Folder panel + bookmarks left; outline, search, tags right | | |
+| Left and right sidebars with tabs | ✅ | Left: Favorites, Vault and Files sections; right: outline, search, tags and more | | |
 | Drag views between sidebars | ❌ | | P3 | M |
 | Workspaces (save and restore layouts) | ✅ | File → Workspaces: save, open, delete; panes and their tabs, pins, current tab, folder, panels | | |
 | Tab title bar / breadcrumbs, "editing mode" in the status bar | ❌ | | P3 | S |

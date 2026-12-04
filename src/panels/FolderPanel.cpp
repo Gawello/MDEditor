@@ -249,8 +249,6 @@ FolderPanel::FolderPanel(QWidget *parent)
     , m_filterTimer(new QTimer(this))
     , m_tree(new QTreeView(this))
     , m_title(new QLabel(tr("No folder open"), this))
-    , m_bookmarksTitle(new QLabel(tr("Bookmarks"), this))
-    , m_bookmarks(new QListWidget(this))
 {
     // Every file: any text file can be edited, and others open in their own application.
     m_model->setFilter(QDir::AllDirs | QDir::Files | QDir::NoDotAndDotDot);
@@ -283,37 +281,6 @@ FolderPanel::FolderPanel(QWidget *parent)
     m_tree->setDefaultDropAction(Qt::MoveAction);
     m_tree->setDropIndicatorShown(true);
 
-    // Bookmarks: above the tree, hidden while there are none. Clicking opens; dragging reorders.
-    m_bookmarksTitle->setContentsMargins(12, 6, 6, 2);
-    m_bookmarks->setFrameShape(QFrame::NoFrame);
-    m_bookmarks->setDragDropMode(QAbstractItemView::InternalMove);
-    m_bookmarks->setContextMenuPolicy(Qt::CustomContextMenu);
-    m_bookmarks->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    connect(m_bookmarks, &QWidget::customContextMenuRequested, this, &FolderPanel::showBookmarkMenu);
-    connect(m_bookmarks, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
-        const Bookmarks::Entry entry = Bookmarks::parse(item->data(Qt::UserRole).toString());
-        if (entry.kind == Bookmarks::Kind::Group) { // a group's header folds it
-            Bookmarks::setCollapsed(entry.group, !Bookmarks::isCollapsed(entry.group));
-            refreshBookmarks();
-        } else if (entry.kind == Bookmarks::Kind::Search)
-            emit searchRequested(entry.query);
-        else if (entry.kind == Bookmarks::Kind::Heading)
-            emit headingRequested(entry.path, entry.heading);
-        else if (QFileInfo(entry.path).isDir())
-            emit rootRequested(entry.path);
-        else
-            emit fileActivated(entry.path);
-    });
-    connect(m_bookmarks->model(), &QAbstractItemModel::rowsMoved, this, [this] {
-        QStringList order;
-        for (int i = 0; i < m_bookmarks->count(); ++i)
-            order << m_bookmarks->item(i)->data(Qt::UserRole).toString();
-        Bookmarks::setOrder(order);
-    });
-    connect(&AppSettings::instance(), &AppSettings::changed, this, [this](const QString &key) {
-        if (key == QLatin1String(AppSettings::bookmarksKey))
-            refreshBookmarks();
-    });
 
     // Sorting and collapsing, as Obsidian's file explorer toolbar has them.
     auto *sortButton = new QToolButton(this);
@@ -397,8 +364,6 @@ FolderPanel::FolderPanel(QWidget *parent)
     filterRow->setContentsMargins(8, 0, 6, 4);
     filterRow->addWidget(m_filter);
     layout->addLayout(filterRow);
-    layout->addWidget(m_bookmarksTitle);
-    layout->addWidget(m_bookmarks);
     layout->addWidget(m_tree, 1);
     layout->addStretch(); // keeps the header at the top while no folder is open
 
@@ -414,7 +379,6 @@ FolderPanel::FolderPanel(QWidget *parent)
     });
 
     applyStyle();
-    refreshBookmarks();
     setSort(Sort(QSettings().value(QStringLiteral("explorer/sort"), int(Sort::NameAscending)).toInt()));
 }
 
@@ -454,105 +418,6 @@ QStringList FolderPanel::selectedPaths() const
     for (const QModelIndex &index : m_tree->selectionModel()->selectedRows(0))
         paths << m_model->filePath(source(index));
     return paths;
-}
-
-void FolderPanel::refreshBookmarks()
-{
-    m_bookmarks->clear();
-    QString group;
-    bool collapsed = false;
-    for (const QString &bookmark : Bookmarks::list()) {
-        const Bookmarks::Entry entry = Bookmarks::parse(bookmark);
-        if (entry.kind == Bookmarks::Kind::Group) {
-            group = entry.group;
-            collapsed = Bookmarks::isCollapsed(group);
-            auto *header = new QListWidgetItem((collapsed ? QStringLiteral("▸ ") : QStringLiteral("▾ ")) + group, m_bookmarks);
-            QFont bold = header->font();
-            bold.setBold(true);
-            header->setFont(bold);
-            header->setData(Qt::UserRole, bookmark);
-            continue;
-        }
-        QString name = Bookmarks::title(entry);
-        if (entry.kind == Bookmarks::Kind::Path) {
-            const QFileInfo info(entry.path);
-            name = info.fileName().isEmpty() ? entry.path : info.fileName();
-            name.chop(NotesModel::hiddenSuffix(name).size());
-        }
-        // No stat here: a bookmark on a disconnected network drive must not hang the window.
-        auto *item = new QListWidgetItem(group.isEmpty() ? name : QStringLiteral("    ") + name, m_bookmarks);
-        item->setData(Qt::UserRole, bookmark);
-        item->setHidden(collapsed);
-        item->setToolTip(entry.kind == Bookmarks::Kind::Search ? entry.query : QDir::toNativeSeparators(entry.path));
-    }
-    const bool any = m_bookmarks->count() > 0;
-    m_bookmarksTitle->setVisible(any);
-    m_bookmarks->setVisible(any);
-    int visible = 0;
-    for (int i = 0; i < m_bookmarks->count(); ++i)
-        visible += !m_bookmarks->item(i)->isHidden();
-    const int rows = std::clamp(visible, 1, 8);
-    m_bookmarks->setFixedHeight(any ? rows * m_bookmarks->sizeHintForRow(0) + 6 : 0);
-}
-
-void FolderPanel::showBookmarkMenu(const QPoint &pos)
-{
-    QListWidgetItem *item = m_bookmarks->itemAt(pos);
-    QMenu menu(this);
-    const auto newGroup = [this] {
-        QMetaObject::invokeMethod(this, [this] {
-            bool ok = false;
-            const QString name = QInputDialog::getText(this, tr("New Group"), tr("Name:"), QLineEdit::Normal, QString(), &ok);
-            if (ok)
-                Bookmarks::addGroup(name);
-        }, Qt::QueuedConnection);
-    };
-    if (!item) {
-        menu.addAction(tr("&New Group…"), this, newGroup);
-        menu.exec(m_bookmarks->viewport()->mapToGlobal(pos));
-        return;
-    }
-    const QString bookmark = item->data(Qt::UserRole).toString();
-    const Bookmarks::Entry entry = Bookmarks::parse(bookmark);
-    if (entry.kind == Bookmarks::Kind::Group) {
-        const QString group = entry.group;
-        menu.addAction(tr("Re&name Group…"), this, [this, group] {
-            QMetaObject::invokeMethod(this, [this, group] {
-                bool ok = false;
-                const QString name = QInputDialog::getText(this, tr("Rename Group"), tr("Name:"), QLineEdit::Normal, group, &ok);
-                if (ok)
-                    Bookmarks::renameGroup(group, name);
-            }, Qt::QueuedConnection);
-        });
-        menu.addAction(tr("&Delete Group"), this, [group] { Bookmarks::removeGroup(group); });
-        menu.addSeparator();
-        menu.addAction(tr("&New Group…"), this, newGroup);
-        menu.exec(m_bookmarks->viewport()->mapToGlobal(pos));
-        return;
-    }
-    const QString path = entry.path;
-    menu.addAction(tr("&Remove Bookmark"), this, [bookmark] { Bookmarks::remove(bookmark); });
-    QMenu *move = menu.addMenu(tr("Move to &Group"));
-    const QString current = Bookmarks::groupOf(bookmark);
-    QAction *none = move->addAction(tr("No Group"), this, [bookmark] { Bookmarks::moveToGroup(bookmark, {}); });
-    none->setCheckable(true);
-    none->setChecked(current.isEmpty());
-    if (!Bookmarks::groups().isEmpty())
-        move->addSeparator();
-    for (const QString &group : Bookmarks::groups()) {
-        QAction *to = move->addAction(QString(group).replace(u'&', QStringLiteral("&&")), this,
-                                      [bookmark, group] { Bookmarks::moveToGroup(bookmark, group); });
-        to->setCheckable(true);
-        to->setChecked(group == current);
-    }
-    move->addSeparator();
-    move->addAction(tr("New Group…"), this, newGroup);
-    if (!path.isEmpty()) {
-        menu.addSeparator();
-        menu.addAction(FileActions::showInFileManagerLabel(), this, [path] { FileActions::showInFileManager(path); });
-        FileActions::addCopyPathMenu(menu.addMenu(tr("Copy &Path")), path, m_root);
-    }
-    menu.exec(m_bookmarks->viewport()->mapToGlobal(pos));
 }
 
 QSet<QString> FolderPanel::filterMatches(const QString &root, const QString &query, int limit)
@@ -789,6 +654,4 @@ void FolderPanel::applyStyle()
                                    EditorTheme::mix(window, text, 0.07).name(),
                                    EditorTheme::mix(window, text, 0.15).name()));
     m_title->setStyleSheet(QStringLiteral("color: %1;").arg(EditorTheme::mix(window, text, 0.6).name()));
-    m_bookmarksTitle->setStyleSheet(QStringLiteral("color: %1; font-size: 85%;").arg(EditorTheme::mix(window, text, 0.5).name()));
-    m_bookmarks->setStyleSheet(QString(m_tree->styleSheet()).replace(QStringLiteral("QTreeView"), QStringLiteral("QListWidget")));
 }

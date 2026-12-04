@@ -39,7 +39,9 @@
 #include "pdf/PdfPages.h"
 #include "pdf/PdfViewer.h"
 #include "notes/Templates.h"
+#include "panels/BookmarksPanel.h"
 #include "panels/CalendarPanel.h"
+#include "panels/FileSidebar.h"
 #include "panels/FolderPanel.h"
 #include "panels/FootnotesPanel.h"
 #include "panels/GraphView.h"
@@ -134,7 +136,9 @@ MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
     , m_tabs(nullptr)
     , m_paneSplitter(new QSplitter(Qt::Horizontal, this))
-    , m_folderPanel(new FolderPanel(this))
+    , m_fileSidebar(new FileSidebar(this))
+    , m_folderPanel(m_fileSidebar->files())
+    , m_vaultPanel(m_fileSidebar->vault())
     , m_splitter(new QSplitter(Qt::Horizontal, this))
 {
     m_paneSplitter->setChildrenCollapsible(false);
@@ -343,8 +347,10 @@ MainWindow::MainWindow(QWidget *parent)
         if (key == QLatin1String(AppSettings::excludedKey))
             m_index->setExcluded(AppSettings::instance().excluded());
     });
-    connect(m_folderPanel, &FolderPanel::rootChanged, m_index, &NoteIndex::setRoot);
-    connect(m_folderPanel, &FolderPanel::rootChanged, this, [](const QString &root) { MarkdownEditor::setNotesRoot(root); });
+    // The index (links, backlinks, search, tags, graph): the vault, or the folder in Files without one.
+    connect(m_folderPanel, &FolderPanel::rootChanged, this, &MainWindow::updateIndexRoot);
+    m_fileSidebar->setVaultRoot(vault());
+    updateIndexRoot();
     // [[Links]] and embeds find notes anywhere in the open folder, like in Obsidian.
     MarkdownEditor::setLinkResolver([index = QPointer<NoteIndex>(m_index)](const QString &target, bool wiki,
                                                                           const QString &from) {
@@ -365,7 +371,7 @@ MainWindow::MainWindow(QWidget *parent)
         return Completions::suggest(*index, context, from, text, addBlockId);
     });
 
-    m_splitter->addWidget(m_folderPanel);
+    m_splitter->addWidget(m_fileSidebar);
     m_splitter->addWidget(m_paneSplitter);
     m_splitter->addWidget(m_sideBar);
     m_splitter->setStretchFactor(0, 0);
@@ -385,36 +391,24 @@ MainWindow::MainWindow(QWidget *parent)
             }
         }
     });
-    connect(m_folderPanel, &FolderPanel::fileActivated, this, &MainWindow::openFile);
+    connectFolderTree(m_folderPanel);
+    connectFolderTree(m_vaultPanel);
     connect(m_folderPanel, &FolderPanel::openFolderRequested, this, &MainWindow::openFolderDialog);
-    connect(m_folderPanel, &FolderPanel::renameRequested, this, &MainWindow::renamePath);
-    connect(m_folderPanel, &FolderPanel::deleteRequested, this, &MainWindow::deletePath);
-    connect(m_folderPanel, &FolderPanel::duplicateRequested, this, &MainWindow::duplicateFile);
-    connect(m_folderPanel, &FolderPanel::newNoteRequested, this, &MainWindow::newNote);
-    connect(m_folderPanel, &FolderPanel::newCanvasRequested, this, &MainWindow::newCanvas);
-    connect(m_folderPanel, &FolderPanel::newBaseRequested, this, &MainWindow::newBase);
-    connect(m_folderPanel, &FolderPanel::newFolderRequested, this, &MainWindow::newFolder);
-    connect(m_folderPanel, &FolderPanel::rootRequested, this, &MainWindow::openFolder);
-    connect(m_folderPanel, &FolderPanel::headingRequested, this, [this](const QString &path, const QString &heading) {
+    connect(m_fileSidebar, &FileSidebar::openVaultRequested, this, &MainWindow::openVaultDialog);
+    BookmarksPanel *favorites = m_fileSidebar->favorites();
+    connect(favorites, &BookmarksPanel::fileActivated, this, &MainWindow::openFile);
+    connect(favorites, &BookmarksPanel::folderActivated, this, &MainWindow::openFolder);
+    connect(favorites, &BookmarksPanel::headingRequested, this, [this](const QString &path, const QString &heading) {
         if (!QFileInfo::exists(path)) { // followLink would create it
             statusBar()->showMessage(tr("%1 no longer exists").arg(QDir::toNativeSeparators(path)), 5000);
             return;
         }
         followLink(currentTab(), path, heading, false, false);
     });
-    connect(m_folderPanel, &FolderPanel::searchRequested, this, [this](const QString &query) {
+    connect(favorites, &BookmarksPanel::searchRequested, this, [this](const QString &query) {
         m_sideBar->show();
         m_sideBar->showPage(m_search);
         m_search->focusSearch(query);
-    });
-    connect(m_folderPanel, &FolderPanel::moveRequested, this, &MainWindow::movePath);
-    connect(m_folderPanel, &FolderPanel::moveManyRequested, this, &MainWindow::moveMany);
-    connect(m_folderPanel, &FolderPanel::deleteManyRequested, this, &MainWindow::deleteMany);
-    connect(m_folderPanel, &FolderPanel::searchInFolderRequested, this, [this](const QString &folder) {
-        m_sideBar->show();
-        m_sideBar->showPage(m_search);
-        m_search->setScope(folder);
-        m_search->focusSearch();
     });
 
     m_cloudDrive = new CloudDrive(this);
@@ -507,7 +501,8 @@ MainWindow::MainWindow(QWidget *parent)
     if (!restoreGeometry(settings.value("window/geometry").toByteArray()))
         resize(1100, 750);
     m_splitter->restoreState(settings.value("window/splitter").toByteArray());
-    m_folderPanel->setVisible(settings.value("window/folderPanel", true).toBool());
+    m_fileSidebar->setVisible(settings.value("window/folderPanel", true).toBool());
+    m_fileSidebar->restoreLayout();
     m_sideBar->setVisible(settings.value("window/sideBar", false).toBool());
     if (QWidget *page = m_sideBar->findChild<QWidget *>(settings.value("window/sidePage").toString()))
         m_sideBar->showPage(page);
@@ -541,6 +536,9 @@ void MainWindow::createMenus()
     connect(m_workspacesMenu, &QMenu::aboutToShow, this, &MainWindow::populateWorkspacesMenu);
     file->addAction(tr("Open &Folder…"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_O), this,
                     &MainWindow::openFolderDialog);
+    file->addAction(tr("Open Vault…"), this, [this] { QMetaObject::invokeMethod(this, &MainWindow::openVaultDialog, Qt::QueuedConnection); });
+    QAction *closeVault = file->addAction(tr("Close Vault"), this, [this] { setVault(QString()); });
+    connect(file, &QMenu::aboutToShow, closeVault, [this, closeVault] { closeVault->setEnabled(!vault().isEmpty()); });
     file->addSeparator();
     file->addAction(tr("&Save"), QKeySequence::Save, this, [this] { save(currentTab()); });
     file->addAction(tr("Save &As…"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S), this,
@@ -563,7 +561,7 @@ void MainWindow::createMenus()
     file->addSeparator();
     // F2 renames like in Obsidian: the current file, or what's selected in the folder panel if it has the focus.
     file->addAction(tr("Rena&me…"), QKeySequence(Qt::Key_F2), this, [this] {
-        if (!m_folderPanel->renameCurrent() && !currentTab()->isUntitled())
+        if (!m_folderPanel->renameCurrent() && !m_vaultPanel->renameCurrent() && !currentTab()->isUntitled())
             renameTab(currentTab());
     });
     file->addAction(tr("Mo&ve File To…"), this, [this] {
@@ -686,7 +684,7 @@ void MainWindow::createMenus()
 
     QMenu *view = menuBar()->addMenu(tr("&View"));
     QAction *togglePanel = view->addAction(tr("&Folder Panel"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_E), this,
-                                           [this] { m_folderPanel->setVisible(!m_folderPanel->isVisible()); });
+                                           [this] { m_fileSidebar->setVisible(!m_fileSidebar->isVisible()); });
     togglePanel->setCheckable(true);
     QAction *toggleSideBar = view->addAction(tr("Right Side&bar"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_B), this,
                                              [this] { m_sideBar->setVisible(!m_sideBar->isVisible()); });
@@ -756,7 +754,7 @@ void MainWindow::createMenus()
     lineNumbers->setCheckable(true);
     connect(view, &QMenu::aboutToShow, lineNumbers, [lineNumbers] { lineNumbers->setChecked(AppSettings::instance().lineNumbers()); });
     connect(view, &QMenu::aboutToShow, this, [this, togglePanel, toggleSideBar, livePreview, wordWrap] {
-        togglePanel->setChecked(m_folderPanel->isVisible());
+        togglePanel->setChecked(m_fileSidebar->isVisible());
         toggleSideBar->setChecked(m_sideBar->isVisible());
         livePreview->setChecked(currentEditor()->markdownMode() && !currentEditor()->sourceMode());
         wordWrap->setChecked(currentEditor()->lineWrapMode() != QPlainTextEdit::NoWrap);
@@ -1336,7 +1334,7 @@ void MainWindow::restoreSession(const QStringList &files)
     // Settings → Notes: what opens besides the folder (Obsidian's "Default file to open").
     const AppSettings &app = AppSettings::instance();
     const QString startup = app.startup();
-    const QString root = m_folderPanel->rootPath();
+    const QString root = m_index->root();
     if (startup == u"new" || (startup == u"daily" && !root.isEmpty())) {
         if (startup == u"daily")
             QMetaObject::invokeMethod(this, [this] { openDailyNote(); }, Qt::QueuedConnection);
@@ -1480,7 +1478,7 @@ bool MainWindow::openFile(const QString &path)
     RecentFiles::add(absolute);
     if (m_folderPanel->rootPath().isEmpty())
         openFolder(QFileInfo(absolute).absolutePath());
-    m_folderPanel->selectFile(absolute);
+    m_fileSidebar->selectFile(absolute);
     return true;
 }
 
@@ -1488,9 +1486,10 @@ void MainWindow::openFolder(const QString &path)
 {
     m_folderPanel->setRootPath(path);
     RecentFiles::addFolder(path);
-    m_folderPanel->setVisible(true);
+    m_fileSidebar->setVisible(true);
+    m_fileSidebar->setOpen(FileSidebar::Section::Files, true);
     if (EditorTab *tab = currentTab(); tab && !tab->isUntitled())
-        m_folderPanel->selectFile(tab->filePath());
+        m_fileSidebar->selectFile(tab->filePath());
 }
 
 void MainWindow::closeEvent(QCloseEvent *event)
@@ -1511,6 +1510,7 @@ void MainWindow::closeEvent(QCloseEvent *event)
     settings.setValue("window/geometry", saveGeometry());
     settings.setValue("window/splitter", layout.splitter);
     settings.setValue("window/folderPanel", layout.folderPanel);
+    m_fileSidebar->saveLayout();
     settings.setValue("window/sideBar", layout.sideBar);
     settings.setValue("window/sidePage", layout.sidePage);
     settings.remove(QStringLiteral("session"));
@@ -1550,7 +1550,7 @@ MainWindow::Layout MainWindow::captureLayout() const
     layout.currentPane = int(m_panes.indexOf(m_tabs));
     layout.folder = m_pendingFolder.isEmpty() ? m_folderPanel->rootPath() : m_pendingFolder;
     layout.splitter = m_splitter->saveState();
-    layout.folderPanel = m_folderPanel->isVisible();
+    layout.folderPanel = m_fileSidebar->isVisible();
     layout.sideBar = m_sideBar->isVisible();
     layout.sidePage = m_sideBar->currentPage()->objectName();
     return layout;
@@ -1661,7 +1661,7 @@ bool MainWindow::loadWorkspace(const QString &name)
         noteShown(true);
     });
     m_splitter->restoreState(layout.splitter);
-    m_folderPanel->setVisible(layout.folderPanel);
+    m_fileSidebar->setVisible(layout.folderPanel);
     m_sideBar->setVisible(layout.sideBar);
     if (QWidget *page = m_sideBar->findChild<QWidget *>(layout.sidePage))
         m_sideBar->showPage(page);
@@ -1875,7 +1875,7 @@ QTabWidget *MainWindow::createPane()
         updateEncodingButton();
         if (EditorTab *tab = currentTab()) {
             if (!tab->isUntitled())
-                m_folderPanel->selectFile(tab->filePath());
+                m_fileSidebar->selectFile(tab->filePath());
             tab->setFocus();
         }
         noteShown();
@@ -2139,7 +2139,7 @@ EditorTab *MainWindow::addTab(QTabWidget *pane)
     if (!pane)
         pane = m_tabs;
     auto *tab = new EditorTab(pane);
-    tab->editor()->setBaseDirectory(m_folderPanel->rootPath());
+    tab->editor()->setBaseDirectory(m_index->root());
     connect(tab, &EditorTab::stateChanged, this, [this, tab] {
         updateTabTitle(tab);
         if (tab == currentTab()) {
@@ -2200,7 +2200,7 @@ EditorTab *MainWindow::addTab(QTabWidget *pane)
     connect(tab, &EditorTab::stateChanged, this, [this, tab] {
         // A canvas's file cards start at the open folder (Obsidian's vault root) when it's in there.
         if (CanvasView *canvas = tab->canvasView()) {
-            const QString root = m_folderPanel->rootPath();
+            const QString root = m_index->root();
             const QString folder = QFileInfo(tab->filePath()).absolutePath();
             const bool inside = !root.isEmpty() && !QDir(root).relativeFilePath(folder).startsWith(QStringLiteral(".."));
             canvas->setRootFolder(inside ? root : folder);
@@ -2342,6 +2342,63 @@ void MainWindow::openFileDialog()
         openFile(path);
 }
 
+void MainWindow::connectFolderTree(FolderPanel *panel)
+{
+    connect(panel, &FolderPanel::fileActivated, this, &MainWindow::openFile);
+    connect(panel, &FolderPanel::renameRequested, this, &MainWindow::renamePath);
+    connect(panel, &FolderPanel::deleteRequested, this, &MainWindow::deletePath);
+    connect(panel, &FolderPanel::duplicateRequested, this, &MainWindow::duplicateFile);
+    connect(panel, &FolderPanel::newNoteRequested, this, &MainWindow::newNote);
+    connect(panel, &FolderPanel::newCanvasRequested, this, &MainWindow::newCanvas);
+    connect(panel, &FolderPanel::newBaseRequested, this, &MainWindow::newBase);
+    connect(panel, &FolderPanel::newFolderRequested, this, &MainWindow::newFolder);
+    connect(panel, &FolderPanel::rootRequested, this, &MainWindow::openFolder); // into Files
+    connect(panel, &FolderPanel::moveRequested, this, &MainWindow::movePath);
+    connect(panel, &FolderPanel::moveManyRequested, this, &MainWindow::moveMany);
+    connect(panel, &FolderPanel::deleteManyRequested, this, &MainWindow::deleteMany);
+    connect(panel, &FolderPanel::searchInFolderRequested, this, [this](const QString &folder) {
+        m_sideBar->show();
+        m_sideBar->showPage(m_search);
+        m_search->setScope(folder);
+        m_search->focusSearch();
+    });
+}
+
+QString MainWindow::vault() const
+{
+    const QString path = AppSettings::instance().value(QStringLiteral("vault/path")).toString();
+    return path.isEmpty() ? QString() : QDir(path).absolutePath();
+}
+
+void MainWindow::setVault(const QString &path)
+{
+    AppSettings::instance().setValue(QStringLiteral("vault/path"), path.isEmpty() ? QString() : QDir(path).absolutePath());
+    m_fileSidebar->setVaultRoot(vault());
+    if (!path.isEmpty()) {
+        m_fileSidebar->setVisible(true);
+        m_fileSidebar->setOpen(FileSidebar::Section::Vault, true);
+        RecentFiles::addFolder(path);
+    }
+    updateIndexRoot();
+}
+
+void MainWindow::updateIndexRoot()
+{
+    const QString root = vault().isEmpty() ? m_folderPanel->rootPath() : vault();
+    if (m_index->root() != root)
+        m_index->setRoot(root);
+    MarkdownEditor::setNotesRoot(root);
+    m_fileSidebar->favorites()->setRoot(root);
+}
+
+void MainWindow::openVaultDialog()
+{
+    const QString start = vault().isEmpty() ? dialogDirectory() : vault();
+    const QString path = QFileDialog::getExistingDirectory(this, tr("Open Vault"), start);
+    if (!path.isEmpty())
+        setVault(path);
+}
+
 void MainWindow::openFolderDialog()
 {
     const QString path = QFileDialog::getExistingDirectory(this, tr("Open Folder"), dialogDirectory());
@@ -2402,7 +2459,7 @@ bool MainWindow::saveTo(EditorTab *tab, const QString &path, bool overwrite)
     }
     RecentFiles::add(tab->filePath());
     m_index->update(tab->filePath(), tab->editor()->markdown());
-    m_folderPanel->selectFile(tab->filePath());
+    m_fileSidebar->selectFile(tab->filePath());
     recordSnapshot(tab, false);
     return true;
 }
@@ -3688,7 +3745,7 @@ void MainWindow::showTabMenu(QTabWidget *pane, const QPoint &pos)
 
     if (!tab->isUntitled()) {
         menu.addSeparator();
-        FileActions::addCopyPathMenu(menu.addMenu(tr("Copy &Path")), path, m_folderPanel->rootPath());
+        FileActions::addCopyPathMenu(menu.addMenu(tr("Copy &Path")), path, m_index->root());
         menu.addAction(tr("Reveal in &Folder Panel"), this, [this, path] { revealInFolderPanel(path); });
         menu.addAction(FileActions::showInFileManagerLabel(), this, [path] { FileActions::showInFileManager(path); });
         menu.addAction(tr("Open &in Default App"), this, [path] { FileActions::openInDefaultApp(path); });
@@ -3707,9 +3764,15 @@ void MainWindow::showTabMenu(QTabWidget *pane, const QPoint &pos)
 
 void MainWindow::revealInFolderPanel(const QString &path)
 {
+    m_fileSidebar->setVisible(true);
+    if (!vault().isEmpty() && FileActions::isSameOrInside(path, vault())) {
+        m_fileSidebar->setOpen(FileSidebar::Section::Vault, true);
+        m_vaultPanel->selectFile(path);
+        return;
+    }
     if (!FileActions::isSameOrInside(path, m_folderPanel->rootPath()))
         m_folderPanel->setRootPath(QFileInfo(path).absolutePath());
-    m_folderPanel->setVisible(true);
+    m_fileSidebar->setOpen(FileSidebar::Section::Files, true);
     m_folderPanel->selectFile(path);
 }
 
@@ -3721,7 +3784,8 @@ void MainWindow::renameTab(EditorTab *tab)
 void MainWindow::renameFile(const QString &path)
 {
     // In place in the folder panel, as Obsidian does, when the file is listed there.
-    if (m_folderPanel->isVisible() && m_folderPanel->startRename(path))
+    if (m_fileSidebar->isVisible()
+        && ((m_folderPanel->isVisible() && m_folderPanel->startRename(path)) || (m_vaultPanel->isVisible() && m_vaultPanel->startRename(path))))
         return;
     bool ok = false;
     const QString name = QInputDialog::getText(this, tr("Rename"), tr("New name:"), QLineEdit::Normal,
@@ -3797,6 +3861,8 @@ bool MainWindow::relocate(const QString &path, const QString &target, const QStr
     }
     if (FileActions::isSameOrInside(m_folderPanel->rootPath(), path))
         m_folderPanel->setRootPath(result.path + m_folderPanel->rootPath().mid(QDir::cleanPath(path).size()));
+    if (!vault().isEmpty() && FileActions::isSameOrInside(vault(), path)) // the vault itself, or a folder above it
+        setVault(result.path + vault().mid(QDir::cleanPath(path).size()));
     if (RecentFiles::list().contains(path)) {
         RecentFiles::remove(path);
         RecentFiles::add(result.path);
@@ -3808,7 +3874,7 @@ bool MainWindow::relocate(const QString &path, const QString &target, const QStr
             closed.path = result.path + closed.path.mid(QDir::cleanPath(path).size());
     }
     updateWindowTitle();
-    m_folderPanel->selectFile(result.path);
+    m_fileSidebar->selectFile(result.path);
     return true;
 }
 
@@ -4492,7 +4558,7 @@ void MainWindow::newFolder(const QString &folder)
         QMessageBox::warning(this, tr("New Folder"), tr("Cannot create %1:\n%2").arg(name, result.error));
         return;
     }
-    m_folderPanel->selectFile(result.path);
+    m_fileSidebar->selectFile(result.path);
 }
 
 void MainWindow::duplicateFile(const QString &path)

@@ -5,6 +5,7 @@
 #include "app/RecentFiles.h"
 #include "editor/MarkdownEditor.h"
 #include "notes/NoteIndex.h"
+#include "panels/BookmarksPanel.h"
 #include "panels/FolderPanel.h"
 #include "panels/SearchPanel.h"
 
@@ -125,7 +126,7 @@ TEST_CASE(moving_several_notes_asks_once_and_updates_links)
         CHECK(window.openFile(dir.filePath(QStringLiteral("Home.md"))));
         auto *index = window.findChild<NoteIndex *>();
         CHECK(waitFor([index] { return !index->scanning() && index->notes().size() == 3; }));
-        auto *panel = window.findChild<FolderPanel *>();
+        auto *panel = window.findChild<FolderPanel *>(QStringLiteral("filesPanel"));
         emit panel->moveManyRequested({dir.filePath(QStringLiteral("A.md")), dir.filePath(QStringLiteral("B.md"))},
                                       dir.filePath(QStringLiteral("archive")));
         CHECK(QFile::exists(dir.filePath(QStringLiteral("archive/A.md"))) && QFile::exists(dir.filePath(QStringLiteral("archive/B.md"))));
@@ -264,9 +265,8 @@ TEST_CASE(bookmark_groups)
     CHECK(Bookmarks::groupOf(a).isEmpty());
     CHECK(Bookmarks::list().indexOf(Bookmarks::groupKey(QStringLiteral("Work"))) == 2); // after the ungrouped ones
 
-    FolderPanel panel;
-    panel.setRootPath(dir.path());
-    auto *list = panel.findChild<QListWidget *>();
+    BookmarksPanel panel;
+    auto *list = panel.list();
     CHECK(list && list->count() == 5);
     if (list) {
         CHECK(list->item(2)->text() == QStringLiteral("▾ Work"));
@@ -352,7 +352,7 @@ TEST_CASE(deleting_to_the_folder_trash_without_asking)
         MainWindow window;
         window.show();
         window.openFolder(root);
-        auto *panel = window.findChild<FolderPanel *>();
+        auto *panel = window.findChild<FolderPanel *>(QStringLiteral("filesPanel"));
         CHECK(panel && waitFor([&] { return shownNames(*panel).size() == 2; })); // no .obsidian
         if (!panel)
             return;
@@ -394,7 +394,7 @@ TEST_CASE(deleting_a_note_with_its_own_attachments)
     MainWindow window;
     window.show();
     window.openFolder(root);
-    auto *panel = window.findChild<FolderPanel *>();
+    auto *panel = window.findChild<FolderPanel *>(QStringLiteral("filesPanel"));
     auto *index = window.findChild<NoteIndex *>();
     CHECK(panel && index && waitFor([&] { return !index->scanning() && index->notes().size() == 2; }));
     if (!panel || !index)

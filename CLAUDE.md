@@ -12,7 +12,10 @@ targeting Windows and Linux. Key product decisions:
 - **Single-pane live preview**: no source/preview split. The block (line) under the cursor shows raw Markdown with
   dimmed markers; every other block is rendered in place. (Splitting the *window* into two tab panes is fine.) Tables switch to raw mode as a whole while the cursor is
   anywhere inside them.
-- **No vaults**: any file anywhere on disk can be opened; the folder panel just browses an ad-hoc folder.
+- **Optional vault**: any file anywhere on disk can be opened. The left sidebar (`FileSidebar`) has Favorites
+  (bookmarks), Vault and Files sections: the vault (`vault/path`, File → Open Vault…) is a fixed folder whose notes
+  are indexed (links, backlinks, search, tags, graph), Files browses any folder. Without a vault, the index follows
+  the Files folder, as before (`MainWindow::updateIndexRoot`).
 - **Any text file**: Markdown files (`MarkdownEditor::isMarkdownFile`, and new documents) get the live preview;
   everything else opens in plain-text mode (highlighter detached, monospace, full width). View → Live Preview
   toggles it per tab. Files with a NUL byte in the first 64 KB are binary and go to the system's default app.
@@ -126,7 +129,10 @@ src/theme/              Theme (palette + Markdown colors, JSON), ThemeManager (p
 src/plugins/            PluginManager (discovery, QJSEngine per plugin, 3 s watchdog), PluginApi (`app`, `editor`)
 src/document/Document   read/write/check with encoding details (static, off the GUI thread), FileStamp
 src/document/Encodings  detection, labels, common list, encode/decode with error reporting
-src/panels/FolderPanel  QFileSystemModel tree (no icons, .md suffix hidden), bookmarks list, drag to move
+src/panels/FileSidebar  the left column: SidebarSections (fold to their header, giving their space to the next open one
+                        below) holding BookmarksPanel (Favorites), the vault's FolderPanel and the Files FolderPanel
+src/panels/FolderPanel  QFileSystemModel tree (no icons, .md suffix hidden), drag to move; two instances, both wired by
+                        `MainWindow::connectFolderTree` (`m_folderPanel` is Files, `m_vaultPanel` the vault)
 src/app/                MainWindow (tabs, menus, status bar, session), NavigationHistory (Back/Forward), EditorTab (editor + FindBar),
                         FindBar (find/replace, highlights via extraSelections), AppSettings, SettingsDialog,
                         Background (runInBackground, runAndWait), ExternalChangeBar, CloudDrive (rclone),
@@ -324,7 +330,8 @@ third_party/            MicroTeX (TeX math, MIT; see README.MDEditor.md for the 
   that closes when the mouse leaves it and the link's line). `MarkdownEditor::excerpt` (front matter off, a section
   or block, `[[links]]` as text) feeds both previews and embeds. Tool-tip windows need `WA_StyledBackground` for
   their style-sheet border.
-- `NoteIndex` follows `FolderPanel::rootChanged`; `MainWindow::saveTo` passes the saved text to `update()`.
+- `NoteIndex` follows `MainWindow::updateIndexRoot` (the vault, else the Files folder); `MainWindow::saveTo` passes the
+  saved text to `update()`. Tests find the Files tree by object name (`filesPanel`), the vault's is `vaultPanel`.
   `MarkdownEditor::setLinkResolver` (static) makes [[links]], Ctrl+click and embeds resolve through the index.
 - Inline HTML: `InlineParser::htmlTags` turns `<u>`, `<sub>`, `<sup>`, `<kbd>` (and `<b>`, `<i>`, `<s>`, `<mark>`) without
   attributes into styles, the tags into Markers. Styles are 32-bit (`std::uint32_t`).

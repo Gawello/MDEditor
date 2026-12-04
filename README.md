@@ -166,7 +166,10 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
   click and Close Others / All. File → Workspaces saves the layout (tabs in both panes, pins, open folder, panels)
   under a name and opens it again
 - File → Open Recent with the last 10 files
-- Optional folder panel (Ctrl+Shift+E) to browse any folder, without indexing anything. Its right-click menu
+- Left sidebar (Ctrl+Shift+E) in three sections that fold to their headers: Favorites (the bookmarks), Vault and
+  Files. The vault (File → Open Vault…, Close Vault) is a fixed folder of linked notes: links, backlinks, search,
+  tags and the graph work on it while Files browses any other folder; without a vault they follow the folder in
+  Files. Both trees have the same right-click menu: it
   creates notes and folders, makes a copy, moves, renames (also F2, in place), deletes to the trash (also Del),
   copies paths and shows the file in the file manager; open tabs follow renamed and deleted files
 - Tab right-click menu: close others / to the right / all, pin, split right / down, move to another pane, live
@@ -175,7 +178,8 @@ Written in C++20 with Qt 6 Widgets. Runs on Windows and Linux.
 - Split view: any number of panes side by side and one above the other (View → Split Right / Down, also within a
   split); the same note can be open in several, edits show in all at once; the layout is restored on the next start.
   A tab can also go to a window of its own (tab menu or View → Move Tab to New Window / Open Tab in New Window)
-- Bookmarks above the folder tree (right-click → Bookmark on files, folders and tabs; drag to reorder), also for
+- Bookmarks in the Favorites section (right-click → Bookmark on files, folders and tabs; drag to reorder; a folder
+  opens in Files), also for
   headings (right-click in the outline, or Go → Bookmark Heading Under Cursor) and searches (the ☆ in the search
   panel, or Go → Bookmark Current Search), in groups if you like (right-click → New Group, Move to Group; click a
   group to fold it); drag files and folders in the tree to move them, or Move To…

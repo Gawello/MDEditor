@@ -60,7 +60,7 @@ struct Window {
     {
         window.show();
         CHECK(window.openFile(folder.path("Home.md")));
-        panel = window.findChild<FolderPanel *>();
+        panel = window.findChild<FolderPanel *>(QStringLiteral("filesPanel"));
         index = window.findChild<NoteIndex *>();
         CHECK(waitFor([this, notes] { return !index->scanning() && index->notes().size() == notes; }));
     }

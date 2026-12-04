@@ -145,6 +145,57 @@
     </message>
 </context>
 <context>
+    <name>BookmarksPanel</name>
+    <message>
+        <source>Right-click a file, folder, tab or heading → Bookmark, or ☆ a search.</source>
+        <translation>Prawy przycisk na pliku, folderze, karcie lub nagłówku → Zakładka, albo ☆ przy wyszukiwaniu.</translation>
+    </message>
+    <message>
+        <source>New Group</source>
+        <translation>Nowa grupa</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation>Nazwa:</translation>
+    </message>
+    <message>
+        <source>&amp;New Group…</source>
+        <translation>&amp;Nowa grupa…</translation>
+    </message>
+    <message>
+        <source>Re&amp;name Group…</source>
+        <translation>Zmień nazwę &amp;grupy…</translation>
+    </message>
+    <message>
+        <source>Rename Group</source>
+        <translation>Zmień nazwę grupy</translation>
+    </message>
+    <message>
+        <source>&amp;Delete Group</source>
+        <translation>&amp;Usuń grupę</translation>
+    </message>
+    <message>
+        <source>&amp;Remove Bookmark</source>
+        <translation>&amp;Usuń zakładkę</translation>
+    </message>
+    <message>
+        <source>Move to &amp;Group</source>
+        <translation>Przenieś do &amp;grupy</translation>
+    </message>
+    <message>
+        <source>No Group</source>
+        <translation>Bez grupy</translation>
+    </message>
+    <message>
+        <source>New Group…</source>
+        <translation>Nowa grupa…</translation>
+    </message>
+    <message>
+        <source>Copy &amp;Path</source>
+        <translation>Kopiuj ś&amp;cieżkę</translation>
+    </message>
+</context>
+<context>
     <name>CanvasView</name>
     <message>
         <source>*%1 not found*</source>
@@ -784,6 +835,29 @@
     </message>
 </context>
 <context>
+    <name>FileSidebar</name>
+    <message>
+        <source>A vault is a folder of linked notes: links, backlinks, search, tags and the graph work on it, whatever folder Files shows. Without one they follow the folder in Files.</source>
+        <translation>Vault to folder powiązanych notatek: linki, linki zwrotne, wyszukiwanie, tagi i graf działają na nim, niezależnie od folderu w sekcji Pliki. Bez vaulta działają na folderze z Plików.</translation>
+    </message>
+    <message>
+        <source>Open Vault…</source>
+        <translation>Otwórz vault…</translation>
+    </message>
+    <message>
+        <source>Favorites</source>
+        <translation>Ulubione</translation>
+    </message>
+    <message>
+        <source>Vault</source>
+        <translation>Vault</translation>
+    </message>
+    <message>
+        <source>Files</source>
+        <translation>Pliki</translation>
+    </message>
+</context>
+<context>
     <name>FindBar</name>
     <message>
         <source>Match case</source>
@@ -861,10 +935,6 @@
         <translation>Brak otwartego folderu</translation>
     </message>
     <message>
-        <source>Bookmarks</source>
-        <translation>Zakładki</translation>
-    </message>
-    <message>
         <source>Change sort order</source>
         <translation>Zmień kolejność sortowania</translation>
     </message>
@@ -907,46 +977,6 @@
     <message>
         <source>Open folder</source>
         <translation>Otwórz folder</translation>
-    </message>
-    <message>
-        <source>New Group</source>
-        <translation>Nowa grupa</translation>
-    </message>
-    <message>
-        <source>Name:</source>
-        <translation>Nazwa:</translation>
-    </message>
-    <message>
-        <source>&amp;New Group…</source>
-        <translation>&amp;Nowa grupa…</translation>
-    </message>
-    <message>
-        <source>Re&amp;name Group…</source>
-        <translation>Zmień nazwę &amp;grupy…</translation>
-    </message>
-    <message>
-        <source>Rename Group</source>
-        <translation>Zmień nazwę grupy</translation>
-    </message>
-    <message>
-        <source>&amp;Delete Group</source>
-        <translation>&amp;Usuń grupę</translation>
-    </message>
-    <message>
-        <source>&amp;Remove Bookmark</source>
-        <translation>&amp;Usuń zakładkę</translation>
-    </message>
-    <message>
-        <source>Move to &amp;Group</source>
-        <translation>Przenieś do &amp;grupy</translation>
-    </message>
-    <message>
-        <source>No Group</source>
-        <translation>Bez grupy</translation>
-    </message>
-    <message>
-        <source>New Group…</source>
-        <translation>Nowa grupa…</translation>
     </message>
     <message>
         <source>Copy &amp;Path</source>
@@ -1255,6 +1285,14 @@
     <message>
         <source>Open &amp;Folder…</source>
         <translation>Otwórz &amp;folder…</translation>
+    </message>
+    <message>
+        <source>Open Vault…</source>
+        <translation>Otwórz vault…</translation>
+    </message>
+    <message>
+        <source>Close Vault</source>
+        <translation>Zamknij vault</translation>
     </message>
     <message>
         <source>&amp;Save</source>
@@ -1741,6 +1779,10 @@
     <message>
         <source>Heading:</source>
         <translation>Nagłówek:</translation>
+    </message>
+    <message>
+        <source>Open Vault</source>
+        <translation>Otwórz vault</translation>
     </message>
     <message>
         <source>Open Folder</source>

@@ -354,7 +354,7 @@ TEST_CASE(bookmarks_of_headings_and_searches_from_the_window)
 
     // Clicking them in the folder panel: the note at the heading, the search run again.
     CHECK(window.openFile(b));
-    auto *list = window.findChild<FolderPanel *>()->findChild<QListWidget *>();
+    auto *list = window.findChild<QListWidget *>(QStringLiteral("bookmarks"));
     CHECK(list && list->count() == 3);
     CHECK(list->item(0)->text() == QStringLiteral("a › Second part"));
     CHECK(list->item(2)->text() == QStringLiteral("Search: text"));

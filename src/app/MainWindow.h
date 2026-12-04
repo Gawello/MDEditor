@@ -18,6 +18,7 @@ class EditorTab;
 class PopoutWindow;
 class PresentationWindow;
 namespace bases { struct Context; }
+class FileSidebar;
 class FolderPanel;
 class MarkdownEditor;
 class QMenu;
@@ -50,6 +51,7 @@ public:
 
     // Opens `files` if given, otherwise restores the tabs of the previous session.
     void restoreSession(const QStringList &files);
+    QString vault() const;
     // A mdeditor:// link (open, new, search); false if it isn't one the app understands.
     bool openUri(const QString &uri);
     // Workspaces: named layouts (tabs of both panes, pins, the current tab, open folder, panels).
@@ -150,6 +152,11 @@ private:
     void newFile();
     void openFileDialog();
     void openFolderDialog();
+    void openVaultDialog();
+    // The vault (Settings `vault/path`; empty: none). The index follows it, or the Files folder without one.
+    void setVault(const QString &path);
+    void updateIndexRoot();
+    void connectFolderTree(FolderPanel *panel);
     void openFiles(const QStringList &paths);
     bool save(EditorTab *tab);
     bool saveAs(EditorTab *tab);
@@ -240,7 +247,9 @@ private:
     QTabWidget *m_tabs; // the current pane
     QList<QTabWidget *> m_panes; // one, or two when split
     QSplitter *m_paneSplitter;
-    FolderPanel *m_folderPanel;
+    FileSidebar *m_fileSidebar;
+    FolderPanel *m_folderPanel; // the sidebar's Files tree
+    FolderPanel *m_vaultPanel;  // its Vault tree
     QSplitter *m_splitter;
     QMenu *m_recentMenu = nullptr;
     QMenu *m_pluginsMenu = nullptr;
